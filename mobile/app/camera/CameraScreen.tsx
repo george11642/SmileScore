@@ -1,24 +1,482 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, Image, Dimensions, Animated, Platform } from 'react-native';
+import { Camera, Flashlight, RotateCcw, Loader, Sparkles } from 'lucide-react-native';
 import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
-import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase/client';
 import { useAuth } from '../../lib/auth/context';
+import { handleError } from '../../utils/errorHandler';
+import { SwitchCamera, Zap, Circle, X, Check } from 'lucide-react-native';
 
-export default function CameraScreen() {
+const { width, height } = Dimensions.get('window');
+
+// Web-compatible camera component
+function WebCamera({ onPhotoCapture, navigation, currentAngle, angleInstructions }: { 
+  onPhotoCapture: (uri: string) => void; 
+  navigation: any;
+  currentAngle: PhotoAngle;
+  angleInstructions: { main: string; sub: string };
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [hasPermission, setHasPermission] = useState(false);
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const [isVideoReady, setIsVideoReady] = useState(false);
+
+  useEffect(() => {
+    const requestCameraPermission = async () => {
+      try {
+        const mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { 
+            facingMode: 'user',
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }
+        });
+        setStream(mediaStream);
+        setHasPermission(true);
+      } catch (error) {
+        console.error('Error accessing camera:', error);
+        Alert.alert('Camera Error', 'Unable to access camera. Please check permissions.');
+      }
+    };
+
+    requestCameraPermission();
+
+    return () => {
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+    };
+  }, []);
+
+  // Use a separate useEffect to attach stream when video element is ready
+  // This must be called before any conditional returns to follow Rules of Hooks
+  useEffect(() => {
+    if (Platform.OS === 'web' && stream) {
+      // Wait for video element to be available
+      const attachStream = () => {
+        if (videoRef.current) {
+          console.log('Attaching stream to video element');
+          videoRef.current.srcObject = stream;
+          
+          const handleLoadedMetadata = () => {
+            console.log('Video metadata loaded');
+            if (videoRef.current) {
+              videoRef.current.play()
+                .then(() => {
+                  console.log('Video playing successfully');
+                  setIsVideoReady(true);
+                })
+                .catch(err => {
+                  console.error('Error playing video:', err);
+                  // Set ready anyway - video might be ready even if play fails
+                  setIsVideoReady(true);
+                });
+            }
+          };
+          
+          const handleCanPlay = () => {
+            console.log('Video can play');
+            setIsVideoReady(true);
+          };
+          
+          videoRef.current.addEventListener('loadedmetadata', handleLoadedMetadata);
+          videoRef.current.addEventListener('canplay', handleCanPlay);
+          
+          // If already loaded, trigger immediately
+          if (videoRef.current.readyState >= 2) {
+            console.log('Video already loaded, playing immediately');
+            handleLoadedMetadata();
+          }
+          
+          return () => {
+            if (videoRef.current) {
+              videoRef.current.removeEventListener('loadedmetadata', handleLoadedMetadata);
+              videoRef.current.removeEventListener('canplay', handleCanPlay);
+            }
+          };
+        }
+        return null;
+      };
+      
+      // Try immediately
+      const cleanup = attachStream();
+      
+      // Also try after a short delay in case element isn't mounted yet
+      const timeoutId = setTimeout(() => {
+        attachStream();
+      }, 100);
+      
+      return () => {
+        clearTimeout(timeoutId);
+        if (cleanup) cleanup();
+      };
+    }
+  }, [stream]);
+
+  const takePhoto = () => {
+    if (!videoRef.current || !canvasRef.current) return;
+
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    const context = canvas.getContext('2d');
+
+    if (!context) return;
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // Convert canvas to blob
+    canvas.toBlob((blob) => {
+      if (blob) {
+        const uri = URL.createObjectURL(blob);
+        onPhotoCapture(uri);
+      }
+    }, 'image/jpeg', 0.8);
+  };
+
+  if (!hasPermission) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.text}>Requesting camera permission...</Text>
+        <TouchableOpacity
+          style={styles.button}
+          onPress={() => window.location.reload()}
+        >
+          <Text style={styles.buttonText}>Retry</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  // For React Native Web, we need to render HTML elements using createElement
+  // since JSX doesn't support raw HTML elements
+  if (Platform.OS === 'web') {
+    const React = require('react');
+    
+    const videoElement = React.createElement('video', {
+      ref: videoRef,
+      autoPlay: true,
+      playsInline: true,
+      muted: true,
+      style: {
+        width: '100%',
+        height: '100%',
+        objectFit: 'cover',
+        backgroundColor: '#000',
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        zIndex: 0,
+      },
+    });
+    
+    const canvasElement = React.createElement('canvas', {
+      ref: canvasRef,
+      style: { display: 'none' },
+    });
+
+    return (
+      <View style={styles.container}>
+        {videoElement}
+        {canvasElement}
+        {/* Loading overlay - only show when not ready */}
+        {!isVideoReady && hasPermission && (
+          <View style={styles.loadingOverlay}>
+            <Text style={styles.text}>Loading camera...</Text>
+          </View>
+        )}
+        {/* Camera Guide Overlay */}
+        {isVideoReady && (
+          <View style={styles.webOverlay}>
+            {/* Header Controls */}
+            <View style={styles.headerControls}>
+              <TouchableOpacity
+                style={styles.iconButton}
+                onPress={() => navigation.goBack()}
+              >
+                <X size={24} color="#fff" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Camera Guide */}
+            <View style={styles.guideContainer}>
+              <View style={styles.frameGuide}>
+                <View style={styles.cornerTL} />
+                <View style={styles.cornerTR} />
+                <View style={styles.cornerBL} />
+                <View style={styles.cornerBR} />
+              </View>
+              <View style={styles.tipsContainer}>
+                <Camera size={20} color="#fff" style={styles.tipsIcon} />
+                <View>
+                  <Text style={styles.guideText}>{angleInstructions.main}</Text>
+                  <Text style={styles.subGuideText}>{angleInstructions.sub}</Text>
+                </View>
+              </View>
+            </View>
+          </View>
+        )}
+        <View style={styles.webControls}>
+          <TouchableOpacity style={styles.webCaptureButton} onPress={takePhoto}>
+            <Circle size={80} color="white" />
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.text}>Camera not supported on this platform</Text>
+    </View>
+  );
+}
+
+type PhotoAngle = 'front' | 'left' | 'right' | 'top' | 'bottom';
+
+export default function CameraScreen({ navigation }: any) {
   const [facing, setFacing] = useState<CameraType>('front');
   const [permission, requestPermission] = useCameraPermissions();
-  const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
+  const [capturedPhotos, setCapturedPhotos] = useState<Array<{uri: string, angle: PhotoAngle}>>([]);
+  const [currentAngleIndex, setCurrentAngleIndex] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const [flashMode, setFlashMode] = useState<'on' | 'off'>('off');
+  const [isTakingPhoto, setIsTakingPhoto] = useState(false);
+  const [countdown, setCountdown] = useState(0);
   const cameraRef = useRef<CameraView>(null);
-  const router = useRouter();
   const { user } = useAuth();
+
+  // Photo sequence: required angles first, optional ones can be skipped
+  const requiredAngles: PhotoAngle[] = ['front', 'left', 'right'];
+  const optionalAngles: PhotoAngle[] = ['top', 'bottom'];
+  const [includeOptional, setIncludeOptional] = useState(false);
+  
+  const photoSequence = includeOptional 
+    ? [...requiredAngles, ...optionalAngles] 
+    : requiredAngles;
+  
+  const currentAngle = photoSequence[currentAngleIndex];
+  const isLastPhoto = currentAngleIndex === photoSequence.length - 1;
+  const capturedPhoto = capturedPhotos.find(p => p.angle === currentAngle);
+
+  // Animation values
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const captureButtonScale = useRef(new Animated.Value(1)).current;
+
+  // Define getAngleInstructions before it's used
+  const getAngleInstructions = (angle: PhotoAngle): { main: string; sub: string } => {
+    switch (angle) {
+      case 'front':
+        return {
+          main: 'Center your smile in the frame',
+          sub: 'Good lighting + clear view = better results',
+        };
+      case 'left':
+        return {
+          main: 'Turn your head to the left',
+          sub: 'Show your left side teeth and gums',
+        };
+      case 'right':
+        return {
+          main: 'Turn your head to the right',
+          sub: 'Show your right side teeth and gums',
+        };
+      case 'top':
+        return {
+          main: 'Show your upper teeth',
+          sub: 'Tilt your head back slightly',
+        };
+      case 'bottom':
+        return {
+          main: 'Show your lower teeth',
+          sub: 'Tilt your head forward slightly',
+        };
+      default:
+        return {
+          main: 'Position your smile in the frame',
+          sub: 'Make sure your teeth are clearly visible',
+        };
+    }
+  };
 
   useEffect(() => {
     if (permission && !permission.granted) {
       requestPermission();
     }
   }, [permission, requestPermission]);
+
+  const uploadAndAnalyze = async () => {
+    if (capturedPhotos.length === 0 || !user) return;
+
+    setUploading(true);
+
+    try {
+      console.log('Starting analysis process with', capturedPhotos.length, 'photos...');
+
+      // Get session token for authentication
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        throw new Error('Not authenticated. Please log in again.');
+      }
+
+      // Convert all photos to base64
+      const photosData = await Promise.all(
+        capturedPhotos.map(async (photo) => {
+          const response = await fetch(photo.uri);
+          const blob = await response.blob();
+          
+          const base64Data = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const result = reader.result as string;
+              const base64 = result.split(',')[1];
+              resolve(base64);
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+
+          return {
+            photo_data: base64Data,
+            angle: photo.angle,
+            photo_data_type: 'base64' as const,
+          };
+        })
+      );
+
+      console.log('Converted', photosData.length, 'photos to base64');
+
+      // Call analysis API with photos data
+      const apiUrl = process.env.EXPO_PUBLIC_APP_URL || 'http://localhost:3000';
+      console.log('Calling analysis API at:', `${apiUrl}/api/analyses/create`);
+
+      const analysisResponse = await fetch(`${apiUrl}/api/analyses/create`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          photos_data: photosData,
+        }),
+      });
+
+      console.log('Analysis API response status:', analysisResponse.status);
+
+      if (!analysisResponse.ok) {
+        const errorData = await analysisResponse.json();
+        console.error('Analysis API error:', errorData);
+        throw new Error(errorData.error || 'Analysis failed');
+      }
+
+      const analysisData = await analysisResponse.json();
+      console.log('Analysis completed successfully:', analysisData);
+      navigation.navigate('AnalysisDetail', { id: analysisData.id });
+    } catch (error: any) {
+      console.error('Detailed uploadAndAnalyze error:', error);
+      console.error('Error name:', error.name);
+      console.error('Error message:', error.message);
+      console.error('Error stack:', error.stack);
+      handleError(error, 'uploadAndAnalyze');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleRetake = () => {
+    const updatedPhotos = capturedPhotos.filter(p => p.angle !== currentAngle);
+    setCapturedPhotos(updatedPhotos);
+    fadeAnim.setValue(0);
+  };
+
+  const handleContinue = () => {
+    if (isLastPhoto) {
+      // All photos captured, proceed to upload
+      uploadAndAnalyze();
+    } else {
+      // Move to next angle
+      setCurrentAngleIndex(currentAngleIndex + 1);
+      fadeAnim.setValue(0);
+    }
+  };
+
+  const handleSkipOptional = () => {
+    // Skip remaining optional angles and proceed to upload
+    uploadAndAnalyze();
+  };
+
+  // Use web camera for web platform
+  if (Platform.OS === 'web') {
+    if (capturedPhoto && currentAngle) {
+      const angleLabel = currentAngle.charAt(0).toUpperCase() + currentAngle.slice(1);
+      return (
+        <View style={styles.container}>
+          <Image source={{ uri: capturedPhoto.uri }} style={styles.previewImage} />
+          <View style={styles.previewHeader}>
+            <Text style={styles.previewTitle}>Review {angleLabel} Photo</Text>
+            <Text style={styles.previewSubtitle}>
+              {isLastPhoto 
+                ? 'All photos captured! Ready to analyze?' 
+                : `Photo ${currentAngleIndex + 1} of ${photoSequence.length}`}
+            </Text>
+          </View>
+          <View style={styles.previewActions}>
+            <TouchableOpacity
+              style={styles.previewButton}
+              onPress={handleRetake}
+              disabled={uploading}
+            >
+              <RotateCcw size={20} color="white" />
+              <Text style={styles.previewButtonText}>Retake</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.previewButton, styles.analyzeButton]}
+              onPress={handleContinue}
+              disabled={uploading}
+            >
+              {uploading ? (
+                <Loader size={20} color="white" />
+              ) : isLastPhoto ? (
+                <Sparkles size={20} color="white" />
+              ) : (
+                <Check size={20} color="white" />
+              )}
+              <Text style={styles.previewButtonText}>
+                {uploading ? 'Analyzing...' : isLastPhoto ? 'Analyze' : 'Continue'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+          {optionalAngles.includes(currentAngle) && !isLastPhoto && (
+            <TouchableOpacity
+              style={styles.skipButton}
+              onPress={handleSkipOptional}
+              disabled={uploading}
+            >
+              <Text style={styles.skipButtonText}>Skip remaining optional photos</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      );
+    }
+
+    return (
+      <WebCamera 
+        onPhotoCapture={(uri) => {
+          if (currentAngle) {
+            const updatedPhotos = capturedPhotos.filter(p => p.angle !== currentAngle);
+            updatedPhotos.push({ uri, angle: currentAngle });
+            setCapturedPhotos(updatedPhotos);
+          }
+        }} 
+        navigation={navigation}
+        currentAngle={currentAngle}
+        angleInstructions={getAngleInstructions(currentAngle)}
+      />
+    );
+  }
 
   if (!permission) {
     return <View style={styles.container} />;
@@ -36,104 +494,139 @@ export default function CameraScreen() {
   }
 
   const takePicture = async () => {
-    if (!cameraRef.current) return;
+    if (!cameraRef.current || isTakingPhoto) return;
+
+    setIsTakingPhoto(true);
+
+    // Animate capture button
+    Animated.sequence([
+      Animated.timing(captureButtonScale, {
+        toValue: 1.2,
+        duration: 100,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(captureButtonScale, {
+        toValue: 1,
+        duration: 100,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
 
     try {
+      // Start countdown for better UX
+      setCountdown(3);
+      for (let i = 3; i > 0; i--) {
+        setCountdown(i);
+        await new Promise(resolve => setTimeout(resolve, 800));
+      }
+      setCountdown(0);
+
       const photo = await cameraRef.current.takePictureAsync({
         quality: 0.8,
         base64: false,
       });
 
-      if (photo) {
-        setCapturedPhoto(photo.uri);
+      if (photo && currentAngle) {
+        // Add photo to captured photos array
+        const updatedPhotos = capturedPhotos.filter(p => p.angle !== currentAngle);
+        updatedPhotos.push({ uri: photo.uri, angle: currentAngle });
+        setCapturedPhotos(updatedPhotos);
+        
+        // Animate photo capture
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: Platform.OS !== 'web',
+        }).start();
       }
     } catch (error) {
       Alert.alert('Error', 'Failed to take picture');
-    }
-  };
-
-  const uploadAndAnalyze = async () => {
-    if (!capturedPhoto || !user) return;
-
-    setUploading(true);
-
-    try {
-      // Read file as blob
-      const response = await fetch(capturedPhoto);
-      const blob = await response.blob();
-      const fileExt = capturedPhoto.split('.').pop() || 'jpg';
-      const fileName = `${user.id}/${Date.now()}.${fileExt}`;
-      const filePath = `user-photos/${fileName}`;
-
-      // Upload to Supabase Storage
-      const { error: uploadError } = await supabase.storage
-        .from('user-photos')
-        .upload(filePath, blob, {
-          cacheControl: '3600',
-          upsert: false,
-        });
-
-      if (uploadError) throw uploadError;
-
-      // Get public URL
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from('user-photos').getPublicUrl(filePath);
-
-      // Call analysis API
-      const apiUrl = process.env.EXPO_PUBLIC_APP_URL || 'http://localhost:3000';
-      const analysisResponse = await fetch(`${apiUrl}/api/analyses/create`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          photo_url: publicUrl,
-          photo_storage_path: filePath,
-        }),
-      });
-
-      if (!analysisResponse.ok) {
-        const errorData = await analysisResponse.json();
-        throw new Error(errorData.error || 'Analysis failed');
-      }
-
-      const analysisData = await analysisResponse.json();
-      router.push(`/analyses/${analysisData.id}`);
-    } catch (error: any) {
-      Alert.alert('Error', error.message || 'Upload failed');
     } finally {
-      setUploading(false);
+      setIsTakingPhoto(false);
     }
   };
 
   if (capturedPhoto) {
+    const angleLabel = currentAngle ? currentAngle.charAt(0).toUpperCase() + currentAngle.slice(1) : '';
+    
     return (
       <View style={styles.container}>
-        <Text style={styles.previewText}>Preview</Text>
-        <View style={styles.previewContainer}>
-          {/* In a real app, you'd display the image here */}
-          <Text style={styles.text}>Photo captured</Text>
+        <View style={styles.previewHeader}>
+          <View style={styles.previewHeaderContent}>
+            <Sparkles size={24} color="#667eea" />
+            <View>
+              <Text style={styles.previewTitle}>Review {angleLabel} Photo</Text>
+              <Text style={styles.previewSubtitle}>
+                {isLastPhoto 
+                  ? 'All photos captured! Ready to analyze?' 
+                  : `Photo ${currentAngleIndex + 1} of ${photoSequence.length}`}
+              </Text>
+            </View>
+          </View>
         </View>
-        <View style={styles.buttonContainer}>
+
+        <Animated.View style={[styles.previewContainer, { opacity: fadeAnim }]}>
+          <Image
+            source={{ uri: capturedPhoto.uri }}
+            style={styles.previewImage}
+            resizeMode="contain"
+          />
+          {uploading && (
+            <View style={styles.processingOverlay}>
+              <View style={styles.processingCard}>
+                <Loader size={32} color="#667eea" />
+                <Text style={styles.processingText}>Analyzing your smile...</Text>
+                <Text style={styles.processingSubtext}>This may take a few seconds</Text>
+              </View>
+            </View>
+          )}
+        </Animated.View>
+
+        <View style={styles.actionButtonsContainer}>
           <TouchableOpacity
-            style={[styles.button, styles.retakeButton]}
-            onPress={() => setCapturedPhoto(null)}
+            style={[styles.actionButton, styles.retakeButton]}
+            onPress={handleRetake}
+            disabled={uploading}
           >
-            <Text style={styles.buttonText}>Retake</Text>
+            <RotateCcw size={24} color="#fff" />
+            <Text style={styles.actionButtonText}>Retake</Text>
           </TouchableOpacity>
+
           <TouchableOpacity
-            style={[styles.button, styles.uploadButton]}
-            onPress={uploadAndAnalyze}
+            style={[styles.actionButton, styles.uploadButton]}
+            onPress={handleContinue}
             disabled={uploading}
           >
             {uploading ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color="#fff" size="small" />
             ) : (
-              <Text style={styles.buttonText}>Upload & Analyze</Text>
+              <>
+                {isLastPhoto ? (
+                  <>
+                    <Sparkles size={24} color="#fff" />
+                    <Text style={styles.actionButtonText}>Analyze</Text>
+                  </>
+                ) : (
+                  <>
+                    <Check size={24} color="#fff" />
+                    <Text style={styles.actionButtonText}>Continue</Text>
+                  </>
+                )}
+              </>
             )}
           </TouchableOpacity>
         </View>
+
+        {/* Skip optional angles button (only show if we're on an optional angle) */}
+        {optionalAngles.includes(currentAngle) && !isLastPhoto && (
+          <TouchableOpacity
+            style={styles.skipButton}
+            onPress={handleSkipOptional}
+            disabled={uploading}
+          >
+            <Text style={styles.skipButtonText}>Skip remaining optional photos</Text>
+          </TouchableOpacity>
+        )}
       </View>
     );
   }
@@ -145,23 +638,94 @@ export default function CameraScreen() {
         style={styles.camera}
         facing={facing}
         mode="picture"
+        enableTorch={flashMode === 'on'}
       >
         <View style={styles.overlay}>
-          <View style={styles.frameGuide} />
-          <Text style={styles.guideText}>Position your smile in the frame</Text>
+          {/* Header Controls */}
+          <View style={styles.headerControls}>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => setFlashMode(flashMode === 'off' ? 'on' : 'off')}
+            >
+              <Flashlight size={24} color={flashMode === 'on' ? '#FFD700' : '#fff'} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => navigation.goBack()}
+            >
+              <X size={24} color="#fff" />
+            </TouchableOpacity>
+          </View>
+
+          {/* Countdown Display */}
+          {countdown > 0 && (
+            <Animated.View style={[styles.countdownContainer, {
+              transform: [{ scale: scaleAnim }]
+            }]}>
+              <Text style={styles.countdownText}>{countdown}</Text>
+            </Animated.View>
+          )}
+
+          {/* Progress Indicator */}
+          <View style={styles.progressContainer}>
+            <Text style={styles.progressText}>
+              Photo {currentAngleIndex + 1} of {photoSequence.length}
+            </Text>
+            <View style={styles.progressBar}>
+              {photoSequence.map((angle, index) => (
+                <View
+                  key={angle}
+                  style={[
+                    styles.progressDot,
+                    index <= currentAngleIndex && styles.progressDotActive,
+                    capturedPhotos.some(p => p.angle === angle) && styles.progressDotCompleted,
+                  ]}
+                />
+              ))}
+            </View>
+          </View>
+
+          {/* Camera Guide */}
+          <View style={styles.guideContainer}>
+            <View style={styles.frameGuide}>
+              <View style={styles.cornerTL} />
+              <View style={styles.cornerTR} />
+              <View style={styles.cornerBL} />
+              <View style={styles.cornerBR} />
+            </View>
+            <View style={styles.tipsContainer}>
+              <Camera size={20} color="#fff" style={styles.tipsIcon} />
+              <View>
+                <Text style={styles.guideText}>{getAngleInstructions(currentAngle).main}</Text>
+                <Text style={styles.subGuideText}>{getAngleInstructions(currentAngle).sub}</Text>
+              </View>
+            </View>
+          </View>
         </View>
       </CameraView>
-      <View style={styles.controls}>
+
+      {/* Bottom Controls */}
+      <View style={styles.bottomControls}>
         <TouchableOpacity
-          style={styles.flipButton}
+          style={styles.controlButton}
           onPress={() => setFacing(facing === 'back' ? 'front' : 'back')}
         >
-          <Text style={styles.buttonText}>Flip</Text>
+          <SwitchCamera size={24} color="#fff" />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.captureButton} onPress={takePicture}>
-          <View style={styles.captureButtonInner} />
-        </TouchableOpacity>
-        <View style={styles.placeholder} />
+
+        <Animated.View style={{ transform: [{ scale: captureButtonScale }] }}>
+          <TouchableOpacity
+            style={[styles.captureButton, isTakingPhoto && styles.captureButtonDisabled]}
+            onPress={takePicture}
+            disabled={isTakingPhoto}
+          >
+            <View style={styles.captureButtonOuter}>
+              <View style={styles.captureButtonInner} />
+            </View>
+          </TouchableOpacity>
+        </Animated.View>
+
+        <View style={styles.controlButton} />
       </View>
     </View>
   );
@@ -177,47 +741,296 @@ const styles = StyleSheet.create({
   },
   overlay: {
     flex: 1,
+    justifyContent: 'space-between',
+    padding: 20,
+  },
+  headerControls: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 40,
+  },
+  countdownContainer: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    transform: [{ translateX: -50 }, { translateY: -50 }],
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    borderRadius: 50,
+    width: 100,
+    height: 100,
     justifyContent: 'center',
     alignItems: 'center',
+    zIndex: 10,
+  },
+  countdownText: {
+    color: '#fff',
+    fontSize: 48,
+    fontWeight: 'bold',
+  },
+  guideContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 1,
   },
   frameGuide: {
-    width: 300,
-    height: 200,
+    width: width * 0.8,
+    height: width * 0.6,
+    borderRadius: 20,
     borderWidth: 2,
-    borderColor: '#fff',
-    borderRadius: 10,
+    borderColor: 'rgba(255,255,255,0.4)',
+    position: 'relative',
+    ...(Platform.OS === 'web' ? {
+      boxShadow: '0 0 10px rgba(0, 0, 0, 0.5)',
+    } : {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 0 },
+      shadowOpacity: 0.5,
+      shadowRadius: 10,
+      elevation: 10,
+    }),
+  },
+  cornerTL: {
+    position: 'absolute',
+    top: -3,
+    left: -3,
+    width: 40,
+    height: 40,
+    borderTopWidth: 5,
+    borderLeftWidth: 5,
+    borderColor: '#667eea',
+    borderTopLeftRadius: 20,
+  },
+  cornerTR: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    width: 40,
+    height: 40,
+    borderTopWidth: 5,
+    borderRightWidth: 5,
+    borderColor: '#667eea',
+    borderTopRightRadius: 20,
+  },
+  cornerBL: {
+    position: 'absolute',
+    bottom: -3,
+    left: -3,
+    width: 40,
+    height: 40,
+    borderBottomWidth: 5,
+    borderLeftWidth: 5,
+    borderColor: '#667eea',
+    borderBottomLeftRadius: 20,
+  },
+  cornerBR: {
+    position: 'absolute',
+    bottom: -3,
+    right: -3,
+    width: 40,
+    height: 40,
+    borderBottomWidth: 5,
+    borderRightWidth: 5,
+    borderColor: '#667eea',
+    borderBottomRightRadius: 20,
+  },
+  tipsContainer: {
+    marginTop: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  tipsIcon: {
+    marginRight: 12,
   },
   guideText: {
     color: '#fff',
-    marginTop: 20,
     fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'left',
   },
-  controls: {
+  subGuideText: {
+    color: '#ccc',
+    fontSize: 12,
+    marginTop: 2,
+    textAlign: 'left',
+  },
+  bottomControls: {
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
-    paddingVertical: 30,
-    backgroundColor: '#000',
+    paddingVertical: 40,
+    paddingHorizontal: 20,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.1)',
   },
-  flipButton: {
-    padding: 15,
-  },
-  captureButton: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: '#fff',
+  controlButton: {
+    width: 50,
+    height: 50,
     justifyContent: 'center',
     alignItems: 'center',
+    borderRadius: 25,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  iconButton: {
+    padding: 12,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  captureButton: {
+    marginTop: -25,
+  },
+  captureButtonDisabled: {
+    opacity: 0.6,
+  },
+  captureButtonOuter: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    borderWidth: 4,
+    borderColor: '#fff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.1)',
   },
   captureButtonInner: {
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#fff',
+    ...(Platform.OS === 'web' ? {
+      boxShadow: '0 2px 4px rgba(0, 0, 0, 0.3)',
+    } : {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.3,
+      shadowRadius: 4,
+      elevation: 5,
+    }),
   },
-  placeholder: {
-    width: 70,
+  previewHeader: {
+    marginTop: 60,
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  previewHeaderContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  previewTitle: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginLeft: 12,
+  },
+  previewSubtitle: {
+    color: '#ccc',
+    fontSize: 14,
+    marginTop: 2,
+    marginLeft: 12,
+  },
+  previewContainer: {
+    flex: 1,
+    marginVertical: 20,
+    marginHorizontal: 20,
+    borderRadius: 20,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  previewImage: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#1a1a1a',
+  },
+  processingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  processingCard: {
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    borderRadius: 20,
+    padding: 24,
+    alignItems: 'center',
+    ...(Platform.OS === 'web' ? {
+      boxShadow: '0 4px 8px rgba(0, 0, 0, 0.3)',
+    } : {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.3,
+      shadowRadius: 8,
+      elevation: 10,
+    }),
+  },
+  processingText: {
+    color: '#333',
+    fontSize: 18,
+    fontWeight: '600',
+    marginTop: 12,
+    textAlign: 'center',
+  },
+  processingSubtext: {
+    color: '#666',
+    fontSize: 14,
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  actionButtonsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 30,
+    paddingBottom: 50,
+  },
+  actionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    borderRadius: 16,
+    minWidth: 140,
+    gap: 8,
+    ...(Platform.OS === 'web' ? {
+      boxShadow: '0 2px 4px rgba(0, 0, 0, 0.3)',
+    } : {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.3,
+      shadowRadius: 4,
+      elevation: 5,
+    }),
+  },
+  retakeButton: {
+    backgroundColor: '#374151',
+  },
+  uploadButton: {
+    backgroundColor: '#667eea',
+  },
+  actionButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
   button: {
     padding: 15,
@@ -233,28 +1046,157 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 18,
   },
-  previewContainer: {
+  previewImage: {
     flex: 1,
-    justifyContent: 'center',
+    width: '100%',
+    height: '100%',
+  },
+  previewHeader: {
+    position: 'absolute',
+    top: 60,
+    left: 20,
+    right: 20,
     alignItems: 'center',
   },
-  previewText: {
-    color: '#fff',
-    fontSize: 20,
+  previewTitle: {
+    fontSize: 28,
     fontWeight: 'bold',
-    marginTop: 50,
-    marginBottom: 20,
+    color: 'white',
+    textAlign: 'center',
+    marginBottom: 8,
   },
-  buttonContainer: {
+  previewSubtitle: {
+    fontSize: 16,
+    color: 'white',
+    textAlign: 'center',
+    opacity: 0.9,
+  },
+  previewActions: {
+    position: 'absolute',
+    bottom: 40,
+    left: 20,
+    right: 20,
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 30,
+    justifyContent: 'space-between',
   },
-  retakeButton: {
-    backgroundColor: '#666',
+  previewButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    borderRadius: 12,
+    gap: 8,
   },
-  uploadButton: {
-    backgroundColor: '#007AFF',
+  analyzeButton: {
+    backgroundColor: '#3B82F6',
+  },
+  previewButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  webControls: {
+    position: 'absolute',
+    bottom: 40,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 20,
+  },
+  webCaptureButton: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    borderWidth: 4,
+    borderColor: '#fff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 21,
+    ...(Platform.OS === 'web' ? {
+      boxShadow: '0 4px 8px rgba(0, 0, 0, 0.3)',
+      cursor: 'pointer',
+    } : {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.3,
+      shadowRadius: 8,
+      elevation: 5,
+    }),
+  },
+  loadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#000',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  webOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'space-between',
+    padding: 20,
+    zIndex: 5,
+    pointerEvents: 'box-none',
+  },
+  progressContainer: {
+    position: 'absolute',
+    top: 100,
+    left: 20,
+    right: 20,
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  progressText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 8,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  progressBar: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  progressDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.5)',
+  },
+  progressDotActive: {
+    backgroundColor: '#667eea',
+    borderColor: '#667eea',
+  },
+  progressDotCompleted: {
+    backgroundColor: '#10b981',
+    borderColor: '#10b981',
+  },
+  skipButton: {
+    alignSelf: 'center',
+    marginTop: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+  },
+  skipButtonText: {
+    color: '#94a3b8',
+    fontSize: 14,
+    textDecorationLine: 'underline',
   },
 });
 

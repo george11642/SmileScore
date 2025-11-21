@@ -2,6 +2,11 @@ import { stripe } from '@/lib/stripe/client';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { NextResponse } from 'next/server';
 import { headers } from 'next/headers';
+import {
+  sendSubscriptionConfirmation,
+  sendReferralSuccessEmail,
+  sendCommissionTierUpgradeEmail,
+} from '@/lib/emails/send';
 
 export async function POST(request: Request) {
   const body = await request.text();
@@ -40,6 +45,13 @@ export async function POST(request: Request) {
             session.subscription as string
           );
 
+          // Get user email for email sending
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('email, name')
+            .eq('id', userId)
+            .single();
+
           // Create or update subscription record
           await supabase.from('subscriptions').upsert({
             user_id: userId,
@@ -52,11 +64,23 @@ export async function POST(request: Request) {
             cancel_at_period_end: subscription.cancel_at_period_end || false,
           });
 
+          // Send subscription confirmation email
+          if (profile?.email) {
+            const amount = subscription.items.data[0]?.price?.unit_amount
+              ? `$${(subscription.items.data[0].price.unit_amount / 100).toFixed(2)}`
+              : 'N/A';
+            try {
+              await sendSubscriptionConfirmation(profile.email, tier, amount);
+            } catch (emailError) {
+              console.error('Failed to send subscription confirmation email:', emailError);
+            }
+          }
+
           // Handle referral conversion if applicable
           if (referralCode) {
             const { data: affiliate } = await supabase
               .from('affiliates')
-              .select('id')
+              .select('id, user_id')
               .eq('referral_code', referralCode)
               .single();
 
@@ -73,6 +97,21 @@ export async function POST(request: Request) {
                 .is('referred_user_id', null)
                 .order('click_timestamp', { ascending: false })
                 .limit(1);
+
+              // Send referral success email to affiliate
+              const { data: affiliateProfile } = await supabase
+                .from('profiles')
+                .select('email')
+                .eq('id', affiliate.user_id)
+                .single();
+
+              if (affiliateProfile?.email && profile?.name) {
+                try {
+                  await sendReferralSuccessEmail(affiliateProfile.email, profile.name);
+                } catch (emailError) {
+                  console.error('Failed to send referral success email:', emailError);
+                }
+              }
 
               // Create affiliate for new subscriber if they don't have one
               const { data: existingAffiliate } = await supabase

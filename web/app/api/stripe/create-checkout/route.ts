@@ -14,7 +14,11 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { tier, priceId, referralCode } = body;
+    const { tier, priceId, referralCode, isMobile } = body;
+    
+    // Detect mobile from user agent or explicit flag
+    const userAgent = request.headers.get('user-agent') || '';
+    const isMobileRequest = isMobile || /Mobile|Android|iPhone|iPad/i.test(userAgent);
 
     if (!tier || !priceId) {
       return NextResponse.json({ error: 'Missing tier or priceId' }, { status: 400 });
@@ -71,6 +75,15 @@ export async function POST(request: Request) {
       }
     }
 
+    // Determine redirect URLs based on platform
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const successUrl = isMobileRequest
+      ? `${baseUrl}/api/stripe/checkout-success?session_id={CHECKOUT_SESSION_ID}`
+      : `${baseUrl}/dashboard/subscription?success=true`;
+    const cancelUrl = isMobileRequest
+      ? `${baseUrl}/api/stripe/checkout-cancel`
+      : `${baseUrl}/pricing?canceled=true`;
+
     // Create Stripe Checkout session
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
@@ -82,9 +95,12 @@ export async function POST(request: Request) {
         },
       ],
       mode: 'subscription',
-      success_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/subscription?success=true`,
-      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/pricing?canceled=true`,
-      metadata: sessionMetadata,
+      success_url: successUrl,
+      cancel_url: cancelUrl,
+      metadata: {
+        ...sessionMetadata,
+        is_mobile: isMobileRequest ? 'true' : 'false',
+      },
     });
 
     return NextResponse.json({ sessionId: session.id, url: session.url });

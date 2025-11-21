@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { MedicalDisclaimer } from '@/components/auth/MedicalDisclaimer';
 import Link from 'next/link';
 
 export default function ResetPasswordPage() {
@@ -64,7 +63,6 @@ export default function ResetPasswordPage() {
           </p>
         </div>
 
-        <MedicalDisclaimer className="mb-4" />
 
         <form className="mt-8 space-y-6" onSubmit={handleReset}>
           {error && (

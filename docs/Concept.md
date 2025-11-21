@@ -1,23 +1,23 @@
 PROJECT CONCEPT - SmileScore
 Overview
 
-SmileScore is a mobile and web product focused on improving everyday oral hygiene with AI guidance. Users take a clear selfie of their teeth or smile inside the app. The backend sends the image to OpenAI vision models to generate a friendly, non medical summary of their visible oral hygiene and simple action steps for improvement.
+SmileScore is a mobile and web product focused on improving everyday oral hygiene with AI guidance. Users take multiple photos of their teeth from different angles inside the app. The backend sends all images to OpenAI vision models to generate a comprehensive, friendly, non medical summary of their visible oral hygiene and simple action steps for improvement.
 
-The app is not a replacement for a dentist. A clear disclaimer must always be visible in the product and marketing: the app does not provide medical advice, diagnosis, or treatment, and users should always see a licensed dentist for any concerns.
+
 
 The product is subscription only with two paid tiers and a built in affiliate program for subscribers. Admin tools support manual payouts to affiliates and management of affiliate accounts.
 
 Core concept
 
-User takes guided teeth or smile photos in the app.
+User takes multiple guided photos of their teeth from different angles in the app (front view, left side, right side, and optionally top/bottom views).
 
-The backend uses OpenAI vision models to:
+The backend uses OpenAI vision models to analyze all photos together:
 
-Assess visible tooth coloration, potential plaque, gum redness, surface staining, visible alignment issues, and overall cleanliness level.
+Assess visible tooth coloration, potential plaque, gum redness, surface staining, visible alignment issues, and overall cleanliness level across all angles.
 
-Compute an oral hygiene score from 0 to 100.
+Compute a comprehensive oral hygiene score from 0 to 100 based on the combined analysis of all photos.
 
-Generate a friendly, non medical explanation of what the image suggests.
+Generate a friendly, non medical explanation of what the images suggest, taking into account findings from different angles.
 
 Recommend simple daily and weekly routines the user can follow in the app.
 
@@ -52,6 +52,44 @@ Better brushing habits
 
 Braces or aligner friendly care
 
+Habit questionnaire:
+
+Current habits:
+
+How often do you brush? (1x per day, 2x per day, 3+ times per day)
+
+Do you floss? (Daily, Weekly, Rarely, Never)
+
+Do you use mouthwash? (Yes/No, and if yes, frequency)
+
+Do you clean your tongue? (Yes/No)
+
+When do you typically brush? (Morning, Night, After meals, Multiple times)
+
+Equipment preferences:
+
+Toothbrush type (Manual, Electric, Both)
+
+Toothpaste preferences (Whitening, Sensitivity, Fluoride, Natural)
+
+Lifestyle factors:
+
+Coffee/tea consumption frequency
+
+Smoking/vaping status
+
+Snacking habits
+
+The questionnaire data is used to:
+
+Personalize initial routine recommendations
+
+Set baseline for progress tracking
+
+Suggest appropriate routine templates
+
+Pre-populate routine preferences
+
 Mandatory acceptance of terms of use and privacy policy.
 
 Early and repeated display of disclaimer:
@@ -64,31 +102,45 @@ For guidance only, see a dentist for diagnosis or treatment
 
 Photo capture and AI analysis
 
-Guided camera flow for teeth or smile photos:
+Multi-angle guided camera flow for comprehensive teeth photos:
 
-Front facing camera with on screen framing guides.
+Guided sequence through multiple photo angles:
+- Front view: Center smile/teeth in frame (primary view)
+- Left side view: Turn head to show left side teeth and gums
+- Right side view: Turn head to show right side teeth and gums
+- Optional top/bottom views: For upper and lower teeth surfaces (if user wants more comprehensive analysis)
 
-Tips for lighting, with "too dark" detection where possible.
+Each angle includes:
+- Front facing camera with on screen framing guides specific to that angle.
+- Clear instructions for positioning (e.g., "Turn your head to the left", "Show your upper teeth").
+- Tips for lighting, with "too dark" detection where possible.
+- Option to retake each photo before proceeding to the next angle.
+- Progress indicator showing which angle is being captured (e.g., "Photo 2 of 3").
 
-Option to retake before upload.
+Users can skip optional angles if desired, but front and side views are recommended for best results.
 
-Images stored securely in Supabase Storage and associated with the user.
+All images stored securely in Supabase Storage and associated with the user and analysis session.
 
 Backend process:
 
-Receive uploaded photo reference from Supabase Storage.
+Receive uploaded photo references from Supabase Storage (multiple photos per analysis).
 
-Call OpenAI vision model with the image.
+Call OpenAI vision model with all photos in a single request (or analyze separately and combine results).
+
+The AI analyzes all photos together to provide a comprehensive assessment that considers:
+- Different angles reveal different areas of the mouth
+- Some issues may be visible from certain angles but not others
+- Combined analysis provides more accurate overall assessment
 
 Expected AI outputs:
 
-Numeric oral hygiene score from 0 to 100.
+Numeric oral hygiene score from 0 to 100 (comprehensive score based on all angles).
 
 Short natural language summary that explains:
 
-What looks good
+What looks good (across all angles analyzed)
 
-What might need attention
+What might need attention (may specify which angles showed particular concerns)
 
 Any visible concerns to discuss with a dentist
 
@@ -110,7 +162,11 @@ Big score display with simple color coding.
 
 Recommended routines or next steps, linked directly to built in routines.
 
+Gallery view showing all photos captured for this analysis (users can review which angles were analyzed).
+
 Persistent disclaimer that this is not medical advice.
+
+Note: Multiple photos count as a single analysis for subscription limits. The system processes all photos together to generate one unified score and recommendation set.
 
 Routines and habit tracking
 
@@ -140,6 +196,58 @@ Tongue cleaning.
 
 Optional tasks like whitening strips on certain days.
 
+Smart routine suggestions:
+
+Routines are not automatically created from every analysis to prevent clutter.
+
+Routine suggestions appear conditionally based on:
+
+First analysis: Always suggests creating an initial routine based on the user's profile and first analysis results.
+
+New concerns detected: If a new oral health concern appears that wasn't present in previous analyses, the system suggests updating the routine to address it.
+
+Declining trends: If scores have been consistently declining over 3+ consecutive analyses (dropped 5+ points), the system suggests reviewing and updating the routine.
+
+Routine health tracking: If routine effectiveness drops below 60%, the system may suggest improvements.
+
+Otherwise: If the routine is working well and no significant changes are detected, the system shows positive feedback without suggesting changes.
+
+Routine health metrics:
+
+The system tracks routine effectiveness over time, calculating:
+
+Health score (0-100) based on score improvements and completion rates.
+
+Effectiveness rating (excellent, good, fair, poor).
+
+Score improvement trends.
+
+Completion rate analysis.
+
+Personalized insights about routine performance.
+
+Historical metrics are stored to track routine effectiveness over time and identify trends.
+
+Routine customization (Pro tier):
+
+Adjust task times (for example brush at 7 AM, floss at 9 PM).
+
+Add custom tasks to routines.
+
+Set task frequencies (daily, every other day, weekly, custom schedules).
+
+Create multiple routine sets (for example weekday routine vs weekend routine).
+
+Modify existing routine templates to fit personal preferences.
+
+Manual routine management:
+
+Users can always access routine management independently of analysis viewing.
+
+"Manage Routines" link is always available for users who want to update routines manually.
+
+Users can create routines from any past analysis if desired.
+
 Daily habit tracker:
 
 Checklist interface for today.
@@ -148,7 +256,7 @@ Streaks per habit.
 
 Overall streak and completion percentage.
 
-Progress:
+Progress and analytics:
 
 Simple charts for:
 
@@ -157,6 +265,36 @@ Oral hygiene score over time.
 Routine completion percentage over time.
 
 Ability to compare older and newer AI scores (for example last month versus this month).
+
+Progress insights:
+
+Score trends visualization showing improvement patterns over time.
+
+Habit correlation analysis:
+
+Shows relationships between habit completion and score improvements (for example "Your score improved 15 points since you started flossing daily").
+
+Identifies which habits have the most impact on scores.
+
+Personalized insights:
+
+Completion rate analysis (for example "You complete morning tasks 90% of the time, but night tasks only 60%").
+
+Score correlation with routine completion (for example "Your best scores come after completing all daily tasks").
+
+Streak impact on scores.
+
+Photo comparison tool:
+
+Side by side comparison of analysis photos over time (showing all angles from each analysis session).
+
+Timeline view showing progress visually across all photo angles.
+
+Highlight improvements (whiter teeth, less visible plaque, etc) visible in different angles.
+
+Visual progress indicators.
+
+Ability to compare specific angles across time (e.g., compare front view from last month to front view this month).
 
 Paid subscription only
 
@@ -187,6 +325,16 @@ Deeper comparison tools and more detailed analytics views.
 Enhanced share cards with more customization.
 
 Priority support channel.
+
+Routine customization features (adjust times, add custom tasks, multiple routine sets).
+
+Advanced progress insights and habit correlation analysis.
+
+Photo comparison tools with timeline view.
+
+Access to educational content library.
+
+Product recommendations with affiliate links.
 
 Pricing is configured in Stripe. The product design must support at least these two distinct subscription tiers and allow adding more tiers later.
 
@@ -324,17 +472,42 @@ Web marketing site and web app
 
 Built with Next.js and hosted on Vercel.
 
+Single domain architecture:
+
+All web functionality is served from a single domain (configured via NEXT_PUBLIC_APP_URL environment variable). This ensures seamless authentication and user experience across the entire web platform.
+
+Domain structure:
+
+- Root domain (e.g., `yourdomain.com`): Next.js marketing pages, login, signup, and public pages
+- `/app` route: Expo web app (mobile app UI running in browser)
+
+Authentication and redirect flow:
+
+- Users visit the marketing site at the root domain
+- After login or signup, users are automatically redirected to `/app` which serves the Expo web app
+- The Expo web app uses the same Supabase session (shared cookies), so authentication persists seamlessly
+- All functionality remains on the same domain for consistent user experience
+
+Expo web app integration:
+
+- The Expo web app is built as static files and served from Next.js
+- Build process: Expo web app is exported and copied to `web/public/app/` directory
+- Next.js serves the static files from the `/app` route
+- This allows the mobile app UI to run in the browser while maintaining the same domain as the marketing site
+
 Marketing site
 
 Public landing pages:
 
 Hero section that explains the value.
 
-How it works: take a photo, get an AI powered hygiene score, follow routines.
+How it works: take multiple photos from different angles, get a comprehensive AI powered hygiene score, follow routines.
 
 Privacy assurances and data handling summary.
 
 Clear "not a dentist" disclaimer.
+
+"Try Web App" button that redirects to `/app` (Expo web app on same domain).
 
 Pricing page:
 
@@ -496,7 +669,61 @@ Clean, simple templates with the app logo.
 
 Clear reminder that the service is not a dentist and not medical advice.
 
-Push notifications and SMS are out of scope for v1, but API design should not block adding them later.
+Push notifications and reminders:
+
+Mobile Push Notifications are supported using Expo Notifications API.
+
+Task reminders:
+
+Morning brush reminder (customizable time per user).
+
+Night brush reminder (customizable time per user).
+
+Flossing reminder (configurable timing).
+
+Weekly task reminders (for example whitening strips, deep cleaning).
+
+Custom task reminders based on user's routine schedule.
+
+Streak and motivation reminders:
+
+Streak maintenance reminders (for example "You're on a 7 day streak! Keep it up!").
+
+Motivational messages when streak is at risk (for example "Don't break your streak - complete today's tasks").
+
+Celebration notifications for milestones (for example "Congratulations on 30 days!").
+
+Analysis reminders:
+
+Monthly check in reminders (for example "Time for your monthly analysis").
+
+Score improvement notifications (for example "See how your score has improved since last month").
+
+Smart notification features:
+
+Learn from user behavior and adjust reminder times based on when tasks are typically completed.
+
+Adaptive timing that optimizes for user's actual schedule.
+
+Quiet hours settings to avoid notifications during sleep.
+
+Notification preferences:
+
+Users can enable/disable specific reminder types.
+
+Granular control over notification frequency.
+
+Opt out options while maintaining core functionality.
+
+Notification storage:
+
+User notification preferences stored in profiles table.
+
+Push token management for device registration.
+
+Background task scheduling for reliable delivery.
+
+SMS is out of scope for v1.
 
 Technical stack
 
@@ -520,7 +747,7 @@ Supabase Postgres and Supabase Auth for email and password sign in.
 
 Storage:
 
-Supabase Storage for user images and generated share cards.
+Supabase Storage for user images (multiple photos per analysis) and generated share cards.
 
 Payments:
 
@@ -542,5 +769,119 @@ Resend for transactional and lifecycle emails.
 
 AI:
 
-OpenAI API for image analysis and text generation.
+OpenAI API for multi-image analysis and text generation. The system sends multiple photos per analysis to provide comprehensive assessment from different angles.
+
+Additional features
+
+Educational content library:
+
+Short articles and videos covering:
+
+Proper brushing technique.
+
+Flossing tips and best practices.
+
+Understanding your SmileScore.
+
+When to see a dentist.
+
+Oral hygiene basics and common questions.
+
+Contextual tips:
+
+Show educational content based on current score.
+
+Display tips when adding new routines.
+
+Provide guidance when scores plateau or decline.
+
+Content delivery:
+
+In app content viewer.
+
+Links to external trusted sources when appropriate.
+
+Regular content updates to keep information current.
+
+Achievements (optional enhancement):
+
+Achievement badges:
+
+7 Day Streak Master.
+
+Perfect Week (complete all tasks for 7 days).
+
+Score Improver (increase score by 10+ points).
+
+Habit Hero (maintain 30 day streak).
+
+Points and levels system:
+
+Earn points for completing tasks.
+
+Level up based on consistency.
+
+Visual progress indicators.
+
+Challenges:
+
+Monthly challenges (for example "Complete all tasks for 30 days").
+
+Community challenges (optional, if social features added).
+
+Personal challenges based on user goals.
+
+Dentist integration features:
+
+Export and share:
+
+Generate PDF reports of analysis history.
+
+Share analysis summaries with dentist.
+
+Pre visit checklist preparation.
+
+Dental appointment tracking:
+
+Log upcoming appointments.
+
+Set reminders for dental visits.
+
+Track appointment history.
+
+Pre visit preparation:
+
+Generate summary of recent scores and trends.
+
+List questions to ask dentist based on analysis insights.
+
+Product recommendations (optional):
+
+Contextual suggestions:
+
+Recommend products based on current habits.
+
+Suggest products for sensitivity concerns.
+
+Recommendations aligned with user goals.
+
+Product categories:
+
+Toothbrushes (manual, electric).
+
+Toothpaste (whitening, sensitivity, fluoride).
+
+Floss and interdental cleaners.
+
+Mouthwash options.
+
+Whitening products.
+
+Affiliate integration:
+
+Product recommendation links can include affiliate tracking.
+
+Revenue opportunity while helping users.
+
+Clear disclosure of affiliate relationships.
 

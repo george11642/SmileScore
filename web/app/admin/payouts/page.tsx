@@ -112,37 +112,23 @@ export default function AdminPayoutsPage() {
     try {
       const payoutAmount = parseFloat(amount);
 
-      // Create payout record
-      const { error: payoutError } = await supabase.from('payouts').insert({
-        affiliate_id: selectedAffiliate,
-        amount: payoutAmount,
-        method,
-        status: 'pending',
-        notes,
-        processed_by: user.id,
+      // Create payout via API route (handles email sending)
+      const response = await fetch('/api/admin/payouts/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          affiliate_id: selectedAffiliate,
+          amount: payoutAmount,
+          method,
+          notes,
+        }),
       });
 
-      if (payoutError) throw payoutError;
-
-      // Update commissions to paid
-      const { data: commissions } = await supabase
-        .from('commissions')
-        .select('id, amount')
-        .eq('affiliate_id', selectedAffiliate)
-        .eq('status', 'pending')
-        .order('created_at', { ascending: true });
-
-      if (commissions) {
-        let remaining = payoutAmount;
-        for (const commission of commissions) {
-          if (remaining <= 0) break;
-          const updateAmount = Math.min(remaining, commission.amount);
-          await supabase
-            .from('commissions')
-            .update({ status: 'paid' })
-            .eq('id', commission.id);
-          remaining -= updateAmount;
-        }
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to create payout');
       }
 
       // Reset form
