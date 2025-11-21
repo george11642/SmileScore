@@ -15,16 +15,24 @@ import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
 import { handleError } from '../utils/errorHandler';
 import { getRoutineSuggestion, type Analysis as AnalysisType, type RoutineSuggestion } from '../lib/routines/routineSuggestionEngine';
+import { ShareCard } from '../components/ShareCard';
+import { Share2 } from 'lucide-react-native';
+import { useColorScheme } from 'react-native';
+import { LightTheme, DarkTheme } from '../lib/theme';
 
 export default function AnalysisDetailScreen({ route, navigation }: any) {
   const { id } = route.params;
   const { user } = useAuth();
+  const colorScheme = useColorScheme();
+  const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const [analysis, setAnalysis] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [addingToRoutines, setAddingToRoutines] = useState(false);
   const [routinesAdded, setRoutinesAdded] = useState(false);
   const [routineSuggestion, setRoutineSuggestion] = useState<RoutineSuggestion | null>(null);
   const [loadingSuggestion, setLoadingSuggestion] = useState(true);
+  const [previousAnalysis, setPreviousAnalysis] = useState<any>(null);
+  const [showShareCard, setShowShareCard] = useState(false);
 
   useEffect(() => {
     if (id && user) {
@@ -51,6 +59,20 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
 
       if (data) {
         setAnalysis(data);
+
+        // Load previous analysis for comparison
+        const { data: previous } = await supabase
+          .from('analyses')
+          .select('*')
+          .eq('user_id', user.id)
+          .lt('created_at', data.created_at)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .single();
+
+        if (previous) {
+          setPreviousAnalysis(previous);
+        }
       }
     } catch (error) {
       handleError(error, 'loadAnalysis');
@@ -87,9 +109,9 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
   };
 
   const getScoreColor = (score: number) => {
-    if (score >= 70) return '#10b981';
-    if (score >= 50) return '#f59e0b';
-    return '#ef4444';
+    if (score >= 70) return theme.colors.success;
+    if (score >= 50) return theme.colors.accent;
+    return theme.colors.notification;
   };
 
   const handleAddToRoutines = async () => {
@@ -154,32 +176,32 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
 
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#667eea" />
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
       </View>
     );
   }
 
   if (!analysis) {
     return (
-      <View style={styles.centerContainer}>
-        <Text style={styles.errorText}>Analysis not found</Text>
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <Text style={[styles.errorText, { color: theme.colors.text }]}>Analysis not found</Text>
       </View>
     );
   }
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={styles.content}>
-        <View style={styles.header}>
+        <View style={[styles.header, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }]}>
           <View style={[styles.scoreContainer, { backgroundColor: getScoreColor(analysis.score) }]}>
             <Text style={styles.scoreText}>{analysis.score}</Text>
             <Text style={styles.scoreLabel}>SmileScore</Text>
           </View>
           <View style={styles.headerInfo}>
-            <Text style={styles.dateText}>{new Date(analysis.created_at).toLocaleDateString()}</Text>
-            <View style={styles.scoreBadge}>
-              <Text style={styles.scoreBadgeText}>
+            <Text style={[styles.dateText, { color: theme.colors.textSecondary }]}>{new Date(analysis.created_at).toLocaleDateString()}</Text>
+            <View style={[styles.scoreBadge, { backgroundColor: theme.colors.background }]}>
+              <Text style={[styles.scoreBadgeText, { color: theme.colors.text }]}>
                 {analysis.score >= 70 ? 'Excellent' : analysis.score >= 50 ? 'Good' : 'Needs Work'}
               </Text>
             </View>
@@ -202,7 +224,7 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
           return (
             <View style={styles.photoGalleryContainer}>
               {/* Primary Photo Display */}
-              <View style={styles.imageContainer}>
+              <View style={[styles.imageContainer, { backgroundColor: theme.colors.card }]}>
                 <Image
                   source={{ uri: primaryPhoto.url }}
                   style={styles.image}
@@ -210,8 +232,8 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
                   cachePolicy="memory-disk"
                 />
                 {photos.length > 1 && (
-                  <View style={styles.photoCountBadge}>
-                    <Text style={styles.photoCountText}>{photos.length} photos</Text>
+                  <View style={[styles.photoCountBadge, { backgroundColor: theme.colors.card }]}>
+                    <Text style={[styles.photoCountText, { color: theme.colors.text }]}>{photos.length} photos</Text>
                   </View>
                 )}
               </View>
@@ -219,7 +241,7 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
               {/* Photo Thumbnails Gallery (if multiple photos) */}
               {photos.length > 1 && (
                 <View style={styles.thumbnailsContainer}>
-                  <Text style={styles.thumbnailsTitle}>All Angles</Text>
+                  <Text style={[styles.thumbnailsTitle, { color: theme.colors.text }]}>All Angles</Text>
                   <FlatList
                     horizontal
                     data={photos}
@@ -227,14 +249,14 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.thumbnailsList}
                     renderItem={({ item }) => (
-                      <View style={styles.thumbnailItem}>
+                      <View style={[styles.thumbnailItem, { backgroundColor: theme.colors.card }]}>
                         <Image
                           source={{ uri: item.url }}
                           style={styles.thumbnailImage}
                           resizeMode="cover"
                           cachePolicy="memory-disk"
                         />
-                        <Text style={styles.thumbnailLabel}>
+                        <Text style={[styles.thumbnailLabel, { color: theme.colors.text }]}>
                           {item.angle ? item.angle.charAt(0).toUpperCase() + item.angle.slice(1) : 'Photo'}
                         </Text>
                       </View>
@@ -248,51 +270,51 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
 
         <View style={styles.recommendationsContainer}>
           {analysis.summary?.what_looks_good && analysis.summary.what_looks_good.length > 0 && (
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>✨ What Looks Good</Text>
+            <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
+              <View style={[styles.cardHeader, { borderBottomColor: theme.colors.border }]}>
+                <Text style={[styles.cardTitle, { color: theme.colors.text }]}>✨ What Looks Good</Text>
               </View>
               {analysis.summary.what_looks_good.map((item: string, index: number) => (
                 <View key={index} style={styles.listItemContainer}>
-                  <Text style={styles.checkIcon}>✓</Text>
-                  <Text style={styles.listItemText}>{item}</Text>
+                  <Text style={[styles.checkIcon, { color: theme.colors.success }]}>✓</Text>
+                  <Text style={[styles.listItemText, { color: theme.colors.text }]}>{item}</Text>
                 </View>
               ))}
             </View>
           )}
 
           {analysis.summary?.needs_attention && analysis.summary.needs_attention.length > 0 && (
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>🎯 Needs Attention</Text>
+            <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
+              <View style={[styles.cardHeader, { borderBottomColor: theme.colors.border }]}>
+                <Text style={[styles.cardTitle, { color: theme.colors.text }]}>🎯 Needs Attention</Text>
               </View>
               {analysis.summary.needs_attention.map((item: string, index: number) => (
                 <View key={index} style={styles.listItemContainer}>
-                  <Text style={styles.alertIcon}>!</Text>
-                  <Text style={styles.listItemText}>{item}</Text>
+                  <Text style={[styles.alertIcon, { color: theme.colors.accent }]}>!</Text>
+                  <Text style={[styles.listItemText, { color: theme.colors.text }]}>{item}</Text>
                 </View>
               ))}
             </View>
           )}
 
           {analysis.recommendations && hasRecommendations() && (
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>📋 Your Plan</Text>
+            <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
+              <View style={[styles.cardHeader, { borderBottomColor: theme.colors.border }]}>
+                <Text style={[styles.cardTitle, { color: theme.colors.text }]}>📋 Your Plan</Text>
                 {routinesAdded && (
-                  <View style={styles.addedBadge}>
-                    <Text style={styles.addedBadgeText}>✓ Added</Text>
+                  <View style={[styles.addedBadge, { backgroundColor: theme.colors.success + '20' }]}>
+                    <Text style={[styles.addedBadgeText, { color: theme.colors.success }]}>✓ Added</Text>
                   </View>
                 )}
               </View>
               
               {analysis.recommendations.daily_routines && (
                 <View style={styles.routineSection}>
-                  <Text style={styles.routineTitle}>Daily Routine</Text>
+                  <Text style={[styles.routineTitle, { color: theme.colors.text }]}>Daily Routine</Text>
                   {analysis.recommendations.daily_routines.map((item: string, index: number) => (
                     <View key={index} style={styles.listItemContainer}>
-                      <View style={styles.bulletPoint} />
-                      <Text style={styles.listItemText}>{item}</Text>
+                      <View style={[styles.bulletPoint, { backgroundColor: theme.colors.primary }]} />
+                      <Text style={[styles.listItemText, { color: theme.colors.text }]}>{item}</Text>
                     </View>
                   ))}
                 </View>
@@ -300,11 +322,11 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
               
               {analysis.recommendations.weekly_routines && (
                 <View style={styles.routineSection}>
-                  <Text style={styles.routineTitle}>Weekly Routine</Text>
+                  <Text style={[styles.routineTitle, { color: theme.colors.text }]}>Weekly Routine</Text>
                   {analysis.recommendations.weekly_routines.map((item: string, index: number) => (
                     <View key={index} style={styles.listItemContainer}>
-                      <View style={styles.bulletPoint} />
-                      <Text style={styles.listItemText}>{item}</Text>
+                      <View style={[styles.bulletPoint, { backgroundColor: theme.colors.primary }]} />
+                      <Text style={[styles.listItemText, { color: theme.colors.text }]}>{item}</Text>
                     </View>
                   ))}
                 </View>
@@ -312,7 +334,7 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
 
               {/* Routine Suggestion */}
               {!loadingSuggestion && routineSuggestion && routineSuggestion.showAction && !routinesAdded && (
-                <View style={styles.suggestionContainer}>
+                <View style={[styles.suggestionContainer, { backgroundColor: theme.colors.background }]}>
                   <View style={styles.suggestionHeader}>
                     <Text style={styles.suggestionIcon}>
                       {routineSuggestion.type === 'first_analysis' ? '✨' : 
@@ -320,14 +342,14 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
                        routineSuggestion.type === 'declining_trend' ? '📉' : '💡'}
                     </Text>
                     <View style={styles.suggestionTextContainer}>
-                      <Text style={styles.suggestionMessage}>{routineSuggestion.message}</Text>
+                      <Text style={[styles.suggestionMessage, { color: theme.colors.text }]}>{routineSuggestion.message}</Text>
                       {routineSuggestion.reason && (
-                        <Text style={styles.suggestionReason}>{routineSuggestion.reason}</Text>
+                        <Text style={[styles.suggestionReason, { color: theme.colors.textSecondary }]}>{routineSuggestion.reason}</Text>
                       )}
                     </View>
                   </View>
                   <TouchableOpacity
-                    style={styles.suggestionButton}
+                    style={[styles.suggestionButton, { backgroundColor: theme.colors.primary }]}
                     onPress={handleAddToRoutines}
                     disabled={addingToRoutines}
                   >
@@ -340,23 +362,23 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
                     )}
                   </TouchableOpacity>
                   {routineSuggestion.concerns && routineSuggestion.concerns.length > 0 && (
-                    <View style={styles.concernsContainer}>
-                      <Text style={styles.concernsTitle}>New concerns:</Text>
+                    <View style={[styles.concernsContainer, { borderTopColor: theme.colors.border }]}>
+                      <Text style={[styles.concernsTitle, { color: theme.colors.text }]}>New concerns:</Text>
                       {routineSuggestion.concerns.map((concern, idx) => (
-                        <Text key={idx} style={styles.concernItem}>• {concern}</Text>
+                        <Text key={idx} style={[styles.concernItem, { color: theme.colors.textSecondary }]}>• {concern}</Text>
                       ))}
                     </View>
                   )}
                 </View>
               )}
               {!loadingSuggestion && routineSuggestion && !routineSuggestion.showAction && (
-                <View style={styles.noSuggestionContainer}>
-                  <Text style={styles.noSuggestionText}>✓ {routineSuggestion.message}</Text>
+                <View style={[styles.noSuggestionContainer, { backgroundColor: theme.colors.success + '20', borderColor: theme.colors.success }]}>
+                  <Text style={[styles.noSuggestionText, { color: theme.colors.success }]}>✓ {routineSuggestion.message}</Text>
                 </View>
               )}
               {!loadingSuggestion && !routineSuggestion && !routinesAdded && (
                 <TouchableOpacity
-                  style={styles.addButton}
+                  style={[styles.addButton, { backgroundColor: theme.colors.primary }]}
                   onPress={handleAddToRoutines}
                   disabled={addingToRoutines}
                 >
@@ -370,6 +392,38 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
             </View>
           )}
         </View>
+
+        {/* Share Card Section */}
+        <View style={styles.shareSection}>
+          <TouchableOpacity
+            style={[styles.shareButton, { backgroundColor: theme.colors.card }]}
+            onPress={() => setShowShareCard(!showShareCard)}
+          >
+            <Share2 size={20} color={theme.colors.primary} />
+            <Text style={[styles.shareButtonText, { color: theme.colors.text }]}>
+              {showShareCard ? 'Hide Share Card' : 'Share Your Progress'}
+            </Text>
+          </TouchableOpacity>
+
+          {showShareCard && analysis && (
+            <View style={styles.shareCardContainer}>
+              <ShareCard
+                analysisId={analysis.id}
+                score={analysis.score}
+                previousScore={previousAnalysis?.score}
+                daysDiff={
+                  previousAnalysis
+                    ? Math.floor(
+                        (new Date(analysis.created_at).getTime() -
+                          new Date(previousAnalysis.created_at).getTime()) /
+                          (1000 * 60 * 60 * 24)
+                      )
+                    : undefined
+                }
+              />
+            </View>
+          )}
+        </View>
       </View>
     </ScrollView>
   );
@@ -378,7 +432,6 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
   },
   centerContainer: {
     flex: 1,
@@ -393,7 +446,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 24,
-    backgroundColor: '#fff',
     borderRadius: 20,
     padding: 20,
     ...(Platform.OS === 'web' ? {
@@ -431,11 +483,9 @@ const styles = StyleSheet.create({
   },
   dateText: {
     fontSize: 14,
-    color: '#64748b',
     marginBottom: 8,
   },
   scoreBadge: {
-    backgroundColor: '#f1f5f9',
     alignSelf: 'flex-start',
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -444,13 +494,12 @@ const styles = StyleSheet.create({
   scoreBadgeText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#334155',
   },
   imageContainer: {
     borderRadius: 20,
     overflow: 'hidden',
     marginBottom: 24,
-    backgroundColor: '#fff',
+    backgroundColor: 'transparent', // Will be overridden
     ...(Platform.OS === 'web' ? {
       boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
     } : {
@@ -470,7 +519,6 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   card: {
-    backgroundColor: '#fff',
     borderRadius: 16,
     padding: 20,
     ...(Platform.OS === 'web' ? {
@@ -489,12 +537,11 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: 'transparent', // Will be overridden
   },
   cardTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#1e293b',
   },
   listItemContainer: {
     flexDirection: 'row',
@@ -502,14 +549,12 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   checkIcon: {
-    color: '#10b981',
     fontSize: 16,
     marginRight: 12,
     marginTop: 2,
     fontWeight: 'bold',
   },
   alertIcon: {
-    color: '#f59e0b',
     fontSize: 16,
     marginRight: 12,
     marginTop: 2,
@@ -519,14 +564,12 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#667eea',
     marginRight: 12,
     marginTop: 8,
   },
   listItemText: {
     flex: 1,
     fontSize: 15,
-    color: '#475569',
     lineHeight: 22,
   },
   routineSection: {
@@ -535,17 +578,14 @@ const styles = StyleSheet.create({
   routineTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#94a3b8',
     marginBottom: 12,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   errorText: {
     fontSize: 16,
-    color: '#64748b',
   },
   addButton: {
-    backgroundColor: '#667eea',
     borderRadius: 12,
     paddingVertical: 14,
     paddingHorizontal: 24,
@@ -560,7 +600,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   addedBadge: {
-    backgroundColor: '#10b981',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 12,
@@ -578,7 +617,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 12,
     right: 12,
-    backgroundColor: 'rgba(0,0,0,0.7)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
@@ -594,7 +632,6 @@ const styles = StyleSheet.create({
   thumbnailsTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#64748b',
     marginBottom: 12,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -615,11 +652,9 @@ const styles = StyleSheet.create({
   },
   thumbnailLabel: {
     fontSize: 12,
-    color: '#64748b',
     fontWeight: '500',
   },
   suggestionContainer: {
-    backgroundColor: '#fef3c7',
     borderRadius: 12,
     padding: 16,
     marginTop: 20,
@@ -640,16 +675,13 @@ const styles = StyleSheet.create({
   suggestionMessage: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#92400e',
     marginBottom: 4,
   },
   suggestionReason: {
     fontSize: 13,
-    color: '#78350f',
     marginTop: 4,
   },
   suggestionButton: {
-    backgroundColor: '#667eea',
     borderRadius: 10,
     paddingVertical: 12,
     paddingHorizontal: 20,
@@ -665,32 +697,49 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#fbbf24',
+    borderTopColor: 'transparent', // Will be overridden
   },
   concernsTitle: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#92400e',
     marginBottom: 6,
   },
   concernItem: {
     fontSize: 13,
-    color: '#78350f',
     marginBottom: 4,
   },
   noSuggestionContainer: {
-    backgroundColor: '#d1fae5',
     borderRadius: 12,
     padding: 16,
     marginTop: 20,
     borderWidth: 1,
-    borderColor: '#10b981',
+    borderColor: 'transparent', // Will be overridden
+    backgroundColor: 'transparent', // Will be overridden
   },
   noSuggestionText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#065f46',
     textAlign: 'center',
+  },
+  shareSection: {
+    marginTop: 24,
+  },
+  shareButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    gap: 8,
+    marginBottom: 16,
+  },
+  shareButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  shareCardContainer: {
+    marginTop: 8,
   },
 });
 

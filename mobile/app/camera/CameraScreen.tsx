@@ -6,6 +6,8 @@ import { supabase } from '../../lib/supabase/client';
 import { useAuth } from '../../lib/auth/context';
 import { handleError } from '../../utils/errorHandler';
 import { SwitchCamera, Zap, Circle, X, Check } from 'lucide-react-native';
+import { useColorScheme } from 'react-native';
+import { LightTheme, DarkTheme } from '../../lib/theme';
 
 const { width, height } = Dimensions.get('window');
 
@@ -247,6 +249,8 @@ export default function CameraScreen({ navigation }: any) {
   const [countdown, setCountdown] = useState(0);
   const cameraRef = useRef<CameraView>(null);
   const { user } = useAuth();
+  const colorScheme = useColorScheme();
+  const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
 
   // Photo sequence: required angles first, optional ones can be skipped
   const requiredAngles: PhotoAngle[] = ['front', 'left', 'right'];
@@ -425,7 +429,7 @@ export default function CameraScreen({ navigation }: any) {
           </View>
           <View style={styles.previewActions}>
             <TouchableOpacity
-              style={styles.previewButton}
+              style={[styles.previewButton, { backgroundColor: theme.colors.textSecondary }]}
               onPress={handleRetake}
               disabled={uploading}
             >
@@ -433,7 +437,7 @@ export default function CameraScreen({ navigation }: any) {
               <Text style={styles.previewButtonText}>Retake</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.previewButton, styles.analyzeButton]}
+              style={[styles.previewButton, { backgroundColor: theme.colors.primary }]}
               onPress={handleContinue}
               disabled={uploading}
             >
@@ -573,10 +577,10 @@ export default function CameraScreen({ navigation }: any) {
           />
           {uploading && (
             <View style={styles.processingOverlay}>
-              <View style={styles.processingCard}>
-                <Loader size={32} color="#667eea" />
-                <Text style={styles.processingText}>Analyzing your smile...</Text>
-                <Text style={styles.processingSubtext}>This may take a few seconds</Text>
+              <View style={[styles.processingCard, { backgroundColor: theme.colors.card }]}>
+                <Loader size={32} color={theme.colors.primary} />
+                <Text style={[styles.processingText, { color: theme.colors.text }]}>Analyzing your smile...</Text>
+                <Text style={[styles.processingSubtext, { color: theme.colors.textSecondary }]}>This may take a few seconds</Text>
               </View>
             </View>
           )}
@@ -584,7 +588,7 @@ export default function CameraScreen({ navigation }: any) {
 
         <View style={styles.actionButtonsContainer}>
           <TouchableOpacity
-            style={[styles.actionButton, styles.retakeButton]}
+            style={[styles.actionButton, styles.retakeButton, { backgroundColor: theme.colors.textSecondary }]}
             onPress={handleRetake}
             disabled={uploading}
           >
@@ -593,7 +597,7 @@ export default function CameraScreen({ navigation }: any) {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.actionButton, styles.uploadButton]}
+            style={[styles.actionButton, styles.uploadButton, { backgroundColor: theme.colors.primary }]}
             onPress={handleContinue}
             disabled={uploading}
           >
@@ -969,7 +973,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   processingCard: {
-    backgroundColor: 'rgba(255,255,255,0.95)',
     borderRadius: 20,
     padding: 24,
     alignItems: 'center',
@@ -984,14 +987,12 @@ const styles = StyleSheet.create({
     }),
   },
   processingText: {
-    color: '#333',
     fontSize: 18,
     fontWeight: '600',
     marginTop: 12,
     textAlign: 'center',
   },
   processingSubtext: {
-    color: '#666',
     fontSize: 14,
     marginTop: 4,
     textAlign: 'center',
@@ -1022,10 +1023,8 @@ const styles = StyleSheet.create({
     }),
   },
   retakeButton: {
-    backgroundColor: '#374151',
   },
   uploadButton: {
-    backgroundColor: '#667eea',
   },
   actionButtonText: {
     color: '#fff',
@@ -1035,7 +1034,6 @@ const styles = StyleSheet.create({
   button: {
     padding: 15,
     borderRadius: 8,
-    backgroundColor: '#007AFF',
   },
   buttonText: {
     color: '#fff',
@@ -1087,9 +1085,6 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderRadius: 12,
     gap: 8,
-  },
-  analyzeButton: {
-    backgroundColor: '#3B82F6',
   },
   previewButtonText: {
     color: 'white',

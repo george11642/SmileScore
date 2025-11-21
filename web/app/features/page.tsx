@@ -54,11 +54,9 @@ export default function FeaturesPage() {
     <main className="min-h-screen" role="main">
       {/* Navigation Header */}
       <Navigation />
-      {/* Spacer for fixed header */}
-      <div className="h-16"></div>
 
       {/* Hero Section */}
-      <section className="py-16 px-4 bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
+      <section className="pt-8 pb-16 px-4 sm:pt-10 bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
         <div className="max-w-6xl mx-auto text-center">
           <h1 className="text-4xl sm:text-5xl font-bold mb-5 bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-600 bg-clip-text text-transparent">
             Features
@@ -109,7 +107,7 @@ export default function FeaturesPage() {
             Choose a plan that fits your needs and start improving your oral health today
           </p>
           <Link href="/pricing">
-            <Button className="bg-white text-teal-600 px-8 py-4 rounded-xl hover:bg-gray-100 text-lg font-semibold shadow-xl hover:shadow-2xl transition-all duration-200 transform hover:-translate-y-0.5">
+            <Button className="bg-white dark:bg-gray-100 text-teal-600 dark:text-teal-700 px-8 py-4 rounded-xl hover:bg-gray-100 dark:hover:bg-white text-lg font-semibold shadow-xl hover:shadow-2xl transition-all duration-200 transform hover:-translate-y-0.5">
               View Pricing Plans
               <ArrowRight className="w-5 h-5 ml-2" aria-hidden="true" />
             </Button>

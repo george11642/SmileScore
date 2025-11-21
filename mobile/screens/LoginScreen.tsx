@@ -11,13 +11,19 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/auth/context';
+import { useColorScheme } from 'react-native';
+import { LightTheme, DarkTheme } from '../lib/theme';
 
 export default function LoginScreen({ navigation }: any) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const { signIn } = useAuth();
+  const insets = useSafeAreaInsets();
+  const colorScheme = useColorScheme();
+  const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -38,18 +44,20 @@ export default function LoginScreen({ navigation }: any) {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
     >
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView 
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
+      >
         <View style={styles.content}>
-          <Text style={styles.title}>SmileScore</Text>
-          <Text style={styles.subtitle}>Sign in to continue</Text>
+          <Text style={[styles.title, { color: theme.colors.primary }]}>SmileScore</Text>
+          <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>Sign in to continue</Text>
 
           <View style={styles.form}>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
               placeholder="Email"
-              placeholderTextColor="#999"
+              placeholderTextColor={theme.colors.textSecondary}
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
@@ -58,9 +66,9 @@ export default function LoginScreen({ navigation }: any) {
             />
 
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
               placeholder="Password"
-              placeholderTextColor="#999"
+              placeholderTextColor={theme.colors.textSecondary}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -68,7 +76,7 @@ export default function LoginScreen({ navigation }: any) {
             />
 
             <TouchableOpacity
-              style={[styles.button, loading && styles.buttonDisabled]}
+              style={[styles.button, { backgroundColor: theme.colors.primary }, loading && styles.buttonDisabled]}
               onPress={handleLogin}
               disabled={loading}
             >
@@ -83,7 +91,7 @@ export default function LoginScreen({ navigation }: any) {
               style={styles.linkButton}
               onPress={() => navigation.navigate('Signup')}
             >
-              <Text style={styles.linkText}>Don't have an account? Sign up</Text>
+              <Text style={[styles.linkText, { color: theme.colors.primary }]}>Don't have an account? Sign up</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -95,7 +103,6 @@ export default function LoginScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
   },
   scrollContent: {
     flexGrow: 1,
@@ -109,26 +116,22 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     textAlign: 'center',
     marginBottom: 8,
-    color: '#667eea',
   },
   subtitle: {
     fontSize: 16,
     textAlign: 'center',
-    color: '#666',
     marginBottom: 40,
   },
   form: {
     width: '100%',
   },
   input: {
-    backgroundColor: '#f5f5f5',
     borderRadius: 8,
     padding: 15,
     marginBottom: 15,
     fontSize: 16,
   },
   button: {
-    backgroundColor: '#667eea',
     borderRadius: 8,
     padding: 15,
     alignItems: 'center',
@@ -147,7 +150,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   linkText: {
-    color: '#667eea',
     fontSize: 14,
   },
 });

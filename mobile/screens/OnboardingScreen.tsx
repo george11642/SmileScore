@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { supabase } from '../lib/supabase/client';
 import { useAuth } from '../lib/auth/context';
@@ -53,6 +54,7 @@ export default function OnboardingScreen() {
   const { user } = useAuth();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
   const [ageRange, setAgeRange] = useState<string>('');
@@ -450,7 +452,7 @@ export default function OnboardingScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}>
         <View style={styles.header}>
           <Text style={[styles.headerTitle, { color: theme.colors.text }]}>
             Welcome to SmileScore!

@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
 import {
@@ -18,7 +19,9 @@ import {
   getOverallStreak,
   TaskStreak,
 } from '../lib/routines/habits';
-import { CheckCircle2, Circle, Flame } from 'lucide-react-native';
+import { CheckCircle2, Circle, Flame, Settings } from 'lucide-react-native';
+import { useColorScheme } from 'react-native';
+import { LightTheme, DarkTheme } from '../lib/theme';
 
 type RoutineWithTasks = {
   id: string;
@@ -31,8 +34,11 @@ type RoutineWithTasks = {
   }>;
 };
 
-export default function RoutinesScreen() {
+export default function RoutinesScreen({ navigation }: any) {
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
+  const colorScheme = useColorScheme();
+  const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const [routines, setRoutines] = useState<RoutineWithTasks[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'today' | 'all'>('today');
@@ -41,12 +47,31 @@ export default function RoutinesScreen() {
   const [completionPercentage, setCompletionPercentage] = useState(0);
   const [overallStreak, setOverallStreak] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [isPro, setIsPro] = useState(false);
 
   useEffect(() => {
     if (user) {
+      checkProTier();
       loadRoutines();
     }
   }, [user]);
+
+  const checkProTier = async () => {
+    if (!user) return;
+
+    try {
+      const { data } = await supabase
+        .from('subscriptions')
+        .select('tier')
+        .eq('user_id', user.id)
+        .eq('status', 'active')
+        .single();
+
+      setIsPro(data?.tier === 'pro');
+    } catch (error) {
+      console.error('Error checking subscription tier:', error);
+    }
+  };
 
   const handleToggleTask = async (routineId: string, taskName: string) => {
     if (!user) return;
@@ -142,16 +167,8 @@ export default function RoutinesScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#667eea" />
-      </View>
-    );
-  }
-
-  if (loading) {
-    return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#667eea" />
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
       </View>
     );
   }
@@ -169,57 +186,68 @@ export default function RoutinesScreen() {
   );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top, backgroundColor: theme.colors.background }]}>
       {/* Stats Header */}
       {routines.length > 0 && (
-        <View style={styles.statsContainer}>
+        <View style={[styles.statsContainer, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }]}>
           <View style={styles.statCard}>
-            <Text style={styles.statValue}>{completionPercentage}%</Text>
-            <Text style={styles.statLabel}>Complete</Text>
+            <Text style={[styles.statValue, { color: theme.colors.text }]}>{completionPercentage}%</Text>
+            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Complete</Text>
           </View>
           <View style={styles.statCard}>
             <View style={styles.streakContainer}>
-              <Flame size={20} color="#f59e0b" />
-              <Text style={styles.statValue}>{overallStreak}</Text>
+              <Flame size={20} color={theme.colors.accent} />
+              <Text style={[styles.statValue, { color: theme.colors.text }]}>{overallStreak}</Text>
             </View>
-            <Text style={styles.statLabel}>Day Streak</Text>
+            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Day Streak</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={styles.statValue}>
+            <Text style={[styles.statValue, { color: theme.colors.text }]}>
               {routines.reduce((sum, r) => sum + r.tasks.filter((t) => !t.optional).length, 0)}
             </Text>
-            <Text style={styles.statLabel}>Total Tasks</Text>
+            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Total Tasks</Text>
           </View>
         </View>
       )}
 
       {/* Tabs */}
       {routines.length > 0 && (
-        <View style={styles.tabContainer}>
-          <TouchableOpacity
-            style={[styles.tab, activeTab === 'today' && styles.activeTab]}
-            onPress={() => setActiveTab('today')}
-          >
-            <Text style={[styles.tabText, activeTab === 'today' && styles.activeTabText]}>
-              Today
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.tab, activeTab === 'all' && styles.activeTab]}
-            onPress={() => setActiveTab('all')}
-          >
-            <Text style={[styles.tabText, activeTab === 'all' && styles.activeTabText]}>
-              All Routines
-            </Text>
-          </TouchableOpacity>
+        <View style={[styles.tabContainer, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }]}>
+          <View style={styles.tabsRow}>
+            <TouchableOpacity
+              style={[styles.tab, activeTab === 'today' && { borderBottomColor: theme.colors.primary }]}
+              onPress={() => setActiveTab('today')}
+            >
+              <Text style={[styles.tabText, { color: activeTab === 'today' ? theme.colors.primary : theme.colors.textSecondary }]}>
+                Today
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.tab, activeTab === 'all' && { borderBottomColor: theme.colors.primary }]}
+              onPress={() => setActiveTab('all')}
+            >
+              <Text style={[styles.tabText, { color: activeTab === 'all' ? theme.colors.primary : theme.colors.textSecondary }]}>
+                All Routines
+              </Text>
+            </TouchableOpacity>
+          </View>
+          {isPro && (
+            <TouchableOpacity
+              style={[styles.customizeButton, { backgroundColor: theme.colors.background }]}
+              onPress={() => navigation.navigate('RoutineCustomization')}
+            >
+              <Settings size={18} color={theme.colors.primary} />
+              <Text style={[styles.customizeButtonText, { color: theme.colors.primary }]}>Customize</Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
         {routines.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No active routines</Text>
-            <Text style={styles.emptySubtext}>
+            <Text style={[styles.emptyText, { color: theme.colors.text }]}>No active routines</Text>
+            <Text style={[styles.emptySubtext, { color: theme.colors.textSecondary }]}>
               Add routines from an analysis or select routines from the web app
             </Text>
           </View>
@@ -228,33 +256,37 @@ export default function RoutinesScreen() {
             {/* Daily Tasks */}
             {todayTasks.length > 0 && (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Daily Tasks</Text>
+                <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Daily Tasks</Text>
                 {todayTasks.map(({ routine, task }, index) => {
                   const completed = isTaskCompleted(routine.id, task.name);
                   const streak = getTaskStreak(routine.id, task.name);
                   return (
                     <TouchableOpacity
                       key={`${routine.id}-${task.name}-${index}`}
-                      style={[styles.taskItem, completed && styles.taskItemCompleted]}
+                      style={[
+                        styles.taskItem,
+                        { backgroundColor: theme.colors.card, borderColor: theme.colors.border },
+                        completed && { backgroundColor: theme.colors.success + '20', borderColor: theme.colors.success + '40' }
+                      ]}
                       onPress={() => handleToggleTask(routine.id, task.name)}
                     >
                       <View style={styles.taskContent}>
                         {completed ? (
-                          <CheckCircle2 size={24} color="#10b981" />
+                          <CheckCircle2 size={24} color={theme.colors.success} />
                         ) : (
-                          <Circle size={24} color="#94a3b8" />
+                          <Circle size={24} color={theme.colors.textSecondary} />
                         )}
                         <View style={styles.taskTextContainer}>
-                          <Text style={[styles.taskName, completed && styles.taskNameCompleted]}>
+                          <Text style={[styles.taskName, { color: completed ? theme.colors.textSecondary : theme.colors.text }, completed && styles.taskNameCompleted]}>
                             {task.name}
                           </Text>
-                          <Text style={styles.routineNameSmall}>{routine.name}</Text>
+                          <Text style={[styles.routineNameSmall, { color: theme.colors.textSecondary }]}>{routine.name}</Text>
                         </View>
                       </View>
                       {streak && streak.currentStreak > 0 && !task.optional && (
-                        <View style={styles.streakBadge}>
-                          <Flame size={14} color="#f59e0b" />
-                          <Text style={styles.streakText}>{streak.currentStreak}</Text>
+                        <View style={[styles.streakBadge, { backgroundColor: theme.colors.accent + '30' }]}>
+                          <Flame size={14} color={theme.colors.accent} />
+                          <Text style={[styles.streakText, { color: theme.colors.accent }]}>{streak.currentStreak}</Text>
                         </View>
                       )}
                     </TouchableOpacity>
@@ -266,26 +298,30 @@ export default function RoutinesScreen() {
             {/* Weekly Tasks */}
             {weeklyTasks.length > 0 && (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Weekly Tasks</Text>
+                <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Weekly Tasks</Text>
                 {weeklyTasks.map(({ routine, task }, index) => {
                   const completed = isTaskCompleted(routine.id, task.name);
                   return (
                     <TouchableOpacity
                       key={`${routine.id}-${task.name}-${index}`}
-                      style={[styles.taskItem, completed && styles.taskItemCompleted]}
+                      style={[
+                        styles.taskItem,
+                        { backgroundColor: theme.colors.card, borderColor: theme.colors.border },
+                        completed && { backgroundColor: theme.colors.success + '20', borderColor: theme.colors.success + '40' }
+                      ]}
                       onPress={() => handleToggleTask(routine.id, task.name)}
                     >
                       <View style={styles.taskContent}>
                         {completed ? (
-                          <CheckCircle2 size={24} color="#10b981" />
+                          <CheckCircle2 size={24} color={theme.colors.success} />
                         ) : (
-                          <Circle size={24} color="#94a3b8" />
+                          <Circle size={24} color={theme.colors.textSecondary} />
                         )}
                         <View style={styles.taskTextContainer}>
-                          <Text style={[styles.taskName, completed && styles.taskNameCompleted]}>
+                          <Text style={[styles.taskName, { color: completed ? theme.colors.textSecondary : theme.colors.text }, completed && styles.taskNameCompleted]}>
                             {task.name}
                           </Text>
-                          <Text style={styles.routineNameSmall}>{routine.name}</Text>
+                          <Text style={[styles.routineNameSmall, { color: theme.colors.textSecondary }]}>{routine.name}</Text>
                         </View>
                       </View>
                     </TouchableOpacity>
@@ -297,10 +333,10 @@ export default function RoutinesScreen() {
         ) : (
           // All Routines View
           routines.map((routine) => (
-            <View key={routine.id} style={styles.routineCard}>
-              <Text style={styles.routineName}>{routine.name}</Text>
+            <View key={routine.id} style={[styles.routineCard, { backgroundColor: theme.colors.card }]}>
+              <Text style={[styles.routineName, { color: theme.colors.text }]}>{routine.name}</Text>
               {routine.description && (
-                <Text style={styles.routineDescription}>{routine.description}</Text>
+                <Text style={[styles.routineDescription, { color: theme.colors.textSecondary }]}>{routine.description}</Text>
               )}
               <View style={styles.tasksContainer}>
                 {routine.tasks.map((task, index) => {
@@ -309,23 +345,27 @@ export default function RoutinesScreen() {
                   return (
                     <TouchableOpacity
                       key={index}
-                      style={[styles.taskItem, completed && styles.taskItemCompleted]}
+                      style={[
+                        styles.taskItem,
+                        { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
+                        completed && { backgroundColor: theme.colors.success + '20', borderColor: theme.colors.success + '40' }
+                      ]}
                       onPress={() => handleToggleTask(routine.id, task.name)}
                     >
                       <View style={styles.taskContent}>
                         {completed ? (
-                          <CheckCircle2 size={20} color="#10b981" />
+                          <CheckCircle2 size={20} color={theme.colors.success} />
                         ) : (
-                          <Circle size={20} color="#94a3b8" />
+                          <Circle size={20} color={theme.colors.textSecondary} />
                         )}
-                        <Text style={[styles.taskName, completed && styles.taskNameCompleted]}>
+                        <Text style={[styles.taskName, { color: completed ? theme.colors.textSecondary : theme.colors.text }, completed && styles.taskNameCompleted]}>
                           {task.name}
                         </Text>
                       </View>
                       {streak && streak.currentStreak > 0 && !task.optional && (
-                        <View style={styles.streakBadge}>
-                          <Flame size={12} color="#f59e0b" />
-                          <Text style={styles.streakTextSmall}>{streak.currentStreak}</Text>
+                        <View style={[styles.streakBadge, { backgroundColor: theme.colors.accent + '30' }]}>
+                          <Flame size={12} color={theme.colors.accent} />
+                          <Text style={[styles.streakTextSmall, { color: theme.colors.accent }]}>{streak.currentStreak}</Text>
                         </View>
                       )}
                     </TouchableOpacity>
@@ -343,7 +383,6 @@ export default function RoutinesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
   },
   centerContainer: {
     flex: 1,
@@ -360,9 +399,7 @@ const styles = StyleSheet.create({
   statsContainer: {
     flexDirection: 'row',
     padding: 16,
-    backgroundColor: '#fff',
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
     ...(Platform.OS === 'web' ? {
       boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
     } : {
@@ -380,12 +417,10 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#1e293b',
     marginBottom: 4,
   },
   statLabel: {
     fontSize: 12,
-    color: '#64748b',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -396,9 +431,14 @@ const styles = StyleSheet.create({
   },
   tabContainer: {
     flexDirection: 'row',
-    backgroundColor: '#fff',
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+  },
+  tabsRow: {
+    flexDirection: 'row',
+    flex: 1,
   },
   tab: {
     flex: 1,
@@ -407,17 +447,22 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderBottomColor: 'transparent',
   },
-  activeTab: {
-    borderBottomColor: '#667eea',
+  customizeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    gap: 6,
+    marginLeft: 12,
+  },
+  customizeButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   tabText: {
     fontSize: 16,
     fontWeight: '500',
-    color: '#64748b',
-  },
-  activeTabText: {
-    color: '#667eea',
-    fontWeight: '600',
   },
   section: {
     marginBottom: 24,
@@ -425,11 +470,9 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#1e293b',
     marginBottom: 12,
   },
   routineCard: {
-    backgroundColor: '#fff',
     borderRadius: 16,
     padding: 16,
     marginBottom: 16,
@@ -446,17 +489,14 @@ const styles = StyleSheet.create({
   routineName: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#1e293b',
     marginBottom: 8,
   },
   routineNameSmall: {
     fontSize: 12,
-    color: '#94a3b8',
     marginTop: 2,
   },
   routineDescription: {
     fontSize: 14,
-    color: '#64748b',
     marginBottom: 12,
   },
   tasksContainer: {
@@ -466,16 +506,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#fff',
     borderRadius: 12,
     padding: 14,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-  },
-  taskItemCompleted: {
-    backgroundColor: '#f0fdf4',
-    borderColor: '#bbf7d0',
   },
   taskContent: {
     flexDirection: 'row',
@@ -489,16 +523,13 @@ const styles = StyleSheet.create({
   taskName: {
     fontSize: 15,
     fontWeight: '500',
-    color: '#1e293b',
   },
   taskNameCompleted: {
     textDecorationLine: 'line-through',
-    color: '#64748b',
   },
   streakBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fef3c7',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
@@ -507,12 +538,10 @@ const styles = StyleSheet.create({
   streakText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#92400e',
   },
   streakTextSmall: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#92400e',
   },
   emptyContainer: {
     alignItems: 'center',
@@ -522,12 +551,10 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#475569',
     marginBottom: 8,
   },
   emptySubtext: {
     fontSize: 14,
-    color: '#94a3b8',
     textAlign: 'center',
     lineHeight: 20,
   },

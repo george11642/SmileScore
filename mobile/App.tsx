@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './lib/auth/context';
 import { NavigationContainer, DefaultTheme as NavDefaultTheme, DarkTheme as NavDarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import LoginScreen from './screens/LoginScreen';
 import SignupScreen from './screens/SignupScreen';
 import OnboardingScreen from './screens/OnboardingScreen';
@@ -20,11 +21,15 @@ import DentistScreen from './screens/DentistScreen';
 import ProductsScreen from './screens/ProductsScreen';
 import LearnScreen from './screens/LearnScreen';
 import NotificationSettingsScreen from './screens/NotificationSettingsScreen';
+import ProgressScreen from './screens/ProgressScreen';
+import AffiliateDashboardScreen from './screens/AffiliateDashboardScreen';
+import RoutineCustomizationScreen from './screens/RoutineCustomizationScreen';
 import { Home, BarChart3, Calendar, User } from 'lucide-react-native';
-import { View, ActivityIndicator, StyleSheet, useColorScheme } from 'react-native';
+import { View, ActivityIndicator, StyleSheet, useColorScheme, Platform } from 'react-native';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LightTheme, DarkTheme } from './lib/theme';
 import { initializePushNotifications } from './lib/notifications/pushToken';
+import { scheduleTaskNotifications } from './lib/notifications/scheduleNotifications';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -150,6 +155,21 @@ function MainStack() {
         component={NotificationSettingsScreen}
         options={{ title: 'Notification Settings' }}
       />
+      <Stack.Screen
+        name="Progress"
+        component={ProgressScreen}
+        options={{ title: 'Progress & Analytics' }}
+      />
+      <Stack.Screen
+        name="AffiliateDashboard"
+        component={AffiliateDashboardScreen}
+        options={{ title: 'Affiliate Dashboard' }}
+      />
+      <Stack.Screen
+        name="RoutineCustomization"
+        component={RoutineCustomizationScreen}
+        options={{ title: 'Customize Routine' }}
+      />
     </Stack.Navigator>
   );
 }
@@ -158,10 +178,15 @@ function RootNavigator() {
   const { user, loading } = useAuth();
   const colorScheme = useColorScheme();
 
-  // Initialize push notifications when user logs in
+  // Initialize push notifications and schedule task reminders when user logs in
   useEffect(() => {
     if (user && !loading) {
-      initializePushNotifications(user.id).catch((error) => {
+      initializePushNotifications(user.id)
+        .then(() => {
+          // Schedule task notifications after push token is registered
+          return scheduleTaskNotifications(user.id);
+        })
+        .catch((error) => {
         console.error('Failed to initialize push notifications:', error);
       });
     }
@@ -185,10 +210,12 @@ function RootNavigator() {
 export default function App() {
   return (
     <ErrorBoundary>
+      <SafeAreaProvider>
       <AuthProvider>
-        <StatusBar style="auto" />
+          <StatusBar style={Platform.OS === 'ios' ? 'dark' : 'auto'} />
         <RootNavigator />
       </AuthProvider>
+      </SafeAreaProvider>
     </ErrorBoundary>
   );
 }

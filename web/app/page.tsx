@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MedicalDisclaimer } from '@/components/auth/MedicalDisclaimer';
 import { motion } from 'framer-motion';
@@ -64,10 +64,19 @@ const stats = [
 ];
 
 export default function HomePage() {
+  // Track if we're in development mode (only set after hydration to avoid mismatch)
+  const [isDevelopment, setIsDevelopment] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
+
   // Track referral clicks (once per visitor) - client-side only
   useEffect(() => {
     // Guard for SSR - only run on client
     if (typeof window === 'undefined') return;
+    
+    // Mark as mounted and determine development mode after hydration
+    setIsMounted(true);
+    const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    setIsDevelopment(isDev);
     
     // Ensure router is initialized before any navigation actions
     // This prevents "Router action dispatched before initialization" error
@@ -82,24 +91,24 @@ export default function HomePage() {
           }
         });
         
-        const urlParams = new URLSearchParams(window.location.search);
-        const referralCode = urlParams.get('ref');
-        
-        if (referralCode) {
-          import('@/lib/utils/referral-tracking').then(({ trackReferralClick }) => {
-            trackReferralClick(referralCode).catch((error) => {
-              // Silently fail - don't show errors to users
-              console.debug('Referral tracking failed:', error);
-            });
-          }).catch((error) => {
-            // Silently fail if module import fails
-            console.debug('Referral tracking module load failed:', error);
+      const urlParams = new URLSearchParams(window.location.search);
+      const referralCode = urlParams.get('ref');
+      
+      if (referralCode) {
+        import('@/lib/utils/referral-tracking').then(({ trackReferralClick }) => {
+          trackReferralClick(referralCode).catch((error) => {
+            // Silently fail - don't show errors to users
+            console.debug('Referral tracking failed:', error);
           });
-        }
-      } catch (error) {
-        // Silently fail on any errors
-        console.debug('Referral tracking error:', error);
+        }).catch((error) => {
+          // Silently fail if module import fails
+          console.debug('Referral tracking module load failed:', error);
+        });
       }
+    } catch (error) {
+      // Silently fail on any errors
+      console.debug('Referral tracking error:', error);
+    }
     };
     
     initRouter();
@@ -109,11 +118,9 @@ export default function HomePage() {
     <main className="min-h-screen" role="main">
       {/* Navigation Header */}
       <Navigation />
-      {/* Spacer for fixed header */}
-      <div className="h-6"></div>
 
       {/* Hero Section - Matching Cringecheck structure */}
-      <section className="bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 py-2 px-3 sm:py-3">
+      <section className="bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 pt-8 pb-4 px-3 sm:pt-10 sm:pb-6">
         <div className="max-w-6xl mx-auto text-center">
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-2 bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-600 bg-clip-text text-transparent">
             Your Smile, Scientifically Analyzed
@@ -142,15 +149,14 @@ export default function HomePage() {
               // Determine web app URL based on environment
               // In development: use Expo dev server (localhost:8081)
               // In production: use /app route (same domain)
-              const isDevelopment = typeof window !== 'undefined' && 
-                (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+              // Use state to avoid hydration mismatch - always render production version initially
               const expoDevUrl = process.env.NEXT_PUBLIC_EXPO_WEB_URL || 'http://localhost:8081';
-              const webAppUrl = isDevelopment ? expoDevUrl : '/app';
+              const webAppUrl = isDevelopment && isMounted ? expoDevUrl : '/app';
               
               return (
                 <a
                   href={webAppUrl}
-                  {...(isDevelopment ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                  {...(isDevelopment && isMounted ? { target: '_blank', rel: 'opener noreferrer' } : {})}
                   className="border-2 border-cyan-300 dark:border-cyan-600 text-cyan-700 dark:text-cyan-400 px-4 py-2 rounded-xl hover:bg-cyan-50 dark:hover:bg-cyan-900/30 text-sm font-semibold transition-all duration-200 w-full sm:w-auto"
                 >
                   Try Web App
@@ -165,7 +171,7 @@ export default function HomePage() {
               href="https://apps.apple.com/app/smilescore"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 bg-white dark:bg-black px-2.5 py-1 rounded-lg hover:opacity-90 transition-all duration-200 shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
+              className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900/85 border border-gray-200 dark:border-slate-800 px-2.5 py-1 rounded-lg hover:opacity-90 transition-all duration-200 shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
               aria-label="Download on the App Store"
             >
               <svg className="w-4 h-4 text-black dark:text-white flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
@@ -180,7 +186,7 @@ export default function HomePage() {
               href="https://play.google.com/store/apps/details?id=com.smilescore.app"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 bg-white dark:bg-black px-2.5 py-1 rounded-lg hover:opacity-90 transition-all duration-200 shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
+              className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900/85 border border-gray-200 dark:border-slate-800 px-2.5 py-1 rounded-lg hover:opacity-90 transition-all duration-200 shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
               aria-label="Get it on Google Play"
             >
               <svg className="w-4 h-4 text-black dark:text-white flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
@@ -195,15 +201,15 @@ export default function HomePage() {
 
           {/* Social Proof Stats - Matching Cringecheck */}
           <div className="grid grid-cols-3 gap-2 max-w-3xl mx-auto mt-3 mb-2">
-            <div className="text-center p-2 rounded-xl bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border-2 border-teal-200 dark:border-gray-700 shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1">
+            <div className="text-center p-2 rounded-xl bg-white/90 dark:bg-slate-900/75 backdrop-blur-sm border-2 border-teal-200 dark:border-slate-800 shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1">
               <div className="text-2xl sm:text-3xl font-black bg-gradient-to-r from-teal-600 to-cyan-600 dark:from-teal-400 dark:to-cyan-400 bg-clip-text text-transparent mb-1.5">50K+</div>
               <div className="text-sm font-semibold text-gray-700 dark:text-gray-300">Happy Users</div>
             </div>
-            <div className="text-center p-2 rounded-xl bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border-2 border-teal-200 dark:border-gray-700 shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1">
+            <div className="text-center p-2 rounded-xl bg-white/90 dark:bg-slate-900/75 backdrop-blur-sm border-2 border-teal-200 dark:border-slate-800 shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1">
               <div className="text-2xl sm:text-3xl font-black bg-gradient-to-r from-teal-600 to-cyan-600 dark:from-teal-400 dark:to-cyan-400 bg-clip-text text-transparent mb-1.5">250K+</div>
               <div className="text-sm font-semibold text-gray-700 dark:text-gray-300">Smiles Analyzed</div>
             </div>
-            <div className="text-center p-2 rounded-xl bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border-2 border-teal-200 dark:border-gray-700 shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1">
+            <div className="text-center p-2 rounded-xl bg-white/90 dark:bg-slate-900/75 backdrop-blur-sm border-2 border-teal-200 dark:border-slate-800 shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1">
               <div className="text-2xl sm:text-3xl font-black bg-gradient-to-r from-teal-600 to-cyan-600 dark:from-teal-400 dark:to-cyan-400 bg-clip-text text-transparent mb-1.5">4.9/5</div>
               <div className="text-sm font-semibold text-gray-700 dark:text-gray-300">⭐ Average Rating</div>
             </div>
@@ -315,7 +321,7 @@ export default function HomePage() {
             ].map((feature, index) => (
               <div
                 key={index}
-                className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-xl p-3 shadow-md hover:shadow-xl transition-all duration-300 border border-teal-100 dark:border-gray-700 hover:border-teal-300 dark:hover:border-teal-600 hover:-translate-y-1"
+                className="bg-white/90 dark:bg-slate-900/75 backdrop-blur-sm rounded-xl p-3 shadow-md hover:shadow-xl transition-all duration-300 border border-teal-100 dark:border-slate-800 hover:border-teal-300 dark:hover:border-teal-600 hover:-translate-y-1"
                 itemScope
                 itemType="https://schema.org/Thing"
               >
@@ -359,7 +365,7 @@ export default function HomePage() {
             {testimonials.map((testimonial, index) => (
               <div
                 key={testimonial.name}
-                className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-lg p-2 shadow-md hover:shadow-xl transition-all duration-300 border border-teal-100 dark:border-gray-700 hover:border-teal-300 dark:hover:border-teal-600 hover:-translate-y-1"
+                className="bg-white/90 dark:bg-slate-900/75 backdrop-blur-sm rounded-lg p-2 shadow-md hover:shadow-xl transition-all duration-300 border border-teal-100 dark:border-slate-800 hover:border-teal-300 dark:hover:border-teal-600 hover:-translate-y-1"
               >
                 <div className="flex items-center gap-0.5 mb-2">
                   {[...Array(testimonial.rating)].map((_, i) => (
@@ -490,4 +496,3 @@ export default function HomePage() {
     </main>
   );
 }
-

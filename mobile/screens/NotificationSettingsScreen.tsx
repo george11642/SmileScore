@@ -12,9 +12,60 @@ import {
 } from 'react-native';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
+import { scheduleTaskNotifications } from '../lib/notifications/scheduleNotifications';
 import { Bell } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
+import DateTimePicker from '@react-native-community/datetimepicker';
+
+/**
+ * Convert 24-hour format (HH:MM) to 12-hour format (h:MM AM/PM)
+ */
+function formatTo12Hour(time24: string): string {
+  const [hours, minutes] = time24.split(':').map(Number);
+  const period = hours >= 12 ? 'PM' : 'AM';
+  const hours12 = hours % 12 || 12;
+  return `${hours12}:${String(minutes).padStart(2, '0')} ${period}`;
+}
+
+/**
+ * Convert 12-hour format (h:MM AM/PM) to 24-hour format (HH:MM)
+ */
+function formatTo24Hour(time12: string): string {
+  const match = time12.match(/(\d+):(\d+)\s*(AM|PM)/i);
+  if (!match) return time12; // Return as-is if format is invalid
+  
+  let hours = parseInt(match[1], 10);
+  const minutes = match[2];
+  const period = match[3].toUpperCase();
+  
+  if (period === 'PM' && hours !== 12) {
+    hours += 12;
+  } else if (period === 'AM' && hours === 12) {
+    hours = 0;
+  }
+  
+  return `${String(hours).padStart(2, '0')}:${minutes}`;
+}
+
+/**
+ * Convert 24-hour format (HH:MM) to Date object for time picker
+ */
+function timeStringToDate(time: string): Date {
+  const [hours, minutes] = time.split(':').map(Number);
+  const date = new Date();
+  date.setHours(hours, minutes, 0, 0);
+  return date;
+}
+
+/**
+ * Convert Date object to 24-hour format (HH:MM)
+ */
+function dateToTimeString(date: Date): string {
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
+}
 
 export default function NotificationSettingsScreen() {
   const { user } = useAuth();
@@ -27,6 +78,10 @@ export default function NotificationSettingsScreen() {
   const [adaptiveTiming, setAdaptiveTiming] = useState(true);
   const [quietHoursStart, setQuietHoursStart] = useState('22:00');
   const [quietHoursEnd, setQuietHoursEnd] = useState('08:00');
+  const [showStartTimePicker, setShowStartTimePicker] = useState(false);
+  const [showEndTimePicker, setShowEndTimePicker] = useState(false);
+  const [startTimePickerValue, setStartTimePickerValue] = useState(timeStringToDate('22:00'));
+  const [endTimePickerValue, setEndTimePickerValue] = useState(timeStringToDate('08:00'));
 
   useEffect(() => {
     if (user) {
@@ -51,9 +106,13 @@ export default function NotificationSettingsScreen() {
           setEnableStreakReminders(prefs.enable_streak_reminders ?? true);
           setEnableAnalysisReminders(prefs.enable_analysis_reminders ?? true);
         }
-        setAdaptiveTiming(data.adaptive_timing_enabled ?? true);
-        setQuietHoursStart(data.quiet_hours_start || '22:00');
-        setQuietHoursEnd(data.quiet_hours_end || '08:00');
+        setAdaptiveTiming(data.adaptive_timing_enabled ?? true); // Default to true
+        const startTime = data.quiet_hours_start || '22:00';
+        const endTime = data.quiet_hours_end || '08:00';
+        setQuietHoursStart(startTime);
+        setQuietHoursEnd(endTime);
+        setStartTimePickerValue(timeStringToDate(startTime));
+        setEndTimePickerValue(timeStringToDate(endTime));
       }
     } catch (error) {
       console.error('Error loading preferences:', error);
@@ -82,7 +141,10 @@ export default function NotificationSettingsScreen() {
 
       if (error) throw error;
 
-      Alert.alert('Success', 'Notification preferences saved!');
+      // Reschedule notifications with updated preferences
+      await scheduleTaskNotifications(user.id);
+
+      Alert.alert('Success', 'Notification preferences saved! Task reminders have been updated.');
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to save preferences');
     }
@@ -112,7 +174,7 @@ export default function NotificationSettingsScreen() {
             <View style={styles.settingInfo}>
               <Text style={[styles.settingLabel, { color: theme.colors.text }]}>Task Reminders</Text>
               <Text style={[styles.settingDesc, { color: theme.colors.textSecondary }]}>
-                Get reminded about your daily routines
+                Get reminded about your daily routines at scheduled times (e.g., brush teeth at 8 AM)
               </Text>
             </View>
             <Switch
@@ -178,15 +240,74 @@ export default function NotificationSettingsScreen() {
           </Text>
 
           <View style={styles.timeRow}>
-            <View style={styles.timeInput}>
-              <Text style={[styles.timeLabel, { color: theme.colors.text }]}>Start</Text>
-              <Text style={[styles.timeValue, { color: theme.colors.text }]}>{quietHoursStart}</Text>
-            </View>
-            <View style={styles.timeInput}>
-              <Text style={[styles.timeLabel, { color: theme.colors.text }]}>End</Text>
-              <Text style={[styles.timeValue, { color: theme.colors.text }]}>{quietHoursEnd}</Text>
-            </View>
+            <TouchableOpacity
+              style={[styles.timeInput, { backgroundColor: theme.colors.background }]}
+              onPress={() => setShowStartTimePicker(true)}
+            >
+              <Text style={[styles.timeLabel, { color: theme.colors.textSecondary }]}>Start</Text>
+              <Text style={[styles.timeValue, { color: theme.colors.text }]}>
+                {formatTo12Hour(quietHoursStart)}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.timeInput, { backgroundColor: theme.colors.background }]}
+              onPress={() => setShowEndTimePicker(true)}
+            >
+              <Text style={[styles.timeLabel, { color: theme.colors.textSecondary }]}>End</Text>
+              <Text style={[styles.timeValue, { color: theme.colors.text }]}>
+                {formatTo12Hour(quietHoursEnd)}
+              </Text>
+            </TouchableOpacity>
           </View>
+
+          {/* Time Pickers */}
+          {showStartTimePicker && (
+            <DateTimePicker
+              value={startTimePickerValue}
+              mode="time"
+              is24Hour={false}
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={(event, selectedTime) => {
+                if (Platform.OS === 'android') {
+                  setShowStartTimePicker(false);
+                }
+                if (selectedTime) {
+                  const time24 = dateToTimeString(selectedTime);
+                  setQuietHoursStart(time24);
+                  setStartTimePickerValue(selectedTime);
+                  if (Platform.OS === 'ios') {
+                    setShowStartTimePicker(false);
+                  }
+                } else if (Platform.OS === 'ios') {
+                  setShowStartTimePicker(false);
+                }
+              }}
+            />
+          )}
+
+          {showEndTimePicker && (
+            <DateTimePicker
+              value={endTimePickerValue}
+              mode="time"
+              is24Hour={false}
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={(event, selectedTime) => {
+                if (Platform.OS === 'android') {
+                  setShowEndTimePicker(false);
+                }
+                if (selectedTime) {
+                  const time24 = dateToTimeString(selectedTime);
+                  setQuietHoursEnd(time24);
+                  setEndTimePickerValue(selectedTime);
+                  if (Platform.OS === 'ios') {
+                    setShowEndTimePicker(false);
+                  }
+                } else if (Platform.OS === 'ios') {
+                  setShowEndTimePicker(false);
+                }
+              }}
+            />
+          )}
         </View>
 
         <TouchableOpacity
@@ -269,7 +390,6 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 16,
     borderRadius: 12,
-    backgroundColor: '#f8fafc',
     alignItems: 'center',
   },
   timeLabel: {

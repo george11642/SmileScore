@@ -83,12 +83,12 @@ export function ScreenshotCarousel() {
               transition={{ duration: 0.5 }}
               className="relative max-w-[200px] mx-auto lg:max-w-none"
             >
-              <div className="relative bg-gradient-to-br from-gray-900 to-black rounded-lg p-1.5 shadow-2xl">
+              <div className="relative bg-gradient-to-br from-gray-900 to-black dark:from-gray-800 dark:to-gray-900 rounded-lg p-1.5 shadow-2xl">
                 {/* Phone Frame */}
-                <div className="bg-gradient-to-br from-slate-900 to-black rounded-lg overflow-hidden">
+                <div className="bg-gradient-to-br from-slate-900 to-black dark:from-gray-900 dark:to-black rounded-lg overflow-hidden">
                   {/* Phone Header */}
-                  <div className="h-3 bg-black rounded-t-lg flex items-center justify-center">
-                    <div className="w-12 h-0.5 bg-gray-700 rounded-full"></div>
+                  <div className="h-3 bg-black dark:bg-gray-950 rounded-t-lg flex items-center justify-center">
+                    <div className="w-12 h-0.5 bg-gray-700 dark:bg-gray-600 rounded-full"></div>
                   </div>
 
                   {/* App Content - Screenshot Image */}
@@ -179,8 +179,8 @@ export function ScreenshotCarousel() {
                 onClick={() => goToSlide(index)}
                 className={`h-2 rounded-full transition-all duration-300 ${
                   index === currentIndex
-                    ? 'bg-teal-600 w-8'
-                    : 'bg-gray-300 hover:bg-gray-400 w-2'
+                    ? 'bg-teal-600 dark:bg-teal-500 w-8'
+                    : 'bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500 w-2'
                 }`}
                 aria-label={`Go to screenshot ${index + 1}`}
               />

@@ -14,6 +14,8 @@ import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
 import * as WebBrowser from 'expo-web-browser';
 import { handleError } from '../utils/errorHandler';
+import { useColorScheme } from 'react-native';
+import { LightTheme, DarkTheme } from '../lib/theme';
 
 type Subscription = {
   tier: string;
@@ -24,6 +26,8 @@ type Subscription = {
 
 export default function SubscriptionScreen({ navigation }: any) {
   const { user } = useAuth();
+  const colorScheme = useColorScheme();
+  const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -94,59 +98,59 @@ export default function SubscriptionScreen({ navigation }: any) {
 
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#667eea" />
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
       </View>
     );
   }
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={styles.content}>
-        <Text style={styles.title}>Subscription</Text>
+        <Text style={[styles.title, { color: theme.colors.text }]}>Subscription</Text>
 
         {subscription ? (
-          <View style={styles.subscriptionCard}>
-            <View style={styles.planBadge}>
+          <View style={[styles.subscriptionCard, { backgroundColor: theme.colors.card }]}>
+            <View style={[styles.planBadge, { backgroundColor: theme.colors.primary }]}>
               <Text style={styles.planText}>{subscription.tier.toUpperCase()}</Text>
             </View>
 
             <View style={styles.infoSection}>
               <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Status:</Text>
-                <Text style={styles.infoValue}>{subscription.status}</Text>
+                <Text style={[styles.infoLabel, { color: theme.colors.textSecondary }]}>Status:</Text>
+                <Text style={[styles.infoValue, { color: theme.colors.text }]}>{subscription.status}</Text>
               </View>
 
               {subscription.current_period_end && (
                 <View style={styles.infoRow}>
-                  <Text style={styles.infoLabel}>Renews:</Text>
-                  <Text style={styles.infoValue}>
+                  <Text style={[styles.infoLabel, { color: theme.colors.textSecondary }]}>Renews:</Text>
+                  <Text style={[styles.infoValue, { color: theme.colors.text }]}>
                     {new Date(subscription.current_period_end).toLocaleDateString()}
                   </Text>
                 </View>
               )}
 
               {subscription.cancel_at_period_end && (
-                <View style={styles.warningBox}>
-                  <Text style={styles.warningText}>
+                <View style={[styles.warningBox, { backgroundColor: theme.colors.accent + '20', borderColor: theme.colors.accent }]}>
+                  <Text style={[styles.warningText, { color: theme.colors.accent }]}>
                     Your subscription will cancel at the end of the current period.
                   </Text>
                 </View>
               )}
             </View>
 
-            <TouchableOpacity style={styles.button} onPress={handleManageSubscription}>
+            <TouchableOpacity style={[styles.button, { backgroundColor: theme.colors.primary }]} onPress={handleManageSubscription}>
               <Text style={styles.buttonText}>Manage Subscription</Text>
             </TouchableOpacity>
           </View>
         ) : (
-          <View style={styles.noSubscriptionCard}>
-            <Text style={styles.noSubscriptionTitle}>No Active Subscription</Text>
-            <Text style={styles.noSubscriptionText}>
+          <View style={[styles.noSubscriptionCard, { backgroundColor: theme.colors.card }]}>
+            <Text style={[styles.noSubscriptionTitle, { color: theme.colors.text }]}>No Active Subscription</Text>
+            <Text style={[styles.noSubscriptionText, { color: theme.colors.textSecondary }]}>
               Subscribe to unlock all SmileScore features and start tracking your oral hygiene
               journey.
             </Text>
-            <TouchableOpacity style={styles.button} onPress={handleSubscribe}>
+            <TouchableOpacity style={[styles.button, { backgroundColor: theme.colors.primary }]} onPress={handleSubscribe}>
               <Text style={styles.buttonText}>View Plans</Text>
             </TouchableOpacity>
           </View>
@@ -159,7 +163,6 @@ export default function SubscriptionScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
   },
   centerContainer: {
     flex: 1,
@@ -173,10 +176,8 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: 'bold',
     marginBottom: 20,
-    color: '#333',
   },
   subscriptionCard: {
-    backgroundColor: '#fff',
     borderRadius: 12,
     padding: 20,
     ...(Platform.OS === 'web' ? {
@@ -190,7 +191,6 @@ const styles = StyleSheet.create({
     }),
   },
   planBadge: {
-    backgroundColor: '#667eea',
     alignSelf: 'flex-start',
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -212,27 +212,21 @@ const styles = StyleSheet.create({
   },
   infoLabel: {
     fontSize: 16,
-    color: '#666',
   },
   infoValue: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
   },
   warningBox: {
-    backgroundColor: '#fff3cd',
     borderWidth: 1,
-    borderColor: '#ffc107',
     borderRadius: 8,
     padding: 12,
     marginTop: 12,
   },
   warningText: {
-    color: '#856404',
     fontSize: 14,
   },
   noSubscriptionCard: {
-    backgroundColor: '#fff',
     borderRadius: 12,
     padding: 24,
     alignItems: 'center',
@@ -249,18 +243,15 @@ const styles = StyleSheet.create({
   noSubscriptionTitle: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#333',
     marginBottom: 12,
   },
   noSubscriptionText: {
     fontSize: 14,
-    color: '#666',
     textAlign: 'center',
     marginBottom: 24,
     lineHeight: 20,
   },
   button: {
-    backgroundColor: '#667eea',
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',

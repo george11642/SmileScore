@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/auth/context';
-import { Trophy, FileText, ShoppingBag, BookOpen, Bell, Settings } from 'lucide-react-native';
+import { Trophy, FileText, ShoppingBag, BookOpen, Bell, Settings, BarChart3, Users } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
 
@@ -9,6 +10,7 @@ export default function ProfileScreen({ navigation }: any) {
   const { user, signOut } = useAuth();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
+  const insets = useSafeAreaInsets();
 
   const handleSignOut = async () => {
     await signOut();
@@ -27,8 +29,17 @@ export default function ProfileScreen({ navigation }: any) {
     { icon: Settings, label: 'Subscription', screen: 'Subscription', color: '#64748b' },
   ];
 
+  // Additional menu items that may need conditional rendering
+  const additionalMenuItems = [
+    { icon: BarChart3, label: 'Progress & Analytics', screen: 'Progress', color: '#667eea' },
+    { icon: Users, label: 'Affiliate Dashboard', screen: 'AffiliateDashboard', color: '#764ba2' },
+  ];
+
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+    <ScrollView 
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+      contentContainerStyle={{ paddingTop: insets.top }}
+    >
       <View style={styles.content}>
         <Text style={[styles.title, { color: theme.colors.text }]}>Profile</Text>
 
@@ -40,6 +51,21 @@ export default function ProfileScreen({ navigation }: any) {
         <View style={styles.menuSection}>
           <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Features</Text>
           {menuItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <TouchableOpacity
+                key={item.screen}
+                style={[styles.menuItem, { backgroundColor: theme.colors.card }]}
+                onPress={() => navigation.navigate(item.screen)}
+              >
+                <View style={[styles.menuIconContainer, { backgroundColor: item.color + '20' }]}>
+                  <Icon size={24} color={item.color} />
+                </View>
+                <Text style={[styles.menuLabel, { color: theme.colors.text }]}>{item.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+          {additionalMenuItems.map((item) => {
             const Icon = item.icon;
             return (
               <TouchableOpacity

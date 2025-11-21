@@ -11,7 +11,10 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/auth/context';
+import { useColorScheme } from 'react-native';
+import { LightTheme, DarkTheme } from '../lib/theme';
 
 export default function SignupScreen({ navigation }: any) {
   const [email, setEmail] = useState('');
@@ -19,6 +22,9 @@ export default function SignupScreen({ navigation }: any) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const { signUp } = useAuth();
+  const insets = useSafeAreaInsets();
+  const colorScheme = useColorScheme();
+  const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
 
   const handleSignup = async () => {
     if (!email || !password || !confirmPassword) {
@@ -51,18 +57,18 @@ export default function SignupScreen({ navigation }: any) {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
     >
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}>
         <View style={styles.content}>
-          <Text style={styles.title}>Create Account</Text>
-          <Text style={styles.subtitle}>Join SmileScore today</Text>
+          <Text style={[styles.title, { color: theme.colors.primary }]}>Create Account</Text>
+          <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>Join SmileScore today</Text>
 
           <View style={styles.form}>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
               placeholder="Email"
-              placeholderTextColor="#999"
+              placeholderTextColor={theme.colors.textSecondary}
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
@@ -71,9 +77,9 @@ export default function SignupScreen({ navigation }: any) {
             />
 
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
               placeholder="Password"
-              placeholderTextColor="#999"
+              placeholderTextColor={theme.colors.textSecondary}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -81,9 +87,9 @@ export default function SignupScreen({ navigation }: any) {
             />
 
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
               placeholder="Confirm Password"
-              placeholderTextColor="#999"
+              placeholderTextColor={theme.colors.textSecondary}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               secureTextEntry
@@ -91,7 +97,7 @@ export default function SignupScreen({ navigation }: any) {
             />
 
             <TouchableOpacity
-              style={[styles.button, loading && styles.buttonDisabled]}
+              style={[styles.button, { backgroundColor: theme.colors.primary }, loading && styles.buttonDisabled]}
               onPress={handleSignup}
               disabled={loading}
             >
@@ -106,7 +112,7 @@ export default function SignupScreen({ navigation }: any) {
               style={styles.linkButton}
               onPress={() => navigation.navigate('Login')}
             >
-              <Text style={styles.linkText}>Already have an account? Sign in</Text>
+              <Text style={[styles.linkText, { color: theme.colors.primary }]}>Already have an account? Sign in</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -118,7 +124,6 @@ export default function SignupScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
   },
   scrollContent: {
     flexGrow: 1,
@@ -132,26 +137,22 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     textAlign: 'center',
     marginBottom: 8,
-    color: '#667eea',
   },
   subtitle: {
     fontSize: 16,
     textAlign: 'center',
-    color: '#666',
     marginBottom: 40,
   },
   form: {
     width: '100%',
   },
   input: {
-    backgroundColor: '#f5f5f5',
     borderRadius: 8,
     padding: 15,
     marginBottom: 15,
     fontSize: 16,
   },
   button: {
-    backgroundColor: '#667eea',
     borderRadius: 8,
     padding: 15,
     alignItems: 'center',
@@ -170,7 +171,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   linkText: {
-    color: '#667eea',
     fontSize: 14,
   },
 });

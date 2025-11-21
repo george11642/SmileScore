@@ -20,11 +20,11 @@ export function Button({
   const baseStyles = 'font-semibold rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed';
   
   const variants = {
-    primary: 'bg-gradient-to-r from-teal-600 to-cyan-600 text-white hover:from-teal-700 hover:to-cyan-700 focus:ring-teal-500 shadow-lg hover:shadow-xl transition-all duration-200 font-display font-semibold rounded-xl',
-    secondary: 'bg-gradient-to-r from-blue-500 to-cyan-500 text-white hover:from-blue-600 hover:to-cyan-600 focus:ring-blue-500 shadow-md hover:shadow-lg rounded-xl',
-    outline: 'border-2 border-teal-300 text-teal-700 hover:bg-teal-50 hover:border-teal-600 focus:ring-teal-500 font-display font-medium rounded-xl',
-    ghost: 'text-gray-700 hover:bg-gray-100 focus:ring-gray-500 rounded-lg',
-    danger: 'bg-red-600 text-white hover:bg-red-700 focus:ring-red-500 shadow-lg hover:shadow-xl rounded-xl',
+    primary: 'bg-gradient-to-r from-teal-600 to-cyan-600 dark:from-teal-500 dark:to-cyan-500 text-white hover:from-teal-700 hover:to-cyan-700 dark:hover:from-teal-600 dark:hover:to-cyan-600 focus:ring-teal-500 shadow-lg hover:shadow-xl transition-all duration-200 font-display font-semibold rounded-xl',
+    secondary: 'bg-gradient-to-r from-blue-500 to-cyan-500 dark:from-blue-400 dark:to-cyan-400 text-white hover:from-blue-600 hover:to-cyan-600 dark:hover:from-blue-500 dark:hover:to-cyan-500 focus:ring-blue-500 shadow-md hover:shadow-lg rounded-xl',
+    outline: 'border-2 border-teal-300 dark:border-teal-600 text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-900/30 hover:border-teal-600 dark:hover:border-teal-500 focus:ring-teal-500 font-display font-medium rounded-xl',
+    ghost: 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 focus:ring-gray-500 rounded-lg',
+    danger: 'bg-red-600 dark:bg-red-500 text-white hover:bg-red-700 dark:hover:bg-red-600 focus:ring-red-500 shadow-lg hover:shadow-xl rounded-xl',
   };
   
   const sizes = {
