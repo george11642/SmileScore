@@ -33,7 +33,12 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "notification": {
+        "vapidPublicKey": "BE4h8q16Flj0pvwT6MEKhZQ1XdAT3dfVB36szN-U5jAQPh9FkvN_-HkmDkaswXd25ODhiNZgMCcz71AsAnJ6NYc"
+      },
+      "bundler": "metro",
+      "output": "single"
     },
     "plugins": [
       [
@@ -47,7 +52,21 @@
         {
           "photosPermission": "Allow SmileScore to access your photos to select images for analysis."
         }
-      ]
-    ]
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#667eea",
+          "sounds": []
+        }
+      ],
+      "expo-web-browser"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "3be10a48-4c85-4d9e-be3a-5d596a7848a0"
+      }
+    }
   }
 }

@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { NextResponse } from 'next/server';
+import { sendCommissionTierUpgradeEmail } from '@/lib/emails/send';
 
 // This should be called when a subscription payment is received
 export async function POST(request: Request) {
@@ -96,6 +97,21 @@ export async function POST(request: Request) {
           commission_rate: newRate,
         })
         .eq('id', affiliate.id);
+
+      // Send tier upgrade email
+      const { data: affiliateProfile } = await supabase
+        .from('profiles')
+        .select('email')
+        .eq('id', affiliate.id)
+        .single();
+
+      if (affiliateProfile?.email) {
+        try {
+          await sendCommissionTierUpgradeEmail(affiliateProfile.email, newTier, newRate);
+        } catch (emailError) {
+          console.error('Failed to send tier upgrade email:', emailError);
+        }
+      }
     }
 
     return NextResponse.json({ success: true, commissionAmount });

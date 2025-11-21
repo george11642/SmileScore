@@ -1,10 +1,10 @@
 export function MedicalDisclaimer({ className }: { className?: string }) {
   return (
-    <div className={`bg-yellow-50 border-l-4 border-yellow-400 p-4 ${className}`}>
+    <div className={`bg-yellow-50 border-l-4 border-yellow-400 p-2 ${className}`}>
       <div className="flex">
         <div className="flex-shrink-0">
           <svg
-            className="h-5 w-5 text-yellow-400"
+            className="h-3 w-3 text-yellow-400"
             viewBox="0 0 20 20"
             fill="currentColor"
           >
@@ -15,8 +15,8 @@ export function MedicalDisclaimer({ className }: { className?: string }) {
             />
           </svg>
         </div>
-        <div className="ml-3">
-          <p className="text-sm text-yellow-700">
+        <div className="ml-2">
+          <p className="text-[10px] sm:text-xs text-yellow-700">
             <strong>Medical Disclaimer:</strong> SmileScore is not a replacement for a dentist.
             This app does not provide medical advice, diagnosis, or treatment. Always see a
             licensed dentist for any concerns about your oral health.

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/lib/auth/context';
 import { createClient } from '@/lib/supabase/client';
+import { calculateStreaks, getOverallStreak } from '@/lib/habits/streaks';
 
 type HabitTask = {
   name: string;
@@ -24,11 +25,20 @@ type HabitLog = {
   date: string;
 };
 
+type TaskStreak = {
+  task_name: string;
+  routine_template_id: string;
+  currentStreak: number;
+  longestStreak: number;
+};
+
 export default function HabitsPage() {
   const { user } = useAuth();
   const supabase = createClient();
   const [routines, setRoutines] = useState<RoutineWithTasks[]>([]);
   const [todayLogs, setTodayLogs] = useState<HabitLog[]>([]);
+  const [taskStreaks, setTaskStreaks] = useState<TaskStreak[]>([]);
+  const [overallStreak, setOverallStreak] = useState(0);
   const [loading, setLoading] = useState(true);
   const today = new Date().toISOString().split('T')[0];
 
@@ -58,6 +68,39 @@ export default function HabitsPage() {
     if (userRoutines) {
       const routinesData = userRoutines.map((ur: any) => ur.routine_template);
       setRoutines(routinesData);
+
+      // Calculate streaks for all tasks
+      const streaks: TaskStreak[] = [];
+      for (const routine of routinesData) {
+        if (!Array.isArray(routine.tasks)) continue;
+        for (const task of routine.tasks) {
+          if (task.optional) continue;
+          try {
+            const streakData = await calculateStreaks(
+              user.id,
+              routine.id,
+              task.name
+            );
+            streaks.push({
+              task_name: task.name,
+              routine_template_id: routine.id,
+              currentStreak: streakData.currentStreak,
+              longestStreak: streakData.longestStreak,
+            });
+          } catch (error) {
+            console.error('Error calculating streak:', error);
+          }
+        }
+      }
+      setTaskStreaks(streaks);
+
+      // Calculate overall streak
+      try {
+        const overall = await getOverallStreak(user.id);
+        setOverallStreak(overall);
+      } catch (error) {
+        console.error('Error calculating overall streak:', error);
+      }
     }
     if (logs) setTodayLogs(logs);
     setLoading(false);
@@ -88,7 +131,10 @@ export default function HabitsPage() {
         date: today,
       });
     }
-    loadData();
+    // Reload data to update streaks
+    setTimeout(() => {
+      loadData();
+    }, 100);
   };
 
   const isTaskCompleted = (routineId: string, taskName: string) => {
@@ -158,12 +204,35 @@ export default function HabitsPage() {
             </p>
           </div>
 
-          <div className="bg-white rounded-lg shadow p-6 mb-6">
-            <div className="text-center">
-              <div className="text-4xl font-bold text-blue-600 mb-2">
-                {getCompletionPercentage()}%
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div className="bg-white rounded-lg shadow p-6">
+              <div className="text-center">
+                <div className="text-4xl font-bold text-blue-600 mb-2">
+                  {getCompletionPercentage()}%
+                </div>
+                <p className="text-gray-600">Complete</p>
               </div>
-              <p className="text-gray-600">Complete</p>
+            </div>
+            <div className="bg-white rounded-lg shadow p-6">
+              <div className="text-center">
+                <div className="text-4xl font-bold text-green-600 mb-2">
+                  {overallStreak}
+                </div>
+                <p className="text-gray-600">Day Streak</p>
+              </div>
+            </div>
+            <div className="bg-white rounded-lg shadow p-6">
+              <div className="text-center">
+                <div className="text-4xl font-bold text-purple-600 mb-2">
+                  {routines.reduce(
+                    (sum, r) =>
+                      sum +
+                      r.tasks.filter((t) => !t.optional).length,
+                    0
+                  )}
+                </div>
+                <p className="text-gray-600">Total Tasks</p>
+              </div>
             </div>
           </div>
 
@@ -172,25 +241,42 @@ export default function HabitsPage() {
               <div key={routine.id} className="bg-white rounded-lg shadow p-6">
                 <h2 className="text-xl font-semibold mb-4">{routine.name}</h2>
                 <div className="space-y-3">
-                  {routine.tasks.map((task, index) => (
-                    <label
-                      key={index}
-                      className="flex items-center p-3 border border-gray-200 rounded-md hover:bg-gray-50 cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isTaskCompleted(routine.id, task.name)}
-                        onChange={() => toggleTask(routine.id, task.name)}
-                        className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500"
-                      />
-                      <span className="ml-3 flex-1">
-                        {task.name}
-                        {task.optional && (
-                          <span className="text-sm text-gray-500 ml-2">(Optional)</span>
+                  {routine.tasks.map((task, index) => {
+                    const streak = taskStreaks.find(
+                      (s) =>
+                        s.routine_template_id === routine.id &&
+                        s.task_name === task.name
+                    );
+                    return (
+                      <label
+                        key={index}
+                        className="flex items-center p-3 border border-gray-200 rounded-md hover:bg-gray-50 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isTaskCompleted(routine.id, task.name)}
+                          onChange={() => toggleTask(routine.id, task.name)}
+                          className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500"
+                        />
+                        <span className="ml-3 flex-1">
+                          {task.name}
+                          {task.optional && (
+                            <span className="text-sm text-gray-500 ml-2">(Optional)</span>
+                          )}
+                        </span>
+                        {streak && !task.optional && (
+                          <div className="ml-3 text-right">
+                            <div className="text-sm font-semibold text-green-600">
+                              🔥 {streak.currentStreak} day streak
+                            </div>
+                            <div className="text-xs text-gray-500">
+                              Best: {streak.longestStreak} days
+                            </div>
+                          </div>
                         )}
-                      </span>
-                    </label>
-                  ))}
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
             ))}

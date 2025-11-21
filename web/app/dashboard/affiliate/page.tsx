@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/lib/auth/context';
 import { createClient } from '@/lib/supabase/client';
+import { QRCodeSVG } from 'qrcode.react';
+import { Navigation } from '@/components/layout/Navigation';
 
 type Affiliate = {
   id: string;
@@ -96,18 +98,35 @@ export default function AffiliatePage() {
   if (!affiliate) {
     return (
       <ProtectedRoute>
-        <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl mx-auto text-center">
-            <h1 className="text-3xl font-bold mb-4">Affiliate Program</h1>
-            <p className="text-gray-600 mb-6">
-              You need an active subscription to become an affiliate.
-            </p>
-            <a
-              href="/pricing"
-              className="inline-block px-6 py-3 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-            >
-              Subscribe Now
-            </a>
+        <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 py-4 px-3">
+          <div className="max-w-2xl mx-auto">
+            <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-lg shadow-lg p-4 border border-teal-100 dark:border-gray-700">
+              <div className="text-center">
+                <div className="w-10 h-10 mx-auto mb-2 bg-gradient-to-br from-teal-500 via-cyan-500 to-blue-500 rounded-full flex items-center justify-center shadow-md">
+                  <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                  </svg>
+                </div>
+                <h1 className="text-lg sm:text-xl font-bold mb-2 bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-600 bg-clip-text text-transparent">
+                  Affiliate Program
+                </h1>
+                <p className="text-sm text-gray-700 dark:text-gray-300 mb-3">
+                  You need an active subscription to become an affiliate.
+                </p>
+                <p className="text-xs text-gray-600 dark:text-gray-400 mb-4">
+                  Subscribe to SmileScore and automatically become an affiliate. Start earning commissions by sharing your unique referral link!
+                </p>
+                <a
+                  href="/pricing"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-gradient-to-r from-teal-600 to-cyan-600 text-white rounded-lg hover:from-teal-700 hover:to-cyan-700 font-semibold text-sm shadow-md hover:shadow-lg transition-all duration-200"
+                >
+                  Subscribe Now
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                  </svg>
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </ProtectedRoute>
@@ -116,60 +135,131 @@ export default function AffiliatePage() {
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-4xl mx-auto">
-          <h1 className="text-3xl font-bold mb-6">Affiliate Dashboard</h1>
+      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
+        <Navigation />
+        <div className="pt-2 pb-4 px-3">
+          <div className="max-w-6xl mx-auto">
+            <h1 className="text-lg sm:text-xl font-bold mb-3 bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-600 bg-clip-text text-transparent">
+              Affiliate Dashboard
+            </h1>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-            <div className="bg-white rounded-lg shadow p-6">
-              <h3 className="text-lg font-semibold mb-2">Total Referrals</h3>
-              <p className="text-3xl font-bold">{stats?.total_referrals || 0}</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 mb-4">
+            <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-lg shadow-md p-2.5 border border-teal-100 dark:border-gray-700">
+              <h3 className="text-xs font-semibold mb-1 text-gray-600 dark:text-gray-400">Total Referrals</h3>
+              <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{stats?.total_referrals || 0}</p>
             </div>
-            <div className="bg-white rounded-lg shadow p-6">
-              <h3 className="text-lg font-semibold mb-2">Active Referrals</h3>
-              <p className="text-3xl font-bold">{stats?.active_referrals || 0}</p>
+            <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-lg shadow-md p-2.5 border border-teal-100 dark:border-gray-700">
+              <h3 className="text-xs font-semibold mb-1 text-gray-600 dark:text-gray-400">Active Referrals</h3>
+              <p className="text-xl sm:text-2xl font-bold text-teal-600 dark:text-teal-400">{stats?.active_referrals || 0}</p>
             </div>
-            <div className="bg-white rounded-lg shadow p-6">
-              <h3 className="text-lg font-semibold mb-2">Total Earnings</h3>
-              <p className="text-3xl font-bold">${(stats?.total_earnings || 0).toFixed(2)}</p>
+            <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-lg shadow-md p-2.5 border border-teal-100 dark:border-gray-700">
+              <h3 className="text-xs font-semibold mb-1 text-gray-600 dark:text-gray-400">Total Earnings</h3>
+              <p className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400">${(stats?.total_earnings || 0).toFixed(2)}</p>
             </div>
-            <div className="bg-white rounded-lg shadow p-6">
-              <h3 className="text-lg font-semibold mb-2">Pending Earnings</h3>
-              <p className="text-3xl font-bold">${(stats?.pending_earnings || 0).toFixed(2)}</p>
+            <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-lg shadow-md p-2.5 border border-teal-100 dark:border-gray-700">
+              <h3 className="text-xs font-semibold mb-1 text-gray-600 dark:text-gray-400">Pending Earnings</h3>
+              <p className="text-xl sm:text-2xl font-bold text-cyan-600 dark:text-cyan-400">${(stats?.pending_earnings || 0).toFixed(2)}</p>
             </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow p-6 mb-6">
-            <h2 className="text-xl font-semibold mb-4">Your Referral Link</h2>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={referralUrl}
-                readOnly
-                className="flex-1 px-4 py-2 border border-gray-300 rounded-md"
-              />
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(referralUrl);
-                  alert('Copied to clipboard!');
-                }}
-                className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-              >
-                Copy
-              </button>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-4">
+            <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-lg shadow-md p-3 border border-teal-100 dark:border-gray-700">
+              <h2 className="text-sm font-semibold mb-2 text-gray-900 dark:text-gray-100">Your Referral Link</h2>
+              <div className="flex gap-1.5 mb-2">
+                <input
+                  type="text"
+                  value={referralUrl}
+                  readOnly
+                  className="flex-1 px-2 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-xs"
+                />
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(referralUrl);
+                    alert('Copied to clipboard!');
+                  }}
+                  className="px-3 py-1.5 bg-gradient-to-r from-teal-600 to-cyan-600 text-white rounded-lg hover:from-teal-700 hover:to-cyan-700 font-semibold text-xs shadow-md hover:shadow-lg transition-all duration-200"
+                >
+                  Copy
+                </button>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-gray-600 dark:text-gray-400">Commission Rate:</span>
+                <span className="text-xs font-bold text-teal-600 dark:text-teal-400">{affiliate.commission_rate}%</span>
+                <span className="text-xs text-gray-600 dark:text-gray-400">(Tier: {affiliate.tier})</span>
+              </div>
             </div>
-            <p className="mt-2 text-sm text-gray-600">
-              Commission Rate: {affiliate.commission_rate}% (Tier: {affiliate.tier})
-            </p>
+
+            <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-lg shadow-md p-3 border border-teal-100 dark:border-gray-700">
+              <h2 className="text-sm font-semibold mb-2 text-gray-900 dark:text-gray-100">QR Code</h2>
+              <div className="flex flex-col items-center">
+                <div className="bg-white dark:bg-gray-700 p-2 rounded-lg border-2 border-gray-200 dark:border-gray-600 mb-2">
+                  <QRCodeSVG
+                    value={referralUrl}
+                    size={120}
+                    level="H"
+                    includeMargin={true}
+                  />
+                </div>
+                <p className="text-xs text-gray-600 dark:text-gray-400 text-center mb-2">
+                  Scan to share your referral link
+                </p>
+                <button
+                  onClick={() => {
+                    const svg = document.querySelector('svg[data-testid="qr-code"]');
+                    if (svg) {
+                      const svgData = new XMLSerializer().serializeToString(svg);
+                      const canvas = document.createElement('canvas');
+                      const ctx = canvas.getContext('2d');
+                      const img = new Image();
+                      img.onload = () => {
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                        ctx?.drawImage(img, 0, 0);
+                        canvas.toBlob((blob) => {
+                          if (blob) {
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = 'referral-qr-code.png';
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          }
+                        });
+                      };
+                      img.src = 'data:image/svg+xml;base64,' + btoa(svgData);
+                    }
+                  }}
+                  className="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 text-xs font-semibold transition-colors"
+                >
+                  Download QR Code
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-xl font-semibold mb-4">Commission Tiers</h2>
-            <ul className="space-y-2">
-              <li>Base: 20% (0-9 active referrals)</li>
-              <li>Tier 1: 25% (10-49 active referrals)</li>
-              <li>Tier 2: 30% (50+ active referrals)</li>
-            </ul>
+          <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-lg shadow-md p-3 border border-teal-100 dark:border-gray-700">
+            <h2 className="text-sm font-semibold mb-2 text-gray-900 dark:text-gray-100">Commission Tiers</h2>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between p-2 bg-emerald-50 dark:bg-emerald-900/30 rounded-lg border-l-4 border-emerald-500">
+                <div>
+                  <span className="text-xs font-semibold text-gray-900 dark:text-gray-100">Base: 20%</span>
+                  <p className="text-[10px] text-gray-600 dark:text-gray-400">0-9 active referrals</p>
+                </div>
+              </div>
+              <div className="flex items-center justify-between p-2 bg-teal-50 dark:bg-teal-900/30 rounded-lg border-l-4 border-teal-500">
+                <div>
+                  <span className="text-xs font-semibold text-gray-900 dark:text-gray-100">Tier 1: 25%</span>
+                  <p className="text-[10px] text-gray-600 dark:text-gray-400">10-49 active referrals</p>
+                </div>
+              </div>
+              <div className="flex items-center justify-between p-2 bg-cyan-50 dark:bg-cyan-900/30 rounded-lg border-l-4 border-cyan-500">
+                <div>
+                  <span className="text-xs font-semibold text-gray-900 dark:text-gray-100">Tier 2: 30%</span>
+                  <p className="text-[10px] text-gray-600 dark:text-gray-400">50+ active referrals</p>
+                </div>
+              </div>
+            </div>
+          </div>
           </div>
         </div>
       </div>

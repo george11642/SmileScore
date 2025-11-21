@@ -1,0 +1,396 @@
+import React, { useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+  Platform,
+  Image,
+  Linking,
+} from 'react-native';
+import { useAuth } from '../lib/auth/context';
+import { supabase } from '../lib/supabase/client';
+import { ShoppingBag, Sparkles } from 'lucide-react-native';
+import { useColorScheme } from 'react-native';
+import { LightTheme, DarkTheme } from '../lib/theme';
+
+type Product = {
+  id: string;
+  name: string;
+  category: string;
+  description: string | null;
+  affiliate_link: string;
+  image_url: string | null;
+};
+
+export default function ProductsScreen() {
+  const { user } = useAuth();
+  const colorScheme = useColorScheme();
+  const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
+  const [products, setProducts] = useState<Product[]>([]);
+  const [contextualProducts, setContextualProducts] = useState<Product[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const categories = [
+    { value: 'toothbrush_manual', label: 'Manual' },
+    { value: 'toothbrush_electric', label: 'Electric' },
+    { value: 'toothpaste_whitening', label: 'Whitening' },
+    { value: 'toothpaste_sensitivity', label: 'Sensitivity' },
+    { value: 'floss', label: 'Floss' },
+    { value: 'mouthwash', label: 'Mouthwash' },
+  ];
+
+  useEffect(() => {
+    if (user) {
+      loadProducts();
+      loadContextualRecommendations();
+    }
+  }, [user, selectedCategory]);
+
+  const loadProducts = async () => {
+    if (!user) return;
+
+    try {
+      let query = supabase
+        .from('product_recommendations')
+        .select('*')
+        .eq('is_active', true)
+        .order('name', { ascending: true });
+
+      if (selectedCategory) {
+        query = query.eq('category', selectedCategory);
+      }
+
+      const { data } = await query;
+
+      if (data) {
+        setProducts(data);
+      }
+    } catch (error) {
+      console.error('Error loading products:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadContextualRecommendations = async () => {
+    if (!user) return;
+
+    try {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('goals, sensitivity_concerns, toothpaste_preferences, toothbrush_type')
+        .eq('id', user.id)
+        .single();
+
+      if (!profile) return;
+
+      const triggers: string[] = [];
+      if (profile.goals?.includes('whiter_teeth')) triggers.push('whitening');
+      if (profile.sensitivity_concerns?.includes('sensitive_teeth')) triggers.push('sensitivity');
+      if (profile.toothbrush_type === 'electric') triggers.push('electric');
+
+      if (triggers.length > 0) {
+        const { data } = await supabase
+          .from('product_recommendations')
+          .select('*')
+          .eq('is_active', true)
+          .contains('recommendation_triggers', triggers)
+          .limit(3);
+
+        if (data) {
+          setContextualProducts(data);
+        }
+      }
+    } catch (error) {
+      console.error('Error loading contextual recommendations:', error);
+    }
+  };
+
+  const handleProductClick = async (product: Product) => {
+    if (product.affiliate_link) {
+      await Linking.openURL(product.affiliate_link);
+      // Track click
+      await supabase.from('user_product_views').upsert({
+        user_id: user?.id,
+        product_id: product.id,
+        clicked: true,
+        viewed_at: new Date().toISOString(),
+      });
+    }
+  };
+
+  if (loading) {
+    return (
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      <View style={styles.content}>
+        <Text style={[styles.title, { color: theme.colors.text }]}>Product Recommendations</Text>
+        <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
+          Discover products to improve your oral hygiene
+        </Text>
+
+        {/* Contextual Recommendations */}
+        {contextualProducts.length > 0 && (
+          <View style={[styles.recommendedSection, { backgroundColor: theme.colors.card }]}>
+            <View style={styles.recommendedHeader}>
+              <Sparkles size={20} color="#764ba2" />
+              <Text style={[styles.recommendedTitle, { color: theme.colors.text }]}>Recommended for You</Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {contextualProducts.map((product) => (
+                <TouchableOpacity
+                  key={product.id}
+                  style={[styles.productCard, { backgroundColor: theme.colors.background }]}
+                  onPress={() => handleProductClick(product)}
+                >
+                  {product.image_url ? (
+                    <Image source={{ uri: product.image_url }} style={styles.productImage} />
+                  ) : (
+                    <View style={[styles.productImagePlaceholder, { backgroundColor: theme.colors.card }]}>
+                      <ShoppingBag size={32} color={theme.colors.textSecondary} />
+                    </View>
+                  )}
+                  <Text style={[styles.productName, { color: theme.colors.text }]} numberOfLines={2}>
+                    {product.name}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* Category Filter */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
+          <TouchableOpacity
+            style={[
+              styles.categoryButton,
+              selectedCategory === null && styles.categoryButtonActive,
+              { backgroundColor: theme.colors.card },
+            ]}
+            onPress={() => setSelectedCategory(null)}
+          >
+            <Text
+              style={[
+                styles.categoryButtonText,
+                { color: selectedCategory === null ? '#fff' : theme.colors.text },
+              ]}
+            >
+              All
+            </Text>
+          </TouchableOpacity>
+          {categories.map((cat) => (
+            <TouchableOpacity
+              key={cat.value}
+              style={[
+                styles.categoryButton,
+                selectedCategory === cat.value && styles.categoryButtonActive,
+                { backgroundColor: theme.colors.card },
+              ]}
+              onPress={() => setSelectedCategory(cat.value)}
+            >
+              <Text
+                style={[
+                  styles.categoryButtonText,
+                  { color: selectedCategory === cat.value ? '#fff' : theme.colors.text },
+                ]}
+              >
+                {cat.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        {/* Products List */}
+        <View style={styles.productsList}>
+          {products.map((product) => (
+            <TouchableOpacity
+              key={product.id}
+              style={[styles.productCardLarge, { backgroundColor: theme.colors.card }]}
+              onPress={() => handleProductClick(product)}
+            >
+              {product.image_url ? (
+                <Image source={{ uri: product.image_url }} style={styles.productImageLarge} />
+              ) : (
+                <View style={[styles.productImagePlaceholder, { backgroundColor: theme.colors.background }]}>
+                  <ShoppingBag size={40} color={theme.colors.textSecondary} />
+                </View>
+              )}
+              <View style={styles.productInfo}>
+                <Text style={[styles.productNameLarge, { color: theme.colors.text }]}>{product.name}</Text>
+                {product.description && (
+                  <Text style={[styles.productDesc, { color: theme.colors.textSecondary }]} numberOfLines={2}>
+                    {product.description}
+                  </Text>
+                )}
+                <Text style={[styles.productCategory, { color: theme.colors.primary }]}>
+                  {categories.find((c) => c.value === product.category)?.label || product.category}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {products.length === 0 && (
+          <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+            No products available in this category
+          </Text>
+        )}
+
+        <View style={[styles.disclaimer, { backgroundColor: theme.colors.card }]}>
+          <Text style={[styles.disclaimerText, { color: theme.colors.textSecondary }]}>
+            <Text style={styles.disclaimerBold}>Affiliate Disclosure:</Text> Some product links are affiliate links.
+            We may earn a commission if you make a purchase.
+          </Text>
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  centerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  content: {
+    padding: 20,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '700',
+    marginBottom: 8,
+  },
+  subtitle: {
+    fontSize: 16,
+    marginBottom: 24,
+  },
+  recommendedSection: {
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 24,
+  },
+  recommendedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 8,
+  },
+  recommendedTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  categoryScroll: {
+    marginBottom: 24,
+  },
+  categoryButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginRight: 8,
+  },
+  categoryButtonActive: {
+    backgroundColor: '#667eea',
+  },
+  categoryButtonText: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  productsList: {
+    gap: 16,
+  },
+  productCard: {
+    width: 140,
+    borderRadius: 12,
+    padding: 12,
+    marginRight: 12,
+  },
+  productCardLarge: {
+    flexDirection: 'row',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    ...(Platform.OS === 'web'
+      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
+      : {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.1,
+          shadowRadius: 4,
+          elevation: 3,
+        }),
+  },
+  productImage: {
+    width: 120,
+    height: 120,
+    borderRadius: 8,
+    marginBottom: 8,
+    backgroundColor: '#f0f0f0',
+  },
+  productImageLarge: {
+    width: 80,
+    height: 80,
+    borderRadius: 8,
+    marginRight: 16,
+    backgroundColor: '#f0f0f0',
+  },
+  productImagePlaceholder: {
+    width: 80,
+    height: 80,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  productInfo: {
+    flex: 1,
+  },
+  productName: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  productNameLarge: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  productDesc: {
+    fontSize: 13,
+    marginBottom: 8,
+  },
+  productCategory: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  emptyText: {
+    textAlign: 'center',
+    padding: 40,
+    fontSize: 16,
+  },
+  disclaimer: {
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 24,
+  },
+  disclaimerText: {
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  disclaimerBold: {
+    fontWeight: '600',
+  },
+});
+

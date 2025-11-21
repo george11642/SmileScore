@@ -5,6 +5,7 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/lib/auth/context';
 import { createClient } from '@/lib/supabase/client';
 import Link from 'next/link';
+import { CheckCircle2, XCircle, Calendar, CreditCard, AlertTriangle } from 'lucide-react';
 
 type Subscription = {
   id: string;
@@ -57,10 +58,10 @@ export default function SubscriptionPage() {
   if (loading) {
     return (
       <ProtectedRoute>
-        <div className="min-h-screen flex items-center justify-center">
+        <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
           <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-            <p className="mt-4 text-gray-600">Loading...</p>
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 dark:border-blue-400 mx-auto"></div>
+            <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">Loading...</p>
           </div>
         </div>
       </ProtectedRoute>
@@ -69,52 +70,78 @@ export default function SubscriptionPage() {
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl mx-auto">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-4 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-xl mx-auto">
           {subscription ? (
-            <div className="bg-white shadow rounded-lg p-8">
-              <h1 className="text-3xl font-bold mb-6">Your Subscription</h1>
+            <div className="bg-white dark:bg-gray-800 shadow-lg rounded-lg p-4 sm:p-5">
+              <h1 className="text-xl sm:text-2xl font-bold mb-4 text-gray-900 dark:text-gray-100">
+                Your Subscription
+              </h1>
 
-              <div className="space-y-4 mb-6">
-                <div>
-                  <span className="text-gray-600">Plan:</span>
-                  <span className="ml-2 font-semibold capitalize">{subscription.tier}</span>
+              <div className="space-y-2.5 mb-4">
+                <div className="flex items-center justify-between py-2 border-b border-gray-200 dark:border-gray-700">
+                  <div className="flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                    <span className="text-sm text-gray-600 dark:text-gray-400">Plan</span>
+                  </div>
+                  <span className="text-sm font-semibold capitalize text-gray-900 dark:text-gray-100">
+                    {subscription.tier}
+                  </span>
                 </div>
-                <div>
-                  <span className="text-gray-600">Status:</span>
-                  <span className="ml-2 font-semibold capitalize">{subscription.status}</span>
+
+                <div className="flex items-center justify-between py-2 border-b border-gray-200 dark:border-gray-700">
+                  <div className="flex items-center gap-2">
+                    {subscription.status === 'active' ? (
+                      <CheckCircle2 className="w-4 h-4 text-green-500" />
+                    ) : (
+                      <XCircle className="w-4 h-4 text-red-500" />
+                    )}
+                    <span className="text-sm text-gray-600 dark:text-gray-400">Status</span>
+                  </div>
+                  <span className="text-sm font-semibold capitalize text-gray-900 dark:text-gray-100">
+                    {subscription.status}
+                  </span>
                 </div>
+
                 {subscription.current_period_end && (
-                  <div>
-                    <span className="text-gray-600">Renews:</span>
-                    <span className="ml-2">
+                  <div className="flex items-center justify-between py-2 border-b border-gray-200 dark:border-gray-700">
+                    <div className="flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                      <span className="text-sm text-gray-600 dark:text-gray-400">Renews</span>
+                    </div>
+                    <span className="text-sm text-gray-900 dark:text-gray-100">
                       {new Date(subscription.current_period_end).toLocaleDateString()}
                     </span>
                   </div>
                 )}
+
                 {subscription.cancel_at_period_end && (
-                  <div className="bg-yellow-50 border border-yellow-400 text-yellow-700 px-4 py-3 rounded">
-                    Your subscription will cancel at the end of the current period.
+                  <div className="mt-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-400 dark:border-yellow-600 text-yellow-700 dark:text-yellow-400 px-3 py-2 rounded text-xs flex items-start gap-2">
+                    <AlertTriangle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                    <span>Your subscription will cancel at the end of the current period.</span>
                   </div>
                 )}
               </div>
 
               <button
                 onClick={handleManageSubscription}
-                className="w-full px-6 py-3 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                className="w-full px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white text-sm font-medium rounded-md hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors"
               >
                 Manage Subscription
               </button>
             </div>
           ) : (
-            <div className="bg-white shadow rounded-lg p-8 text-center">
-              <h1 className="text-3xl font-bold mb-4">No Active Subscription</h1>
-              <p className="text-gray-600 mb-6">
+            <div className="bg-white dark:bg-gray-800 shadow-lg rounded-lg p-4 sm:p-5 text-center">
+              <XCircle className="w-10 h-10 text-gray-400 dark:text-gray-500 mx-auto mb-3" />
+              <h1 className="text-xl sm:text-2xl font-bold mb-2 text-gray-900 dark:text-gray-100">
+                No Active Subscription
+              </h1>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
                 Subscribe to access all SmileScore features
               </p>
               <Link
                 href="/pricing"
-                className="inline-block px-6 py-3 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                className="inline-block px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white text-sm font-medium rounded-md hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors"
               >
                 View Plans
               </Link>

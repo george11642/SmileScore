@@ -1,37 +1,203 @@
 import { StatusBar } from 'expo-status-bar';
-import { AuthProvider } from './lib/auth/context';
-import { NavigationContainer } from '@react-navigation/native';
+import { useEffect } from 'react';
+import { AuthProvider, useAuth } from './lib/auth/context';
+import { NavigationContainer, DefaultTheme as NavDefaultTheme, DarkTheme as NavDarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { StyleSheet, View, Text } from 'react-native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import LoginScreen from './screens/LoginScreen';
+import SignupScreen from './screens/SignupScreen';
+import OnboardingScreen from './screens/OnboardingScreen';
+import DashboardScreen from './screens/DashboardScreen';
+import AnalysesScreen from './screens/AnalysesScreen';
+import RoutinesScreen from './screens/RoutinesScreen';
+import ProfileScreen from './screens/ProfileScreen';
+import SubscriptionScreen from './screens/SubscriptionScreen';
+import PricingScreen from './screens/PricingScreen';
+import AnalysisDetailScreen from './screens/AnalysisDetailScreen';
+import CameraScreen from './app/camera/CameraScreen';
+import AchievementsScreen from './screens/AchievementsScreen';
+import DentistScreen from './screens/DentistScreen';
+import ProductsScreen from './screens/ProductsScreen';
+import LearnScreen from './screens/LearnScreen';
+import NotificationSettingsScreen from './screens/NotificationSettingsScreen';
+import { Home, BarChart3, Calendar, User } from 'lucide-react-native';
+import { View, ActivityIndicator, StyleSheet, useColorScheme } from 'react-native';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { LightTheme, DarkTheme } from './lib/theme';
+import { initializePushNotifications } from './lib/notifications/pushToken';
 
 const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator();
 
-function PlaceholderScreen({ title }: { title: string }) {
+function AuthStack() {
   return (
-    <View style={styles.container}>
-      <Text>{title}</Text>
-      <StatusBar style="auto" />
-    </View>
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="Login" component={LoginScreen} />
+      <Stack.Screen name="Signup" component={SignupScreen} />
+      <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+    </Stack.Navigator>
+  );
+}
+
+function MainTabs() {
+  const colorScheme = useColorScheme();
+  const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
+
+  return (
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: theme.colors.primary,
+        tabBarInactiveTintColor: theme.colors.textSecondary,
+        tabBarStyle: {
+          borderTopWidth: 1,
+          borderTopColor: theme.colors.border,
+          backgroundColor: theme.colors.card,
+        },
+      }}
+    >
+      <Tab.Screen
+        name="Dashboard"
+        component={DashboardScreen}
+        options={{
+          tabBarIcon: ({ color, size }) => <Home size={size} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="Analyses"
+        component={AnalysesScreen}
+        options={{
+          tabBarIcon: ({ color, size }) => <BarChart3 size={size} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="Routines"
+        component={RoutinesScreen}
+        options={{
+          tabBarIcon: ({ color, size }) => <Calendar size={size} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{
+          tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
+        }}
+      />
+    </Tab.Navigator>
+  );
+}
+
+function MainStack() {
+  const colorScheme = useColorScheme();
+  const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
+
+  return (
+    <Stack.Navigator
+      screenOptions={{
+        headerStyle: {
+          backgroundColor: theme.colors.card,
+        },
+        headerTintColor: theme.colors.text,
+        contentStyle: {
+          backgroundColor: theme.colors.background,
+        },
+      }}
+    >
+      <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
+      <Stack.Screen
+        name="Camera"
+        component={CameraScreen}
+        options={{ title: 'Take Photo', presentation: 'modal', headerShown: false }}
+      />
+      <Stack.Screen
+        name="AnalysisDetail"
+        component={AnalysisDetailScreen}
+        options={{ title: 'Analysis Details' }}
+      />
+      <Stack.Screen
+        name="Subscription"
+        component={SubscriptionScreen}
+        options={{ title: 'Subscription' }}
+      />
+      <Stack.Screen
+        name="Pricing"
+        component={PricingScreen}
+        options={{ title: 'Pricing' }}
+      />
+      <Stack.Screen
+        name="Achievements"
+        component={AchievementsScreen}
+        options={{ title: 'Achievements' }}
+      />
+      <Stack.Screen
+        name="Dentist"
+        component={DentistScreen}
+        options={{ title: 'Dentist Integration' }}
+      />
+      <Stack.Screen
+        name="Products"
+        component={ProductsScreen}
+        options={{ title: 'Product Recommendations' }}
+      />
+      <Stack.Screen
+        name="Learn"
+        component={LearnScreen}
+        options={{ title: 'Educational Content' }}
+      />
+      <Stack.Screen
+        name="NotificationSettings"
+        component={NotificationSettingsScreen}
+        options={{ title: 'Notification Settings' }}
+      />
+    </Stack.Navigator>
+  );
+}
+
+function RootNavigator() {
+  const { user, loading } = useAuth();
+  const colorScheme = useColorScheme();
+
+  // Initialize push notifications when user logs in
+  useEffect(() => {
+    if (user && !loading) {
+      initializePushNotifications(user.id).catch((error) => {
+        console.error('Failed to initialize push notifications:', error);
+      });
+    }
+  }, [user, loading]);
+
+  if (loading) {
+    return (
+      <View style={[styles.loadingContainer, { backgroundColor: colorScheme === 'dark' ? '#000' : '#fff' }]}>
+        <ActivityIndicator size="large" color="#667eea" />
+      </View>
+    );
+  }
+
+  return (
+    <NavigationContainer theme={colorScheme === 'dark' ? NavDarkTheme : NavDefaultTheme}>
+      {user ? <MainStack /> : <AuthStack />}
+    </NavigationContainer>
   );
 }
 
 export default function App() {
   return (
-    <AuthProvider>
-      <NavigationContainer>
-        <Stack.Navigator>
-          <Stack.Screen name="Home" component={() => <PlaceholderScreen title="SmileScore - Home" />} />
-        </Stack.Navigator>
-      </NavigationContainer>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <StatusBar style="auto" />
+        <RootNavigator />
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  loadingContainer: {
     flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
     justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#fff',
   },
 });
