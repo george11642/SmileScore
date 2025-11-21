@@ -97,6 +97,29 @@ The build script automatically handles paths, no additional configuration needed
 
 ## Troubleshooting
 
+### QR Code shows "No data found" on iPhone
+
+If scanning the QR code from Expo dev server shows "no data found" on your iPhone, the QR code likely contains a local network URL that your phone can't access. Here are solutions:
+
+**Solution 1: Use Tunnel Mode (Recommended)**
+```bash
+cd mobile
+npm run start:tunnel
+```
+This creates a public URL that works from any device, even on different networks. The QR code will contain a URL like `exp://u.expo.dev/...` which your iPhone can access.
+
+**Solution 2: Ensure Same Network**
+- Make sure your computer and iPhone are on the same Wi-Fi network
+- Check that your firewall isn't blocking port 8081
+- Try accessing the URL manually in Safari on your iPhone
+
+**Solution 3: Use LAN Mode Explicitly**
+```bash
+cd mobile
+npx expo start --lan
+```
+Then manually type the IP address shown in the terminal into your iPhone's browser.
+
 ### Expo web app not loading at /app
 
 1. Make sure you've run `npm run build:expo` first

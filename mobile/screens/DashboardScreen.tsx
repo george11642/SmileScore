@@ -11,15 +11,21 @@ import {
   Dimensions,
   Platform
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
 import { Camera, BarChart3, Calendar, Award, TrendingUp } from 'lucide-react-native';
 import { handleError } from '../utils/errorHandler';
+import { useColorScheme } from 'react-native';
+import { LightTheme, DarkTheme } from '../lib/theme';
 
 const { width } = Dimensions.get('window');
 
 export default function DashboardScreen({ navigation }: any) {
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
+  const colorScheme = useColorScheme();
+  const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const [stats, setStats] = useState({
     latestScore: 0,
     totalAnalyses: 0,
@@ -113,23 +119,23 @@ export default function DashboardScreen({ navigation }: any) {
   };
 
   const getScoreColor = (score: number) => {
-    if (score >= 70) return '#10b981';
-    if (score >= 50) return '#f59e0b';
-    return '#ef4444';
+    if (score >= 70) return theme.colors.success;
+    if (score >= 50) return theme.colors.accent;
+    return theme.colors.notification;
   };
 
   if (loading) {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
         <View style={styles.skeletonHeader}>
-          <View style={styles.skeletonTextLg} />
-          <View style={styles.skeletonTextSm} />
+          <View style={[styles.skeletonTextLg, { backgroundColor: theme.colors.border }]} />
+          <View style={[styles.skeletonTextSm, { backgroundColor: theme.colors.border }]} />
         </View>
         <View style={styles.skeletonGrid}>
-          <View style={styles.skeletonCard} />
-          <View style={styles.skeletonCard} />
-          <View style={styles.skeletonCard} />
-          <View style={styles.skeletonCard} />
+          <View style={[styles.skeletonCard, { backgroundColor: theme.colors.border }]} />
+          <View style={[styles.skeletonCard, { backgroundColor: theme.colors.border }]} />
+          <View style={[styles.skeletonCard, { backgroundColor: theme.colors.border }]} />
+          <View style={[styles.skeletonCard, { backgroundColor: theme.colors.border }]} />
         </View>
       </View>
     );
@@ -137,13 +143,14 @@ export default function DashboardScreen({ navigation }: any) {
 
   return (
     <ScrollView
-      style={styles.container}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#667eea" />}
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+      contentContainerStyle={{ paddingTop: insets.top }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />}
     >
       <View style={styles.content}>
         <View style={styles.header}>
-          <Text style={styles.greeting}>Hello{userName ? `, ${userName}` : ''} 👋</Text>
-          <Text style={styles.subtitle}>Track your oral hygiene journey</Text>
+          <Text style={[styles.greeting, { color: theme.colors.text }]}>Hello{userName ? `, ${userName}` : ''} 👋</Text>
+          <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>Track your oral hygiene journey</Text>
         </View>
 
         <Animated.View 
@@ -152,7 +159,7 @@ export default function DashboardScreen({ navigation }: any) {
             { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }
           ]}
         >
-          <View style={[styles.statCard, styles.mainCard]}>
+          <View style={[styles.statCard, styles.mainCard, { backgroundColor: theme.colors.primary }]}>
             <View style={styles.statHeader}>
               <Text style={styles.mainCardLabel}>Latest Score</Text>
               <Award size={20} color="#fff" style={{ opacity: 0.8 }} />
@@ -165,36 +172,36 @@ export default function DashboardScreen({ navigation }: any) {
             </View>
           </View>
 
-          <View style={styles.statCard}>
-            <View style={[styles.iconContainer, { backgroundColor: '#f0fdf4' }]}>
-              <BarChart3 size={20} color="#16a34a" />
+          <View style={[styles.statCard, { backgroundColor: theme.colors.card }]}>
+            <View style={[styles.iconContainer, { backgroundColor: theme.colors.success + '20' }]}>
+              <BarChart3 size={20} color={theme.colors.success} />
             </View>
-            <Text style={styles.statValue}>{stats.totalAnalyses}</Text>
-            <Text style={styles.statLabel}>Total Analyses</Text>
+            <Text style={[styles.statValue, { color: theme.colors.text }]}>{stats.totalAnalyses}</Text>
+            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Total Analyses</Text>
           </View>
 
-          <View style={styles.statCard}>
-            <View style={[styles.iconContainer, { backgroundColor: '#f5f3ff' }]}>
-              <TrendingUp size={20} color="#7c3aed" />
+          <View style={[styles.statCard, { backgroundColor: theme.colors.card }]}>
+            <View style={[styles.iconContainer, { backgroundColor: theme.colors.primary + '20' }]}>
+              <TrendingUp size={20} color={theme.colors.primary} />
             </View>
-            <Text style={styles.statValue}>{stats.averageScore}</Text>
-            <Text style={styles.statLabel}>Average Score</Text>
+            <Text style={[styles.statValue, { color: theme.colors.text }]}>{stats.averageScore}</Text>
+            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Average Score</Text>
           </View>
 
-          <View style={styles.statCard}>
-            <View style={[styles.iconContainer, { backgroundColor: '#fff7ed' }]}>
-              <Calendar size={20} color="#ea580c" />
+          <View style={[styles.statCard, { backgroundColor: theme.colors.card }]}>
+            <View style={[styles.iconContainer, { backgroundColor: theme.colors.accent + '20' }]}>
+              <Calendar size={20} color={theme.colors.accent} />
             </View>
-            <Text style={styles.statValue}>{stats.activeRoutines}</Text>
-            <Text style={styles.statLabel}>Active Routines</Text>
+            <Text style={[styles.statValue, { color: theme.colors.text }]}>{stats.activeRoutines}</Text>
+            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Active Routines</Text>
           </View>
         </Animated.View>
 
         <View style={styles.actions}>
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Quick Actions</Text>
           
           <TouchableOpacity
-            style={[styles.actionButton, styles.primaryAction]}
+            style={[styles.actionButton, styles.primaryAction, { backgroundColor: theme.colors.primary }]}
             onPress={() => navigation.navigate('Camera')}
             activeOpacity={0.9}
           >
@@ -209,21 +216,21 @@ export default function DashboardScreen({ navigation }: any) {
 
           <View style={styles.secondaryActionsRow}>
             <TouchableOpacity
-              style={styles.secondaryActionCard}
+              style={[styles.secondaryActionCard, { backgroundColor: theme.colors.card }]}
               onPress={() => navigation.navigate('Analyses')}
               activeOpacity={0.9}
             >
-              <BarChart3 size={24} color="#667eea" />
-              <Text style={styles.secondaryActionText}>History</Text>
+              <BarChart3 size={24} color={theme.colors.primary} />
+              <Text style={[styles.secondaryActionText, { color: theme.colors.text }]}>History</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.secondaryActionCard}
+              style={[styles.secondaryActionCard, { backgroundColor: theme.colors.card }]}
               onPress={() => navigation.navigate('Routines')}
               activeOpacity={0.9}
             >
-              <Calendar size={24} color="#667eea" />
-              <Text style={styles.secondaryActionText}>Routines</Text>
+              <Calendar size={24} color={theme.colors.primary} />
+              <Text style={[styles.secondaryActionText, { color: theme.colors.text }]}>Routines</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -235,11 +242,10 @@ export default function DashboardScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
   },
   content: {
     padding: 20,
-    paddingTop: 60,
+    paddingTop: 20,
   },
   header: {
     marginBottom: 24,
@@ -247,12 +253,10 @@ const styles = StyleSheet.create({
   greeting: {
     fontSize: 28,
     fontWeight: '800',
-    color: '#1e293b',
     marginBottom: 4,
   },
   subtitle: {
     fontSize: 16,
-    color: '#64748b',
   },
   statsGrid: {
     flexDirection: 'row',
@@ -263,7 +267,6 @@ const styles = StyleSheet.create({
   },
   statCard: {
     width: (width - 52) / 2, // 20px padding * 2 + 12px gap
-    backgroundColor: '#fff',
     borderRadius: 20,
     padding: 16,
     ...(Platform.OS === 'web' ? {
@@ -279,7 +282,6 @@ const styles = StyleSheet.create({
   },
   mainCard: {
     width: '100%',
-    backgroundColor: '#667eea',
     padding: 24,
     marginBottom: 4,
   },
@@ -325,12 +327,10 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#1e293b',
     marginBottom: 4,
   },
   statLabel: {
     fontSize: 13,
-    color: '#64748b',
     fontWeight: '500',
   },
   actions: {
@@ -339,7 +339,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#1e293b',
     marginBottom: 16,
   },
   actionButton: {
@@ -359,7 +358,6 @@ const styles = StyleSheet.create({
     }),
   },
   primaryAction: {
-    backgroundColor: '#1e293b',
   },
   actionIconPrimary: {
     width: 48,
@@ -389,7 +387,6 @@ const styles = StyleSheet.create({
   },
   secondaryActionCard: {
     flex: 1,
-    backgroundColor: '#fff',
     borderRadius: 20,
     padding: 20,
     alignItems: 'center',
@@ -401,28 +398,24 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   secondaryActionText: {
-    color: '#1e293b',
     fontSize: 14,
     fontWeight: '600',
     marginTop: 8,
   },
   // Skeleton Styles
   skeletonHeader: {
-    marginTop: 60,
     paddingHorizontal: 20,
     marginBottom: 30,
   },
   skeletonTextLg: {
     width: 200,
     height: 32,
-    backgroundColor: '#e2e8f0',
     borderRadius: 8,
     marginBottom: 10,
   },
   skeletonTextSm: {
     width: 150,
     height: 20,
-    backgroundColor: '#e2e8f0',
     borderRadius: 6,
   },
   skeletonGrid: {
@@ -434,7 +427,6 @@ const styles = StyleSheet.create({
   skeletonCard: {
     width: (width - 52) / 2,
     height: 120,
-    backgroundColor: '#e2e8f0',
     borderRadius: 20,
     marginBottom: 12,
   },

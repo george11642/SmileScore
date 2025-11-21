@@ -1,6 +1,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { NextResponse } from 'next/server';
+import { deduplicateTasks } from '@/lib/routines/taskMerging';
+import { mergeTasksIntoExistingRoutine } from '@/lib/routines/taskMerging';
 
 // CORS headers for development
 const corsHeaders = {
@@ -56,7 +58,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { analysis_id, update_existing } = body;
+    const { analysis_id, update_existing, merge_strategy = 'smart' } = body;
 
     if (!analysis_id) {
       return NextResponse.json({ error: 'Missing analysis_id' }, { status: 400, headers: corsHeaders });
@@ -86,6 +88,24 @@ export async function POST(request: Request) {
     const adminSupabase = createAdminClient();
     const createdRoutineIds: string[] = [];
 
+    // Load existing active routines to check for duplicates
+    const { data: existingUserRoutines } = await adminSupabase
+      .from('user_routines')
+      .select('routine_template_id, routine_template:routine_templates(*)')
+      .eq('user_id', user.id)
+      .eq('is_active', true);
+
+    // Extract all existing tasks from active routines
+    const existingTasks: Array<{ name: string; frequency?: string }> = [];
+    if (existingUserRoutines) {
+      for (const ur of existingUserRoutines) {
+        const template = ur.routine_template as any;
+        if (template && Array.isArray(template.tasks)) {
+          existingTasks.push(...template.tasks);
+        }
+      }
+    }
+
     // If update_existing is true, check for existing routines from previous analyses
     if (update_existing) {
       const { data: existingRoutines } = await adminSupabase
@@ -107,105 +127,151 @@ export async function POST(request: Request) {
     }
 
     // Convert recommendations to tasks
-    const dailyTasks = (recommendations.daily_routines || []).map((routine) => ({
+    const rawDailyTasks = (recommendations.daily_routines || []).map((routine) => ({
       name: cleanTaskName(routine),
       frequency: 'daily' as const,
       optional: isOptional(routine),
     }));
 
-    const weeklyTasks = (recommendations.weekly_routines || []).map((routine) => ({
+    const rawWeeklyTasks = (recommendations.weekly_routines || []).map((routine) => ({
       name: cleanTaskName(routine),
       frequency: 'weekly' as const,
       optional: isOptional(routine),
     }));
 
-    // Create routine template for daily routines if they exist
-    if (dailyTasks.length > 0) {
-      // Generate unique name with UUID to avoid UNIQUE constraint violation
-      const uniqueId = crypto.randomUUID();
-      const { data: dailyTemplate, error: dailyError } = await adminSupabase
-        .from('routine_templates')
-        .insert({
-          name: `Daily Routine - ${new Date(analysis.created_at).toLocaleDateString()} - ${uniqueId.slice(0, 8)}`,
-          type: 'basic_hygiene',
-          description: 'Daily routine recommendations from your analysis',
-          tasks: dailyTasks,
-        })
-        .select()
-        .single();
+    // Deduplicate tasks against existing ones
+    const dailyTasks = deduplicateTasks(rawDailyTasks, existingTasks);
+    const weeklyTasks = deduplicateTasks(rawWeeklyTasks, existingTasks);
 
-      if (dailyError) {
-        console.error('Error creating daily routine template:', dailyError);
-        return NextResponse.json(
-          { 
-            error: 'Failed to create daily routine',
-            details: dailyError.message,
-            code: dailyError.code,
-            hint: dailyError.hint
-          },
-          { status: 500, headers: corsHeaders }
-        );
+    // Handle daily routines
+    if (dailyTasks.length > 0) {
+      // Check merge strategy
+      const shouldMerge = merge_strategy === 'merge_existing' || 
+                         (merge_strategy === 'smart' && existingUserRoutines && existingUserRoutines.length > 0);
+
+      let mergeSucceeded = false;
+      if (shouldMerge) {
+        try {
+          const mergeResult = await mergeTasksIntoExistingRoutine(user.id, dailyTasks, 'daily');
+          if (mergeResult.addedTasks > 0) {
+            createdRoutineIds.push(mergeResult.routineId);
+            mergeSucceeded = true;
+          }
+        } catch (mergeError: any) {
+          // If merge fails (e.g., no suitable routine), fall back to creating new
+          console.log('Merge failed, creating new routine:', mergeError.message);
+        }
       }
 
-      // Create user_routine link
-      const { error: userRoutineError } = await adminSupabase
-        .from('user_routines')
-        .upsert({
-          user_id: user.id,
-          routine_template_id: dailyTemplate.id,
-          is_active: true,
-          source_analysis_id: analysis.id,
-        });
+      // Create new routine if merge didn't happen or failed
+      if (!mergeSucceeded) {
+        // Generate unique name with UUID to avoid UNIQUE constraint violation
+        const uniqueId = crypto.randomUUID();
+        const { data: dailyTemplate, error: dailyError } = await adminSupabase
+          .from('routine_templates')
+          .insert({
+            name: `Daily Routine - ${new Date(analysis.created_at).toLocaleDateString()} - ${uniqueId.slice(0, 8)}`,
+            type: 'basic_hygiene',
+            description: 'Daily routine recommendations from your analysis',
+            tasks: dailyTasks,
+          })
+          .select()
+          .single();
 
-      if (userRoutineError) {
-        console.error('Error creating user routine:', userRoutineError);
-      } else {
-        createdRoutineIds.push(dailyTemplate.id);
+        if (dailyError) {
+          console.error('Error creating daily routine template:', dailyError);
+          return NextResponse.json(
+            { 
+              error: 'Failed to create daily routine',
+              details: dailyError.message,
+              code: dailyError.code,
+              hint: dailyError.hint
+            },
+            { status: 500, headers: corsHeaders }
+          );
+        }
+
+        // Create user_routine link
+        const { error: userRoutineError } = await adminSupabase
+          .from('user_routines')
+          .upsert({
+            user_id: user.id,
+            routine_template_id: dailyTemplate.id,
+            is_active: true,
+            source_analysis_id: analysis.id,
+          });
+
+        if (userRoutineError) {
+          console.error('Error creating user routine:', userRoutineError);
+        } else {
+          createdRoutineIds.push(dailyTemplate.id);
+        }
       }
     }
 
-    // Create routine template for weekly routines if they exist
+    // Handle weekly routines
     if (weeklyTasks.length > 0) {
-      // Generate unique name with UUID to avoid UNIQUE constraint violation
-      const uniqueId = crypto.randomUUID();
-      const { data: weeklyTemplate, error: weeklyError } = await adminSupabase
-        .from('routine_templates')
-        .insert({
-          name: `Weekly Routine - ${new Date(analysis.created_at).toLocaleDateString()} - ${uniqueId.slice(0, 8)}`,
-          type: 'basic_hygiene',
-          description: 'Weekly routine recommendations from your analysis',
-          tasks: weeklyTasks,
-        })
-        .select()
-        .single();
+      // Check merge strategy
+      const shouldMerge = merge_strategy === 'merge_existing' || 
+                         (merge_strategy === 'smart' && existingUserRoutines && existingUserRoutines.length > 0);
 
-      if (weeklyError) {
-        console.error('Error creating weekly routine template:', weeklyError);
-        return NextResponse.json(
-          { 
-            error: 'Failed to create weekly routine',
-            details: weeklyError.message,
-            code: weeklyError.code,
-            hint: weeklyError.hint
-          },
-          { status: 500, headers: corsHeaders }
-        );
+      let mergeSucceeded = false;
+      if (shouldMerge) {
+        try {
+          const mergeResult = await mergeTasksIntoExistingRoutine(user.id, weeklyTasks, 'weekly');
+          if (mergeResult.addedTasks > 0) {
+            createdRoutineIds.push(mergeResult.routineId);
+            mergeSucceeded = true;
+          }
+        } catch (mergeError: any) {
+          // If merge fails (e.g., no suitable routine), fall back to creating new
+          console.log('Merge failed, creating new routine:', mergeError.message);
+        }
       }
 
-      // Create user_routine link
-      const { error: userRoutineError } = await adminSupabase
-        .from('user_routines')
-        .upsert({
-          user_id: user.id,
-          routine_template_id: weeklyTemplate.id,
-          is_active: true,
-          source_analysis_id: analysis.id,
-        });
+      // Create new routine if merge didn't happen or failed
+      if (!mergeSucceeded) {
+        // Generate unique name with UUID to avoid UNIQUE constraint violation
+        const uniqueId = crypto.randomUUID();
+        const { data: weeklyTemplate, error: weeklyError } = await adminSupabase
+          .from('routine_templates')
+          .insert({
+            name: `Weekly Routine - ${new Date(analysis.created_at).toLocaleDateString()} - ${uniqueId.slice(0, 8)}`,
+            type: 'basic_hygiene',
+            description: 'Weekly routine recommendations from your analysis',
+            tasks: weeklyTasks,
+          })
+          .select()
+          .single();
 
-      if (userRoutineError) {
-        console.error('Error creating user routine:', userRoutineError);
-      } else {
-        createdRoutineIds.push(weeklyTemplate.id);
+        if (weeklyError) {
+          console.error('Error creating weekly routine template:', weeklyError);
+          return NextResponse.json(
+            { 
+              error: 'Failed to create weekly routine',
+              details: weeklyError.message,
+              code: weeklyError.code,
+              hint: weeklyError.hint
+            },
+            { status: 500, headers: corsHeaders }
+          );
+        }
+
+        // Create user_routine link
+        const { error: userRoutineError } = await adminSupabase
+          .from('user_routines')
+          .upsert({
+            user_id: user.id,
+            routine_template_id: weeklyTemplate.id,
+            is_active: true,
+            source_analysis_id: analysis.id,
+          });
+
+        if (userRoutineError) {
+          console.error('Error creating user routine:', userRoutineError);
+        } else {
+          createdRoutineIds.push(weeklyTemplate.id);
+        }
       }
     }
 

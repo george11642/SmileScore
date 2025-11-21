@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import { useAuth } from '../lib/auth/context';
 import * as WebBrowser from 'expo-web-browser';
+import { useColorScheme } from 'react-native';
+import { LightTheme, DarkTheme } from '../lib/theme';
 
 const PRICING = {
   essential: {
@@ -37,6 +39,8 @@ const PRICING = {
 
 export default function PricingScreen({ navigation }: any) {
   const { user } = useAuth();
+  const colorScheme = useColorScheme();
+  const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>('monthly');
   const [loading, setLoading] = useState<string | null>(null);
 
@@ -94,33 +98,33 @@ export default function PricingScreen({ navigation }: any) {
   };
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={styles.content}>
-        <Text style={styles.title}>Choose Your Plan</Text>
-        <Text style={styles.subtitle}>Improve your oral hygiene with AI-powered guidance</Text>
+        <Text style={[styles.title, { color: theme.colors.text }]}>Choose Your Plan</Text>
+        <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>Improve your oral hygiene with AI-powered guidance</Text>
 
-        <View style={styles.billingToggle}>
+        <View style={[styles.billingToggle, { backgroundColor: theme.colors.card }]}>
           <TouchableOpacity
-            style={[styles.toggleButton, billingPeriod === 'monthly' && styles.toggleButtonActive]}
+            style={[styles.toggleButton, billingPeriod === 'monthly' && { backgroundColor: theme.colors.primary }]}
             onPress={() => setBillingPeriod('monthly')}
           >
             <Text
               style={[
                 styles.toggleButtonText,
-                billingPeriod === 'monthly' && styles.toggleButtonTextActive,
+                { color: billingPeriod === 'monthly' ? '#fff' : theme.colors.textSecondary },
               ]}
             >
               Monthly
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.toggleButton, billingPeriod === 'yearly' && styles.toggleButtonActive]}
+            style={[styles.toggleButton, billingPeriod === 'yearly' && { backgroundColor: theme.colors.primary }]}
             onPress={() => setBillingPeriod('yearly')}
           >
             <Text
               style={[
                 styles.toggleButtonText,
-                billingPeriod === 'yearly' && styles.toggleButtonTextActive,
+                { color: billingPeriod === 'yearly' ? '#fff' : theme.colors.textSecondary },
               ]}
             >
               Yearly
@@ -130,19 +134,19 @@ export default function PricingScreen({ navigation }: any) {
 
         <View style={styles.plansContainer}>
           {/* Essential Plan */}
-          <View style={styles.planCard}>
-            <Text style={styles.planName}>Essential</Text>
+          <View style={[styles.planCard, { backgroundColor: theme.colors.card }]}>
+            <Text style={[styles.planName, { color: theme.colors.text }]}>Essential</Text>
             <View style={styles.priceContainer}>
-              <Text style={styles.price}>{PRICING.essential[billingPeriod].price}</Text>
-              <Text style={styles.pricePeriod}>/{billingPeriod === 'monthly' ? 'month' : 'year'}</Text>
+              <Text style={[styles.price, { color: theme.colors.text }]}>{PRICING.essential[billingPeriod].price}</Text>
+              <Text style={[styles.pricePeriod, { color: theme.colors.textSecondary }]}>/{billingPeriod === 'monthly' ? 'month' : 'year'}</Text>
             </View>
             <View style={styles.featuresList}>
-              <Text style={styles.feature}>✓ Limited AI analyses per month</Text>
-              <Text style={styles.feature}>✓ Standard routines and habit tracking</Text>
-              <Text style={styles.feature}>✓ Basic charts and score history</Text>
+              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Limited AI analyses per month</Text>
+              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Standard routines and habit tracking</Text>
+              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Basic charts and score history</Text>
             </View>
             <TouchableOpacity
-              style={[styles.subscribeButton, loading === 'essential' && styles.buttonDisabled]}
+              style={[styles.subscribeButton, { backgroundColor: theme.colors.primary }, loading === 'essential' && styles.buttonDisabled]}
               onPress={() => handleSubscribe('essential')}
               disabled={loading !== null}
             >
@@ -155,25 +159,25 @@ export default function PricingScreen({ navigation }: any) {
           </View>
 
           {/* Pro Plan */}
-          <View style={[styles.planCard, styles.proPlanCard]}>
-            <View style={styles.popularBadge}>
+          <View style={[styles.planCard, styles.proPlanCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.primary }]}>
+            <View style={[styles.popularBadge, { backgroundColor: theme.colors.primary }]}>
               <Text style={styles.popularText}>POPULAR</Text>
             </View>
-            <Text style={styles.planName}>Pro</Text>
+            <Text style={[styles.planName, { color: theme.colors.text }]}>Pro</Text>
             <View style={styles.priceContainer}>
-              <Text style={styles.price}>{PRICING.pro[billingPeriod].price}</Text>
-              <Text style={styles.pricePeriod}>/{billingPeriod === 'monthly' ? 'month' : 'year'}</Text>
+              <Text style={[styles.price, { color: theme.colors.text }]}>{PRICING.pro[billingPeriod].price}</Text>
+              <Text style={[styles.pricePeriod, { color: theme.colors.textSecondary }]}>/{billingPeriod === 'monthly' ? 'month' : 'year'}</Text>
             </View>
             <View style={styles.featuresList}>
-              <Text style={styles.feature}>✓ Unlimited AI analyses (fair use)</Text>
-              <Text style={styles.feature}>✓ Advanced AI recommendations</Text>
-              <Text style={styles.feature}>✓ Personalized routine tuning</Text>
-              <Text style={styles.feature}>✓ Detailed analytics and comparisons</Text>
-              <Text style={styles.feature}>✓ Enhanced share cards</Text>
-              <Text style={styles.feature}>✓ Priority support</Text>
+              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Unlimited AI analyses (fair use)</Text>
+              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Advanced AI recommendations</Text>
+              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Personalized routine tuning</Text>
+              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Detailed analytics and comparisons</Text>
+              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Enhanced share cards</Text>
+              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Priority support</Text>
             </View>
             <TouchableOpacity
-              style={[styles.subscribeButton, styles.proButton, loading === 'pro' && styles.buttonDisabled]}
+              style={[styles.subscribeButton, { backgroundColor: theme.colors.primary }, loading === 'pro' && styles.buttonDisabled]}
               onPress={() => handleSubscribe('pro')}
               disabled={loading !== null}
             >
@@ -186,8 +190,8 @@ export default function PricingScreen({ navigation }: any) {
           </View>
         </View>
 
-        <View style={styles.disclaimer}>
-          <Text style={styles.disclaimerText}>
+        <View style={[styles.disclaimer, { backgroundColor: theme.colors.accent + '20', borderColor: theme.colors.accent }]}>
+          <Text style={[styles.disclaimerText, { color: theme.colors.accent }]}>
             SmileScore is not a replacement for professional dental care. This service does not
             provide medical advice, diagnosis, or treatment.
           </Text>
@@ -200,7 +204,6 @@ export default function PricingScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
   },
   content: {
     padding: 20,
@@ -210,17 +213,14 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     textAlign: 'center',
     marginBottom: 8,
-    color: '#333',
   },
   subtitle: {
     fontSize: 16,
     textAlign: 'center',
-    color: '#666',
     marginBottom: 24,
   },
   billingToggle: {
     flexDirection: 'row',
-    backgroundColor: '#fff',
     borderRadius: 8,
     padding: 4,
     marginBottom: 24,
@@ -231,22 +231,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: 6,
   },
-  toggleButtonActive: {
-    backgroundColor: '#667eea',
-  },
   toggleButtonText: {
     fontSize: 16,
-    color: '#666',
     fontWeight: '600',
-  },
-  toggleButtonTextActive: {
-    color: '#fff',
   },
   plansContainer: {
     gap: 16,
   },
   planCard: {
-    backgroundColor: '#fff',
     borderRadius: 12,
     padding: 20,
     ...(Platform.OS === 'web' ? {
@@ -261,10 +253,8 @@ const styles = StyleSheet.create({
   },
   proPlanCard: {
     borderWidth: 2,
-    borderColor: '#667eea',
   },
   popularBadge: {
-    backgroundColor: '#667eea',
     alignSelf: 'center',
     paddingHorizontal: 12,
     paddingVertical: 4,
@@ -281,7 +271,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     textAlign: 'center',
     marginBottom: 16,
-    color: '#333',
   },
   priceContainer: {
     flexDirection: 'row',
@@ -292,11 +281,9 @@ const styles = StyleSheet.create({
   price: {
     fontSize: 36,
     fontWeight: 'bold',
-    color: '#333',
   },
   pricePeriod: {
     fontSize: 16,
-    color: '#666',
     marginLeft: 4,
   },
   featuresList: {
@@ -305,17 +292,14 @@ const styles = StyleSheet.create({
   },
   feature: {
     fontSize: 14,
-    color: '#666',
     lineHeight: 20,
   },
   subscribeButton: {
-    backgroundColor: '#667eea',
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',
   },
   proButton: {
-    backgroundColor: '#667eea',
   },
   buttonDisabled: {
     opacity: 0.6,
@@ -328,14 +312,11 @@ const styles = StyleSheet.create({
   disclaimer: {
     marginTop: 24,
     padding: 16,
-    backgroundColor: '#fff3cd',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#ffc107',
   },
   disclaimerText: {
     fontSize: 12,
-    color: '#856404',
     textAlign: 'center',
     lineHeight: 18,
   },

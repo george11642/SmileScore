@@ -122,10 +122,8 @@ export default function PricingPage() {
     <main className="min-h-screen" role="main">
       {/* Navigation Header */}
       <Navigation />
-      {/* Spacer for fixed header */}
-      <div className="h-7"></div>
 
-      <div className="max-w-6xl mx-auto py-3 px-2">
+      <div className="max-w-6xl mx-auto pt-8 pb-6 px-2 sm:pt-10">
         <h1 className="text-xl sm:text-2xl font-bold mb-2 text-center text-gray-900 dark:text-gray-100">
           Simple, Transparent Pricing
         </h1>
@@ -165,7 +163,7 @@ export default function PricingPage() {
         <div className="grid md:grid-cols-2 gap-2 mb-4">
           {/* Essential Tier */}
           <div
-            className="border-2 rounded-lg p-2 relative bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 shadow-md"
+            className="border-2 rounded-lg p-2 relative bg-white dark:bg-slate-900/80 border-gray-200 dark:border-slate-800 shadow-md"
             itemScope
             itemType="https://schema.org/Offer"
           >
@@ -205,7 +203,7 @@ export default function PricingPage() {
 
           {/* Pro Tier */}
           <div
-            className="border-2 rounded-lg p-2 relative bg-white dark:bg-gray-800 border-teal-500 dark:border-teal-400 shadow-xl scale-105"
+            className="border-2 rounded-lg p-2 relative bg-white dark:bg-slate-900/85 border-teal-500 dark:border-teal-400 shadow-xl scale-105"
             itemScope
             itemType="https://schema.org/Offer"
           >
@@ -290,7 +288,7 @@ export default function PricingPage() {
         {/* Bottom CTA */}
         <div className="text-center">
           {!user && (
-            <div className="bg-white dark:bg-gray-800 rounded-lg p-2 shadow-md max-w-md mx-auto border border-teal-100 dark:border-gray-700">
+            <div className="bg-white dark:bg-slate-900/80 rounded-lg p-2 shadow-md max-w-md mx-auto border border-teal-100 dark:border-slate-800">
               <p className="text-xs text-gray-600 dark:text-gray-400 mb-2">
                 Already have an account?
               </p>

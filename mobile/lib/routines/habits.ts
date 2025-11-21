@@ -38,14 +38,48 @@ export async function toggleTaskCompletion(
       .eq('date', today);
     return !error;
   } else {
-    // Add completion
+    // Add completion with explicit timestamp for adaptive timing
+    const completionTime = new Date().toISOString();
     const { error } = await supabase.from('habit_logs').insert({
       user_id: userId,
       routine_template_id: routineTemplateId,
       task_name: taskName,
       date: today,
+      completed_at: completionTime,
     });
-    return !error;
+
+    // Handle race condition: if insert fails due to unique constraint,
+    // another call likely created it. Verify it exists and treat as success.
+    if (error) {
+      // Check if it's a unique constraint violation (PostgreSQL error code 23505)
+      const isUniqueViolation = 
+        error.code === '23505' || 
+        error.message?.includes('duplicate key') ||
+        error.message?.includes('unique constraint');
+
+      if (isUniqueViolation) {
+        // Verify the record exists now (created by concurrent call)
+        const { data: verify } = await supabase
+          .from('habit_logs')
+          .select('id')
+          .eq('user_id', userId)
+          .eq('routine_template_id', routineTemplateId)
+          .eq('task_name', taskName)
+          .eq('date', today)
+          .single();
+        
+        // If it exists, treat as success (race condition handled gracefully)
+        if (verify) {
+          return true;
+        }
+      }
+      
+      // For other errors, log and return false
+      console.error('Error toggling task completion:', error);
+      return false;
+    }
+
+    return true;
   }
 }
 
