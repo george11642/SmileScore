@@ -31,6 +31,7 @@ export default function ProductsScreen() {
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const [products, setProducts] = useState<Product[]>([]);
   const [contextualProducts, setContextualProducts] = useState<Product[]>([]);
+  const [recommendedProductIds, setRecommendedProductIds] = useState<Set<string>>(new Set());
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -47,8 +48,49 @@ export default function ProductsScreen() {
     if (user) {
       loadProducts();
       loadContextualRecommendations();
+      loadRecommendedProductIds();
     }
   }, [user, selectedCategory]);
+
+  const loadRecommendedProductIds = async () => {
+    if (!user) return;
+
+    try {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('goals, sensitivity_concerns, toothpaste_preferences, toothbrush_type, brushing_frequency, flossing_frequency, mouthwash_usage')
+        .eq('id', user.id)
+        .single();
+
+      if (!profile) return;
+
+      const triggers: string[] = [];
+      if (profile.goals?.includes('whiter_teeth')) triggers.push('whitening');
+      if (profile.sensitivity_concerns?.includes('sensitive_teeth')) triggers.push('sensitivity');
+      if (profile.toothbrush_type === 'electric') triggers.push('electric');
+      if (profile.brushing_frequency === '1x_per_day') triggers.push('improvement');
+      if (!profile.flossing_frequency || profile.flossing_frequency === 'never' || profile.flossing_frequency === 'rarely') {
+        triggers.push('improvement');
+      }
+      if (!profile.mouthwash_usage) {
+        triggers.push('improvement');
+      }
+
+      if (triggers.length > 0) {
+        const { data: recommendedProducts } = await supabase
+          .from('product_recommendations')
+          .select('id')
+          .eq('is_active', true)
+          .contains('recommendation_triggers', triggers);
+
+        if (recommendedProducts) {
+          setRecommendedProductIds(new Set(recommendedProducts.map(p => p.id)));
+        }
+      }
+    } catch (error) {
+      console.error('Error loading recommended product IDs:', error);
+    }
+  };
 
   const loadProducts = async () => {
     if (!user) return;
@@ -212,32 +254,41 @@ export default function ProductsScreen() {
 
         {/* Products List */}
         <View style={styles.productsList}>
-          {products.map((product) => (
-            <TouchableOpacity
-              key={product.id}
-              style={[styles.productCardLarge, { backgroundColor: theme.colors.card }]}
-              onPress={() => handleProductClick(product)}
-            >
-              {product.image_url ? (
-                <Image source={{ uri: product.image_url }} style={styles.productImageLarge} />
-              ) : (
-                <View style={[styles.productImagePlaceholder, { backgroundColor: theme.colors.background }]}>
-                  <ShoppingBag size={40} color={theme.colors.textSecondary} />
-                </View>
-              )}
-              <View style={styles.productInfo}>
-                <Text style={[styles.productNameLarge, { color: theme.colors.text }]}>{product.name}</Text>
-                {product.description && (
-                  <Text style={[styles.productDesc, { color: theme.colors.textSecondary }]} numberOfLines={2}>
-                    {product.description}
-                  </Text>
+          {products.map((product) => {
+            const isRecommended = recommendedProductIds.has(product.id);
+            return (
+              <TouchableOpacity
+                key={product.id}
+                style={[styles.productCardLarge, { backgroundColor: theme.colors.card }]}
+                onPress={() => handleProductClick(product)}
+              >
+                {isRecommended && (
+                  <View style={styles.recommendedBadge}>
+                    <Sparkles size={12} color="#fff" />
+                    <Text style={styles.recommendedBadgeText}>Recommended</Text>
+                  </View>
                 )}
-                <Text style={[styles.productCategory, { color: theme.colors.primary }]}>
-                  {categories.find((c) => c.value === product.category)?.label || product.category}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          ))}
+                {product.image_url ? (
+                  <Image source={{ uri: product.image_url }} style={styles.productImageLarge} />
+                ) : (
+                  <View style={[styles.productImagePlaceholder, { backgroundColor: theme.colors.background }]}>
+                    <ShoppingBag size={40} color={theme.colors.textSecondary} />
+                  </View>
+                )}
+                <View style={styles.productInfo}>
+                  <Text style={[styles.productNameLarge, { color: theme.colors.text }]}>{product.name}</Text>
+                  {product.description && (
+                    <Text style={[styles.productDesc, { color: theme.colors.textSecondary }]} numberOfLines={2}>
+                      {product.description}
+                    </Text>
+                  )}
+                  <Text style={[styles.productCategory, { color: theme.colors.primary }]}>
+                    {categories.find((c) => c.value === product.category)?.label || product.category}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         {products.length === 0 && (
@@ -391,6 +442,33 @@ const styles = StyleSheet.create({
   },
   disclaimerBold: {
     fontWeight: '600',
+  },
+  recommendedBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: '#764ba2',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    zIndex: 10,
+    ...(Platform.OS === 'web'
+      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)' }
+      : {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.3,
+          shadowRadius: 4,
+          elevation: 5,
+        }),
+  },
+  recommendedBadgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '600',
+    marginLeft: 4,
   },
 });
 

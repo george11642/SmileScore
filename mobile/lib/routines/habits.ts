@@ -234,15 +234,24 @@ export async function getTodayCompletionPercentage(
   let completedTasks = 0;
 
   for (const routine of routines) {
+    const routineTemplateId = (routine as any).routine_template_id || routine.id;
+    const isCustomRoutine = (routine as any)?.is_custom;
+    const customRoutineId = (routine as any)?.custom_routine_id;
+    
     for (const task of routine.tasks) {
       if (task.optional) continue;
+
+      // For custom routines, prefix task name with custom_routine_id to match stored format
+      const taskNameForLog = isCustomRoutine && customRoutineId 
+        ? `custom_${customRoutineId}:${task.name}`
+        : task.name;
 
       const { count } = await supabase
         .from('habit_logs')
         .select('id', { count: 'exact', head: true })
         .eq('user_id', userId)
-        .eq('routine_template_id', routine.id)
-        .eq('task_name', task.name)
+        .eq('routine_template_id', routineTemplateId)
+        .eq('task_name', taskNameForLog)
         .eq('date', today);
 
       if (count && count > 0) {
@@ -270,18 +279,30 @@ export async function getOverallStreak(
   today.setHours(0, 0, 0, 0);
   const todayStr = today.toISOString().split('T')[0];
 
+  // Helper function to get task name for log query (handles custom routine prefix)
+  const getTaskNameForLog = (routine: any, taskName: string): string => {
+    const isCustomRoutine = routine?.is_custom;
+    const customRoutineId = routine?.custom_routine_id;
+    return isCustomRoutine && customRoutineId 
+      ? `custom_${customRoutineId}:${taskName}`
+      : taskName;
+  };
+
   // Check if all tasks completed today
   let allCompleted = true;
   for (const routine of routines) {
+    const routineTemplateId = (routine as any).routine_template_id || routine.id;
     for (const task of routine.tasks) {
       if (task.optional) continue;
+
+      const taskNameForLog = getTaskNameForLog(routine, task.name);
 
       const { count } = await supabase
         .from('habit_logs')
         .select('id', { count: 'exact', head: true })
         .eq('user_id', userId)
-        .eq('routine_template_id', routine.id)
-        .eq('task_name', task.name)
+        .eq('routine_template_id', routineTemplateId)
+        .eq('task_name', taskNameForLog)
         .eq('date', todayStr);
 
       if (!count || count === 0) {
@@ -306,15 +327,18 @@ export async function getOverallStreak(
     let dayCompleted = true;
 
     for (const routine of routines) {
+      const routineTemplateId = (routine as any).routine_template_id || routine.id;
       for (const task of routine.tasks) {
         if (task.optional) continue;
+
+        const taskNameForLog = getTaskNameForLog(routine, task.name);
 
         const { count } = await supabase
           .from('habit_logs')
           .select('id', { count: 'exact', head: true })
           .eq('user_id', userId)
-          .eq('routine_template_id', routine.id)
-          .eq('task_name', task.name)
+          .eq('routine_template_id', routineTemplateId)
+          .eq('task_name', taskNameForLog)
           .eq('date', checkDateStr);
 
         if (!count || count === 0) {

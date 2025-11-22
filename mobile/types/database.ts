@@ -27,6 +27,9 @@ export type Subscription = {
   status: 'active' | 'canceled' | 'past_due' | 'trialing' | 'incomplete';
   stripe_subscription_id: string | null;
   stripe_customer_id: string | null;
+  revenuecat_subscription_id: string | null;
+  revenuecat_customer_id: string | null;
+  payment_provider: 'stripe' | 'revenuecat';
   current_period_start: string | null;
   current_period_end: string | null;
   cancel_at_period_end: boolean;

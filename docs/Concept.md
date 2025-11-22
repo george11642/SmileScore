@@ -336,21 +336,17 @@ Access to educational content library.
 
 Product recommendations with affiliate links.
 
-Pricing is configured in Stripe. The product design must support at least these two distinct subscription tiers and allow adding more tiers later.
+Pricing is configured in both Stripe (for web subscriptions) and RevenueCat (for mobile iOS/Android subscriptions). The product design must support at least these two distinct subscription tiers and allow adding more tiers later. Pricing tiers must be synchronized between both systems to ensure consistent subscription options across platforms.
 
-Payments via Stripe Checkout
+Payments
 
-All payments are handled through Stripe Checkout hosted payment pages.
+The product uses different payment systems for web and mobile platforms to provide the best user experience on each platform.
 
-Web flows:
+Web payments:
+
+Payments for web subscriptions are handled through Stripe Checkout hosted payment pages.
 
 Marketing site shows pricing and "Get started" buttons that create Stripe Checkout sessions.
-
-Mobile flows:
-
-Mobile app uses a webview or in app browser to open Stripe Checkout.
-
-Native in app purchases are intentionally not used in v1 to reduce store fees.
 
 Stripe Webhooks:
 
@@ -359,6 +355,28 @@ Listen for checkout completion and subscription events.
 Update Supabase user records and subscription status.
 
 Trigger Resend emails for confirmations and failures.
+
+Mobile payments (iOS and Android):
+
+Payments for mobile subscriptions are handled through RevenueCat with native In-App Purchases (IAP).
+
+RevenueCat manages the IAP purchase flows and subscription lifecycle on both iOS and Android platforms.
+
+RevenueCat Webhooks:
+
+Listen for purchase completion, subscription events, renewals, cancellations, and billing issues.
+
+Update Supabase user records and subscription status to match the subscription state from RevenueCat.
+
+Trigger Resend emails for confirmations and failures.
+
+Both payment systems:
+
+Both Stripe (web) and RevenueCat (mobile) update the same subscription status fields in Supabase, ensuring consistent subscription state across all platforms.
+
+The affiliate system and commission tracking work with subscriptions from both payment methods.
+
+Pricing tiers must be configured in both Stripe (for web) and RevenueCat (for mobile) with matching tier names and features.
 
 Affiliate system
 
@@ -379,6 +397,8 @@ When someone visits the product from a referral link, the system logs a click wi
 If that visitor signs up and purchases a subscription within a defined attribution window, they are tagged as "referred by" that affiliate.
 
 The referral relationship persists for the life of the subscription.
+
+Referral attribution works regardless of whether the user subscribes via web (Stripe Checkout) or mobile (RevenueCat/IAP). The system tracks referrals and applies commission calculations to subscription revenue from both payment sources.
 
 Commission structure:
 
@@ -751,9 +771,15 @@ Supabase Storage for user images (multiple photos per analysis) and generated sh
 
 Payments:
 
-Stripe Checkout for subscriptions.
+Web: Stripe Checkout for subscriptions.
 
-Stripe Webhooks for subscription status sync.
+Mobile (iOS/Android): RevenueCat + native In-App Purchases (IAP) for subscriptions.
+
+Both systems sync subscription status via webhooks to Supabase.
+
+Stripe Webhooks for web subscription status sync.
+
+RevenueCat Webhooks for mobile subscription status sync.
 
 Affiliates and payouts:
 

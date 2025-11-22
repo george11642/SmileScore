@@ -20,6 +20,7 @@ import AchievementsScreen from './screens/AchievementsScreen';
 import DentistScreen from './screens/DentistScreen';
 import ProductsScreen from './screens/ProductsScreen';
 import LearnScreen from './screens/LearnScreen';
+import ContentDetailScreen from './screens/ContentDetailScreen';
 import NotificationSettingsScreen from './screens/NotificationSettingsScreen';
 import ProgressScreen from './screens/ProgressScreen';
 import AffiliateDashboardScreen from './screens/AffiliateDashboardScreen';
@@ -149,6 +150,11 @@ function MainStack() {
         name="Learn"
         component={LearnScreen}
         options={{ title: 'Educational Content' }}
+      />
+      <Stack.Screen
+        name="ContentDetail"
+        component={ContentDetailScreen}
+        options={{ title: 'Content Detail' }}
       />
       <Stack.Screen
         name="NotificationSettings"
