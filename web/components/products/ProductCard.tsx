@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { ExternalLink, ShoppingBag } from 'lucide-react';
+import { ExternalLink, ShoppingBag, Sparkles } from 'lucide-react';
 
 type Product = {
   id: string;
@@ -19,9 +19,10 @@ type Product = {
 
 type ProductCardProps = {
   product: Product;
+  isRecommended?: boolean;
 };
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, isRecommended = false }: ProductCardProps) {
   const { user } = useAuth();
   const supabase = createClient();
   const [tracked, setTracked] = useState(false);
@@ -56,7 +57,15 @@ export function ProductCard({ product }: ProductCardProps) {
   };
 
   return (
-    <Card hover className="h-full flex flex-col">
+    <Card hover className="h-full flex flex-col relative">
+      {isRecommended && (
+        <div className="absolute top-2 right-2 z-10">
+          <Badge className="bg-gradient-to-r from-purple-600 to-blue-600 text-white border-0 shadow-lg">
+            <Sparkles className="w-3 h-3 mr-1" />
+            Recommended
+          </Badge>
+        </div>
+      )}
       <div className="aspect-square bg-gray-100 rounded-t-lg overflow-hidden mb-4">
         {product.image_url ? (
           <img
@@ -75,7 +84,7 @@ export function ProductCard({ product }: ProductCardProps) {
       </div>
 
       <div className="flex-1 flex flex-col p-4">
-        <div className="mb-2">
+        <div className="mb-2 flex items-center gap-2">
           <Badge size="sm" variant="outline">
             {categoryLabels[product.category] || product.category}
           </Badge>

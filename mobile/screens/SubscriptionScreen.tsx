@@ -12,10 +12,17 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
-import * as WebBrowser from 'expo-web-browser';
 import { handleError } from '../utils/errorHandler';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
+import {
+  initializeRevenueCat,
+  getCustomerInfo,
+  restorePurchases,
+  hasActiveSubscription,
+  getSubscriptionTier,
+  syncSubscriptionToBackend,
+} from '../lib/revenuecat/client';
 
 type Subscription = {
   tier: string;
@@ -49,16 +56,79 @@ export default function SubscriptionScreen({ navigation }: any) {
   const loadSubscription = async () => {
     if (!user) return;
 
+    setLoading(true);
     try {
-      const { data } = await supabase
-        .from('subscriptions')
-        .select('tier, status, current_period_end, cancel_at_period_end')
-        .eq('user_id', user.id)
-        .eq('status', 'active')
-        .single();
+      // For web, use Supabase query (Stripe)
+      if (Platform.OS === 'web') {
+        const { data } = await supabase
+          .from('subscriptions')
+          .select('tier, status, current_period_end, cancel_at_period_end')
+          .eq('user_id', user.id)
+          .eq('status', 'active')
+          .single();
 
-      if (data) {
-        setSubscription(data);
+        if (data) {
+          setSubscription(data);
+        }
+        setLoading(false);
+        return;
+      }
+
+      // For mobile, initialize RevenueCat and get customer info
+      try {
+        await initializeRevenueCat(user.id);
+        const customerInfo = await getCustomerInfo();
+
+        if (customerInfo && hasActiveSubscription(customerInfo)) {
+          const tier = getSubscriptionTier(customerInfo);
+          const activeEntitlement = Object.values(customerInfo.entitlements.active)[0];
+          
+          if (tier && activeEntitlement) {
+            // Sync to backend
+            await syncSubscriptionToBackend(customerInfo);
+
+            // Also check Supabase for period end date
+            const { data: subData } = await supabase
+              .from('subscriptions')
+              .select('current_period_end, cancel_at_period_end')
+              .eq('user_id', user.id)
+              .eq('payment_provider', 'revenuecat')
+              .eq('status', 'active')
+              .single();
+
+            setSubscription({
+              tier,
+              status: 'active',
+              current_period_end: subData?.current_period_end || activeEntitlement.expirationDate || null,
+              cancel_at_period_end: subData?.cancel_at_period_end || false,
+            });
+          }
+        } else {
+          // Check Supabase as fallback
+          const { data } = await supabase
+            .from('subscriptions')
+            .select('tier, status, current_period_end, cancel_at_period_end')
+            .eq('user_id', user.id)
+            .eq('status', 'active')
+            .single();
+
+          if (data) {
+            setSubscription(data);
+          }
+        }
+      } catch (rcError) {
+        console.error('Error loading RevenueCat subscription:', rcError);
+        // Fallback to Supabase query
+        const { data } = await supabase
+          .from('subscriptions')
+          .select('tier, status, current_period_end, cancel_at_period_end')
+          .eq('user_id', user.id)
+          .eq('status', 'active')
+          .single();
+
+        if (data) {
+          setSubscription(data);
+        }
       }
     } catch (error) {
       console.error('Error loading subscription:', error);
@@ -68,27 +138,66 @@ export default function SubscriptionScreen({ navigation }: any) {
   };
 
   const handleManageSubscription = async () => {
-    try {
+    if (Platform.OS === 'web') {
+      // Web uses Stripe portal - redirect to web app subscription page
       const apiUrl = process.env.EXPO_PUBLIC_APP_URL || 'http://localhost:3000';
-      const response = await fetch(`${apiUrl}/api/stripe/create-portal`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
+      if (typeof window !== 'undefined') {
+        window.location.href = `${apiUrl}/dashboard/subscription`;
+      }
+      return;
+    }
 
-      const data = await response.json();
-      if (data.url) {
-        const result = await WebBrowser.openBrowserAsync(data.url);
-        if (result.type === 'dismiss') {
-          // Reload subscription after closing browser
-          loadSubscription();
-        }
+    // Mobile: Open native subscription management
+    Alert.alert(
+      'Manage Subscription',
+      'To manage your subscription, please use your device\'s App Store or Play Store settings.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Open Store',
+          onPress: () => {
+            // iOS: Settings > [Your Name] > Subscriptions
+            // Android: Play Store > Subscriptions
+            Alert.alert(
+              'Instructions',
+              Platform.OS === 'ios'
+                ? 'Go to Settings > [Your Name] > Subscriptions to manage your subscription.'
+                : 'Open Google Play Store > Menu > Subscriptions to manage your subscription.'
+            );
+          },
+        },
+      ]
+    );
+  };
+
+  const handleRestorePurchases = async () => {
+    if (Platform.OS === 'web') {
+      Alert.alert('Info', 'Restore purchases is only available on mobile devices.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (!user) {
+        Alert.alert('Error', 'Please sign in to restore purchases');
+        setLoading(false);
+        return;
+      }
+
+      await initializeRevenueCat(user.id);
+      const customerInfo = await restorePurchases();
+      
+      if (hasActiveSubscription(customerInfo)) {
+        await syncSubscriptionToBackend(customerInfo);
+        Alert.alert('Success', 'Purchases restored successfully!');
+        loadSubscription();
       } else {
-        Alert.alert('Error', 'Failed to open subscription management');
+        Alert.alert('No Purchases Found', 'We couldn\'t find any active subscriptions to restore.');
       }
     } catch (error: any) {
-      handleError(error, 'handleManageSubscription');
+      Alert.alert('Error', error.message || 'Failed to restore purchases. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -142,6 +251,14 @@ export default function SubscriptionScreen({ navigation }: any) {
             <TouchableOpacity style={[styles.button, { backgroundColor: theme.colors.primary }]} onPress={handleManageSubscription}>
               <Text style={styles.buttonText}>Manage Subscription</Text>
             </TouchableOpacity>
+            {Platform.OS !== 'web' && (
+              <TouchableOpacity 
+                style={[styles.button, styles.restoreButton, { backgroundColor: theme.colors.card, borderColor: theme.colors.primary }]} 
+                onPress={handleRestorePurchases}
+              >
+                <Text style={[styles.buttonText, { color: theme.colors.primary }]}>Restore Purchases</Text>
+              </TouchableOpacity>
+            )}
           </View>
         ) : (
           <View style={[styles.noSubscriptionCard, { backgroundColor: theme.colors.card }]}>
@@ -261,6 +378,10 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+  },
+  restoreButton: {
+    marginTop: 12,
+    borderWidth: 1,
   },
 });
 

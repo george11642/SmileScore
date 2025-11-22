@@ -166,8 +166,9 @@ export default function LearnScreen() {
                 ]}
                 onPress={() => {
                   if (accessible) {
-                    // Navigate to content detail - would need to create ContentDetailScreen
-                    // navigation.navigate('ContentDetail', { contentId: item.id });
+                    navigation.navigate('ContentDetail', { contentId: item.id });
+                  } else {
+                    navigation.navigate('Subscription');
                   }
                 }}
               >

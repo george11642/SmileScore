@@ -16,6 +16,24 @@ export function normalizeTaskName(name: string): string {
   normalized = normalized.replace(/\s+(teeth|tooth|mouth|oral)$/i, '');
   normalized = normalized.replace(/\s+/g, ' '); // Normalize whitespace
 
+  // Extract core action from longer descriptions
+  // Check for key action words first (this handles long descriptive task names)
+  if (/\bbrush(ing)?\b/i.test(normalized) || /\btoothbrush\b/i.test(normalized)) {
+    return 'brush teeth';
+  }
+  if (/\bfloss(ing)?\b/i.test(normalized) || /\binterdental\b/i.test(normalized)) {
+    return 'floss';
+  }
+  if (/\bmouthwash\b/i.test(normalized) || /\brinse.*mouthwash\b/i.test(normalized) || /\brinse.*fluoride\b/i.test(normalized)) {
+    return 'mouthwash';
+  }
+  if (/\btongue.*clean(ing)?\b/i.test(normalized) || /\bclean.*tongue\b/i.test(normalized) || /\bscrape.*tongue\b/i.test(normalized)) {
+    return 'tongue cleaning';
+  }
+  if (/\bwhiten(ing)?\b/i.test(normalized)) {
+    return 'whitening';
+  }
+
   // Standardize common task keywords
   const standardizations: { [key: string]: string } = {
     // Brushing variations
@@ -66,6 +84,13 @@ export function normalizeTaskName(name: string): string {
  * Checks if two task names are similar (normalized forms match)
  */
 export function areTasksSimilar(name1: string, name2: string): boolean {
+  if (!name1 || !name2) return false;
+  
+  // Exact match (case-insensitive)
+  if (name1.toLowerCase().trim() === name2.toLowerCase().trim()) {
+    return true;
+  }
+  
   const normalized1 = normalizeTaskName(name1);
   const normalized2 = normalizeTaskName(name2);
   
@@ -82,6 +107,21 @@ export function areTasksSimilar(name1: string, name2: string): boolean {
       if (shorter.length >= 4) {
         return true;
       }
+    }
+  }
+  
+  // Check for high word overlap (for tasks with similar meaning but different wording)
+  const words1 = new Set(normalized1.split(/\s+/).filter(w => w.length > 3));
+  const words2 = new Set(normalized2.split(/\s+/).filter(w => w.length > 3));
+  
+  if (words1.size > 0 && words2.size > 0) {
+    const intersection = new Set([...words1].filter(w => words2.has(w)));
+    const union = new Set([...words1, ...words2]);
+    
+    // If more than 70% of significant words overlap, consider them similar
+    const similarity = intersection.size / union.size;
+    if (similarity >= 0.7 && intersection.size >= 2) {
+      return true;
     }
   }
 

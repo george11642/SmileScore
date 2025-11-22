@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { ProductCard } from '@/components/products/ProductCard';
 import { ContextualRecommendation } from '@/components/products/ContextualRecommendation';
+import { getRecommendedProductIds } from '@/lib/products/recommendationEngine';
 import { motion } from 'framer-motion';
 import { ShoppingBag, Sparkles } from 'lucide-react';
 
@@ -25,6 +26,7 @@ export default function ProductsPage() {
   const supabase = createClient();
   const [products, setProducts] = useState<Product[]>([]);
   const [contextualProducts, setContextualProducts] = useState<Product[]>([]);
+  const [recommendedProductIds, setRecommendedProductIds] = useState<Set<string>>(new Set());
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -44,8 +46,15 @@ export default function ProductsPage() {
     if (user) {
       loadProducts();
       loadContextualRecommendations();
+      loadRecommendedProductIds();
     }
   }, [user, selectedCategory]);
+
+  const loadRecommendedProductIds = async () => {
+    if (!user) return;
+    const ids = await getRecommendedProductIds(user.id);
+    setRecommendedProductIds(new Set(ids));
+  };
 
   const loadProducts = async () => {
     if (!user) return;
@@ -190,7 +199,10 @@ export default function ProductsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.1 }}
               >
-                <ProductCard product={product} />
+                <ProductCard 
+                  product={product} 
+                  isRecommended={recommendedProductIds.has(product.id)}
+                />
               </motion.div>
             ))}
           </div>

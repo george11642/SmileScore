@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
-import { Trophy, Award, Target, Flame } from 'lucide-react-native';
+import { Trophy, Award, Target, Flame, CheckCircle2 } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
 
@@ -30,8 +30,11 @@ type Challenge = {
   challenge_type: string;
   start_date: string;
   end_date: string;
+  criteria: any;
   progress?: any;
   completed_at?: string;
+  user_challenge_id?: string;
+  is_joined?: boolean;
 };
 
 export default function AchievementsScreen() {
@@ -50,6 +53,124 @@ export default function AchievementsScreen() {
       loadData();
     }
   }, [user]);
+
+  const calculateChallengeProgress = async (userId: string, challenge: any) => {
+    const criteria = challenge.criteria || {};
+    const startDate = new Date(challenge.start_date);
+    const endDate = new Date(challenge.end_date);
+    const today = new Date();
+    const now = today < endDate ? today : endDate;
+
+    let current = 0;
+    let target = 0;
+
+    // Calculate based on challenge criteria
+    if (criteria.task_completions) {
+      // Count task completions in date range
+      const { data: completions } = await supabase
+        .from('habit_logs')
+        .select('date')
+        .eq('user_id', userId)
+        .gte('date', challenge.start_date)
+        .lte('date', challenge.end_date);
+
+      current = completions?.length || 0;
+      target = criteria.task_completions;
+    } else if (criteria.daily_streak) {
+      // Calculate consecutive days with task completions
+      const { data: logs } = await supabase
+        .from('habit_logs')
+        .select('date')
+        .eq('user_id', userId)
+        .gte('date', challenge.start_date)
+        .lte('date', challenge.end_date)
+        .order('date', { ascending: true });
+
+      if (logs && logs.length > 0) {
+        const uniqueDates = Array.from(new Set(logs.map((l: any) => l.date))).sort();
+        let maxStreak = 0;
+        let currentStreak = 0;
+        let lastDate: string | null = null;
+
+        for (const date of uniqueDates) {
+          const dateObj = new Date(date);
+          if (lastDate) {
+            const lastDateObj = new Date(lastDate);
+            const daysDiff = Math.floor((dateObj.getTime() - lastDateObj.getTime()) / (1000 * 60 * 60 * 24));
+            if (daysDiff === 1) {
+              // Consecutive day
+              currentStreak++;
+            } else {
+              // Streak broken
+              maxStreak = Math.max(maxStreak, currentStreak);
+              currentStreak = 1;
+            }
+          } else {
+            currentStreak = 1;
+          }
+          lastDate = date;
+        }
+        maxStreak = Math.max(maxStreak, currentStreak);
+        current = maxStreak;
+      }
+      target = criteria.daily_streak;
+    } else if (criteria.weekly_tasks) {
+      // Count weekly task completions
+      const { data: completions } = await supabase
+        .from('habit_logs')
+        .select('date, task_name')
+        .eq('user_id', userId)
+        .gte('date', challenge.start_date)
+        .lte('date', challenge.end_date);
+
+      const weeklyTasks = new Set();
+      completions?.forEach((c: any) => {
+        // Check if task is weekly (would need to check routine templates)
+        weeklyTasks.add(c.task_name);
+      });
+      current = weeklyTasks.size;
+      target = criteria.weekly_tasks;
+    } else if (criteria.analysis_count) {
+      // Count analyses in date range
+      const { data: analyses } = await supabase
+        .from('analyses')
+        .select('id')
+        .eq('user_id', userId)
+        .gte('created_at', startDate.toISOString())
+        .lte('created_at', endDate.toISOString());
+
+      current = analyses?.length || 0;
+      target = criteria.analysis_count;
+    }
+
+    return {
+      progress: { current, target, percentage: target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0 },
+      current,
+      target,
+    };
+  };
+
+  const joinChallenge = async (challengeId: string) => {
+    if (!user) return;
+
+    try {
+      const { error } = await supabase.from('user_challenges').insert({
+        user_id: user.id,
+        challenge_id: challengeId,
+        progress: {},
+      });
+
+      if (error) {
+        console.error('Error joining challenge:', error);
+        return;
+      }
+
+      // Reload data
+      await loadData();
+    } catch (error) {
+      console.error('Error joining challenge:', error);
+    }
+  };
 
   const loadData = async () => {
     if (!user) return;
@@ -74,13 +195,13 @@ export default function AchievementsScreen() {
         .eq('user_id', user.id)
         .single();
 
-      // Load challenges
+      // Load challenges with user's challenge entries filtered
       const { data: challengesData } = await supabase
         .from('challenges')
-        .select('*, user_challenges(progress, completed_at)')
+        .select('*, user_challenges(id, progress, completed_at, user_id)')
         .eq('is_active', true)
         .order('start_date', { ascending: false })
-        .limit(5);
+        .limit(10);
 
       if (achievementsData) {
         setAchievements(achievementsData);
@@ -107,11 +228,44 @@ export default function AchievementsScreen() {
       }
 
       if (challengesData) {
-        const formatted = challengesData.map((c: any) => ({
-          ...c,
-          progress: c.user_challenges?.[0]?.progress || {},
-          completed_at: c.user_challenges?.[0]?.completed_at,
-        }));
+        // Calculate progress for each challenge
+        const formatted = await Promise.all(
+          challengesData.map(async (c: any) => {
+            // Filter user_challenges to only include the current user's entry
+            const userChallenge = c.user_challenges?.find((uc: any) => uc.user_id === user.id);
+            const isJoined = !!userChallenge;
+            let progress = userChallenge?.progress || {};
+            let currentProgress = 0;
+            let targetProgress = 0;
+
+            if (isJoined && c.criteria) {
+              // Calculate actual progress based on criteria
+              const calculatedProgress = await calculateChallengeProgress(user.id, c);
+              progress = calculatedProgress.progress;
+              currentProgress = calculatedProgress.current;
+              targetProgress = calculatedProgress.target;
+
+              // Check if challenge is completed and update if needed
+              if (calculatedProgress.current >= calculatedProgress.target && !userChallenge?.completed_at) {
+                // Mark as completed
+                await supabase
+                  .from('user_challenges')
+                  .update({ completed_at: new Date().toISOString() })
+                  .eq('id', userChallenge.id);
+              }
+            }
+
+            return {
+              ...c,
+              progress,
+              currentProgress,
+              targetProgress,
+              completed_at: userChallenge?.completed_at,
+              user_challenge_id: userChallenge?.id,
+              is_joined: isJoined,
+            };
+          })
+        );
         setChallenges(formatted);
       }
     } catch (error) {
@@ -203,29 +357,81 @@ export default function AchievementsScreen() {
             <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Challenges</Text>
           </View>
           {challenges.length > 0 ? (
-            challenges.map((challenge) => (
-              <View
-                key={challenge.id}
-                style={[styles.challengeCard, { backgroundColor: theme.colors.card }]}
-              >
-                <Text style={[styles.challengeName, { color: theme.colors.text }]}>
-                  {challenge.name}
-                </Text>
-                <Text style={[styles.challengeDesc, { color: theme.colors.textSecondary }]}>
-                  {challenge.description}
-                </Text>
-                {challenge.completed_at ? (
-                  <View style={styles.completedBadge}>
-                    <Text style={styles.completedBadgeText}>Completed</Text>
+            challenges.map((challenge) => {
+              const progressPercentage = challenge.targetProgress > 0
+                ? Math.min(100, Math.round((challenge.currentProgress / challenge.targetProgress) * 100))
+                : 0;
+              const isActive = new Date(challenge.end_date) >= new Date();
+              const isCompleted = !!challenge.completed_at;
+
+              return (
+                <TouchableOpacity
+                  key={challenge.id}
+                  style={[
+                    styles.challengeCard,
+                    { backgroundColor: theme.colors.card },
+                    isCompleted && styles.challengeCardCompleted,
+                  ]}
+                  onPress={() => {
+                    if (!challenge.is_joined && isActive) {
+                      joinChallenge(challenge.id);
+                    }
+                  }}
+                >
+                  <View style={styles.challengeHeader}>
+                    <View style={styles.challengeHeaderLeft}>
+                      <Text style={[styles.challengeName, { color: theme.colors.text }]}>
+                        {challenge.name}
+                      </Text>
+                      <Text style={[styles.challengeType, { color: theme.colors.textSecondary }]}>
+                        {challenge.challenge_type === 'monthly' ? 'Monthly' : 
+                         challenge.challenge_type === 'personal' ? 'Personal' : 'Community'}
+                      </Text>
+                    </View>
+                    {isCompleted && (
+                      <View style={styles.completedBadge}>
+                        <Text style={styles.completedBadgeText}>✓ Completed</Text>
+                      </View>
+                    )}
+                    {!challenge.is_joined && isActive && (
+                      <View style={[styles.joinBadge, { backgroundColor: theme.colors.primary }]}>
+                        <Text style={styles.joinBadgeText}>Join</Text>
+                      </View>
+                    )}
                   </View>
-                ) : (
+                  <Text style={[styles.challengeDesc, { color: theme.colors.textSecondary }]}>
+                    {challenge.description}
+                  </Text>
+                  {challenge.is_joined && challenge.targetProgress > 0 && (
+                    <View style={styles.progressContainer}>
+                      <View style={styles.progressHeader}>
+                        <Text style={[styles.progressText, { color: theme.colors.text }]}>
+                          Progress: {challenge.currentProgress} / {challenge.targetProgress}
+                        </Text>
+                        <Text style={[styles.progressPercentage, { color: theme.colors.primary }]}>
+                          {progressPercentage}%
+                        </Text>
+                      </View>
+                      <View style={[styles.progressBar, { backgroundColor: theme.colors.border }]}>
+                        <View
+                          style={[
+                            styles.progressFill,
+                            {
+                              width: `${progressPercentage}%`,
+                              backgroundColor: isCompleted ? theme.colors.success : theme.colors.primary,
+                            },
+                          ]}
+                        />
+                      </View>
+                    </View>
+                  )}
                   <Text style={[styles.challengeDates, { color: theme.colors.textSecondary }]}>
                     {new Date(challenge.start_date).toLocaleDateString()} -{' '}
                     {new Date(challenge.end_date).toLocaleDateString()}
                   </Text>
-                )}
-              </View>
-            ))
+                </TouchableOpacity>
+              );
+            })
           ) : (
             <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
               No active challenges
@@ -387,27 +593,84 @@ const styles = StyleSheet.create({
           elevation: 2,
         }),
   },
+  challengeCardCompleted: {
+    opacity: 0.8,
+    borderWidth: 1,
+    borderColor: '#10b981',
+  },
+  challengeHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 8,
+  },
+  challengeHeaderLeft: {
+    flex: 1,
+  },
   challengeName: {
     fontSize: 16,
     fontWeight: '600',
     marginBottom: 4,
   },
+  challengeType: {
+    fontSize: 12,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
   challengeDesc: {
     fontSize: 14,
-    marginBottom: 8,
+    marginBottom: 12,
+    lineHeight: 20,
   },
   challengeDates: {
     fontSize: 12,
+    marginTop: 8,
+  },
+  progressContainer: {
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  progressText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  progressPercentage: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  progressBar: {
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 4,
+    transition: 'width 0.3s ease',
   },
   completedBadge: {
-    alignSelf: 'flex-start',
     backgroundColor: '#10b981',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  completedBadgeText: {
+    color: '#fff',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  joinBadge: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
-    marginTop: 8,
   },
-  completedBadgeText: {
+  joinBadgeText: {
     color: '#fff',
     fontSize: 12,
     fontWeight: '600',

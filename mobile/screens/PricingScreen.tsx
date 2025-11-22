@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,32 +10,15 @@ import {
   Platform,
 } from 'react-native';
 import { useAuth } from '../lib/auth/context';
-import * as WebBrowser from 'expo-web-browser';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
-
-const PRICING = {
-  essential: {
-    monthly: {
-      priceId: process.env.EXPO_PUBLIC_PRICE_ESSENTIAL_MONTHLY || 'price_1SUxZzGTPAW6nCkWIUFyB3Mh',
-      price: '$9.99',
-    },
-    yearly: {
-      priceId: process.env.EXPO_PUBLIC_PRICE_ESSENTIAL_YEARLY || 'price_1SUxa0GTPAW6nCkWnhZ7Z8bS',
-      price: '$99.99',
-    },
-  },
-  pro: {
-    monthly: {
-      priceId: process.env.EXPO_PUBLIC_PRICE_PRO_MONTHLY || 'price_1SUxa2GTPAW6nCkWMTInTgkw',
-      price: '$19.99',
-    },
-    yearly: {
-      priceId: process.env.EXPO_PUBLIC_PRICE_PRO_YEARLY || 'price_1SUxa2GTPAW6nCkW51rJ1aTi',
-      price: '$199.99',
-    },
-  },
-};
+import {
+  initializeRevenueCat,
+  getOfferings,
+  purchasePackage,
+  syncSubscriptionToBackend,
+} from '../lib/revenuecat/client';
+import type { PurchasesOffering, PurchasesPackage } from 'react-native-purchases';
 
 export default function PricingScreen({ navigation }: any) {
   const { user } = useAuth();
@@ -43,6 +26,63 @@ export default function PricingScreen({ navigation }: any) {
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>('monthly');
   const [loading, setLoading] = useState<string | null>(null);
+  const [offerings, setOfferings] = useState<PurchasesOffering | null>(null);
+  const [initialized, setInitialized] = useState(false);
+
+  // Initialize RevenueCat on mount
+  useEffect(() => {
+    const initRevenueCat = async () => {
+      if (Platform.OS === 'web') {
+        // Web uses Stripe, skip RevenueCat initialization
+        setInitialized(true);
+        return;
+      }
+
+      try {
+        if (user?.id) {
+          await initializeRevenueCat(user.id);
+        } else {
+          await initializeRevenueCat();
+        }
+        
+        const currentOfferings = await getOfferings();
+        setOfferings(currentOfferings);
+        setInitialized(true);
+      } catch (error: any) {
+        console.error('Failed to initialize RevenueCat:', error);
+        Alert.alert('Error', 'Failed to load subscription options. Please try again later.');
+      }
+    };
+
+    initRevenueCat();
+  }, [user]);
+
+  // Get package identifier based on tier and billing period
+  const getPackageIdentifier = (tier: 'essential' | 'pro', period: 'monthly' | 'yearly'): string => {
+    return `${tier}_${period}`;
+  };
+
+  // Get package from offerings
+  const getPackageForTier = (tier: 'essential' | 'pro'): PurchasesPackage | null => {
+    if (!offerings) return null;
+    
+    const identifier = getPackageIdentifier(tier, billingPeriod);
+    return offerings.availablePackages.find(pkg => pkg.identifier === identifier) || null;
+  };
+
+  // Get display price from package
+  const getDisplayPrice = (tier: 'essential' | 'pro'): string => {
+    const pkg = getPackageForTier(tier);
+    if (pkg?.product?.priceString) {
+      return pkg.product.priceString;
+    }
+    // Fallback prices
+    if (tier === 'essential') {
+      return billingPeriod === 'monthly' ? '$9.99' : '$99.99';
+    } else {
+      return billingPeriod === 'monthly' ? '$19.99' : '$199.99';
+    }
+  };
 
   const handleSubscribe = async (tier: 'essential' | 'pro') => {
     if (!user) {
@@ -51,47 +91,59 @@ export default function PricingScreen({ navigation }: any) {
       return;
     }
 
+    // Web platform uses Stripe Checkout
+    if (Platform.OS === 'web') {
+      Alert.alert('Info', 'Web subscriptions are handled through Stripe Checkout. Please use the web app.');
+      return;
+    }
+
+    if (!initialized || !offerings) {
+      Alert.alert('Error', 'Subscription options are still loading. Please try again in a moment.');
+      return;
+    }
+
     setLoading(tier);
     try {
-      const priceId = PRICING[tier][billingPeriod].priceId;
-      const apiUrl = process.env.EXPO_PUBLIC_APP_URL || 'http://localhost:3000';
-
-      const response = await fetch(`${apiUrl}/api/stripe/create-checkout`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'User-Agent': 'SmileScore-Mobile',
-        },
-        body: JSON.stringify({
-          tier,
-          priceId,
-          isMobile: true,
-        }),
-      });
-
-      const data = await response.json();
-      if (data.url) {
-        // Open Stripe Checkout in web browser
-        const result = await WebBrowser.openBrowserAsync(data.url, {
-          showInRecents: true,
-          enableBarCollapsing: false,
-        });
-
-        // Check if checkout was successful by checking the result
-        // The success page will show, and when dismissed, we refresh
-        if (result.type === 'dismiss' || result.type === 'cancel') {
-          // Small delay to allow webhook to process
-          setTimeout(() => {
-            navigation.goBack();
-            // Navigate to subscription screen to show updated status
-            navigation.navigate('Subscription');
-          }, 1500);
-        }
-      } else {
-        throw new Error('Failed to create checkout session');
+      const packageToPurchase = getPackageForTier(tier);
+      
+      if (!packageToPurchase) {
+        throw new Error(`Subscription package not found for ${tier} ${billingPeriod}`);
       }
+
+      // Check for referral code in navigation params or URL
+      const referralCode = navigation.getState()?.routes?.find((r: any) => r.params?.referralCode)?.params?.referralCode;
+
+      // Purchase the package
+      const customerInfo = await purchasePackage(packageToPurchase, referralCode);
+
+      // Sync subscription to backend
+      await syncSubscriptionToBackend(customerInfo);
+
+      Alert.alert(
+        'Success',
+        `You've successfully subscribed to the ${tier} plan!`,
+        [
+          {
+            text: 'OK',
+            onPress: () => {
+              navigation.goBack();
+              navigation.navigate('Subscription');
+            },
+          },
+        ]
+      );
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to start checkout. Please try again.');
+      let errorMessage = 'Failed to complete purchase. Please try again.';
+      
+      if (error.message === 'Purchase was cancelled') {
+        // User cancelled - don't show error
+        setLoading(null);
+        return;
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
+      Alert.alert('Error', errorMessage);
     } finally {
       setLoading(null);
     }
@@ -137,7 +189,7 @@ export default function PricingScreen({ navigation }: any) {
           <View style={[styles.planCard, { backgroundColor: theme.colors.card }]}>
             <Text style={[styles.planName, { color: theme.colors.text }]}>Essential</Text>
             <View style={styles.priceContainer}>
-              <Text style={[styles.price, { color: theme.colors.text }]}>{PRICING.essential[billingPeriod].price}</Text>
+              <Text style={[styles.price, { color: theme.colors.text }]}>{getDisplayPrice('essential')}</Text>
               <Text style={[styles.pricePeriod, { color: theme.colors.textSecondary }]}>/{billingPeriod === 'monthly' ? 'month' : 'year'}</Text>
             </View>
             <View style={styles.featuresList}>
@@ -146,9 +198,9 @@ export default function PricingScreen({ navigation }: any) {
               <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Basic charts and score history</Text>
             </View>
             <TouchableOpacity
-              style={[styles.subscribeButton, { backgroundColor: theme.colors.primary }, loading === 'essential' && styles.buttonDisabled]}
+              style={[styles.subscribeButton, { backgroundColor: theme.colors.primary }, (loading !== null || !initialized) && styles.buttonDisabled]}
               onPress={() => handleSubscribe('essential')}
-              disabled={loading !== null}
+              disabled={loading !== null || !initialized}
             >
               {loading === 'essential' ? (
                 <ActivityIndicator color="#fff" />
@@ -165,7 +217,7 @@ export default function PricingScreen({ navigation }: any) {
             </View>
             <Text style={[styles.planName, { color: theme.colors.text }]}>Pro</Text>
             <View style={styles.priceContainer}>
-              <Text style={[styles.price, { color: theme.colors.text }]}>{PRICING.pro[billingPeriod].price}</Text>
+              <Text style={[styles.price, { color: theme.colors.text }]}>{getDisplayPrice('pro')}</Text>
               <Text style={[styles.pricePeriod, { color: theme.colors.textSecondary }]}>/{billingPeriod === 'monthly' ? 'month' : 'year'}</Text>
             </View>
             <View style={styles.featuresList}>
@@ -177,9 +229,9 @@ export default function PricingScreen({ navigation }: any) {
               <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Priority support</Text>
             </View>
             <TouchableOpacity
-              style={[styles.subscribeButton, { backgroundColor: theme.colors.primary }, loading === 'pro' && styles.buttonDisabled]}
+              style={[styles.subscribeButton, { backgroundColor: theme.colors.primary }, (loading !== null || !initialized) && styles.buttonDisabled]}
               onPress={() => handleSubscribe('pro')}
-              disabled={loading !== null}
+              disabled={loading !== null || !initialized}
             >
               {loading === 'pro' ? (
                 <ActivityIndicator color="#fff" />
