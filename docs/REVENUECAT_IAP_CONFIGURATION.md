@@ -117,7 +117,7 @@ Set this offering as the "Current Offering" in RevenueCat.
 ### 1. Create In-App Purchase Products
 
 1. Log in to [App Store Connect](https://appstoreconnect.apple.com)
-2. Select your app
+2. Select your app(SmileScore)
 3. Go to **Features** → **In-App Purchases**
 4. Click **+** to create new products
 

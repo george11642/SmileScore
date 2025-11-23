@@ -1,11 +1,9 @@
 import { supabase } from '../supabase/client';
+import { getApiUrl as getBaseApiUrl } from '../utils/apiUrl';
 
-// Get the API URL from environment or use default
+// Get the API URL for task generation endpoint
 const getApiUrl = () => {
-  // For mobile, use the web app's API URL from environment (same pattern as other screens)
-  const apiUrl = process.env.EXPO_PUBLIC_APP_URL || 'http://localhost:3000';
-  
-  return `${apiUrl}/api/ai/generate-task`;
+  return `${getBaseApiUrl()}/api/ai/generate-task`;
 };
 
 /**

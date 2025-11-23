@@ -9,10 +9,13 @@ import { CheckCircle2, XCircle, Calendar, CreditCard, AlertTriangle } from 'luci
 
 type Subscription = {
   id: string;
-  tier: 'essential' | 'pro';
+  tier: string;
   status: string;
   current_period_end: string | null;
   cancel_at_period_end: boolean;
+  payment_provider?: string | null;
+  revenuecat_customer_id?: string | null;
+  stripe_customer_id?: string | null;
 };
 
 export default function SubscriptionPage() {
@@ -32,7 +35,7 @@ export default function SubscriptionPage() {
 
     const { data } = await supabase
       .from('subscriptions')
-      .select('*')
+      .select('*, payment_provider, revenuecat_customer_id, stripe_customer_id')
       .eq('user_id', user.id)
       .eq('status', 'active')
       .single();
@@ -44,14 +47,35 @@ export default function SubscriptionPage() {
   };
 
   const handleManageSubscription = async () => {
-    // Redirect to Stripe Customer Portal
-    const response = await fetch('/api/stripe/create-portal', {
-      method: 'POST',
-    });
+    // Check if this is a RevenueCat subscription (mobile native app purchase)
+    if (subscription?.payment_provider === 'revenuecat' || subscription?.revenuecat_customer_id) {
+      alert('This subscription was purchased through the mobile app. Please manage your subscription through your device\'s App Store (iOS) or Google Play Store (Android) settings.');
+      return;
+    }
 
-    const data = await response.json();
-    if (data.url) {
-      window.location.href = data.url;
+    try {
+      // Redirect to Stripe Customer Portal (for web purchases, including Expo web app)
+      const response = await fetch('/api/stripe/create-portal', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || `Failed to create portal session: ${response.status}`);
+      }
+
+      const data = await response.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        throw new Error('No portal URL returned');
+      }
+    } catch (error: any) {
+      console.error('Portal creation error:', error);
+      alert(`Failed to open subscription management: ${error.message || 'Unknown error'}`);
     }
   };
 
@@ -85,7 +109,7 @@ export default function SubscriptionPage() {
                     <span className="text-sm text-gray-600 dark:text-gray-400">Plan</span>
                   </div>
                   <span className="text-sm font-semibold capitalize text-gray-900 dark:text-gray-100">
-                    {subscription.tier}
+                    SmileScore
                   </span>
                 </div>
 
@@ -123,12 +147,18 @@ export default function SubscriptionPage() {
                 )}
               </div>
 
-              <button
-                onClick={handleManageSubscription}
-                className="w-full px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white text-sm font-medium rounded-md hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors"
-              >
-                Manage Subscription
-              </button>
+              {subscription.payment_provider === 'revenuecat' || subscription.revenuecat_customer_id ? (
+                <div className="w-full px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-md text-center">
+                  Manage via App Store / Play Store
+                </div>
+              ) : (
+                <button
+                  onClick={handleManageSubscription}
+                  className="w-full px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white text-sm font-medium rounded-md hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors"
+                >
+                  Manage Subscription
+                </button>
+              )}
             </div>
           ) : (
             <div className="bg-white dark:bg-gray-800 shadow-lg rounded-lg p-4 sm:p-5 text-center">
@@ -152,4 +182,5 @@ export default function SubscriptionPage() {
     </ProtectedRoute>
   );
 }
+
 

@@ -1,10 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-const ANALYSIS_LIMITS = {
-  essential: 10, // 10 analyses per month
-  pro: 999, // Effectively unlimited (fair use)
-} as const;
+const ANALYSIS_LIMIT = 999; // Effectively unlimited (fair use)
 
 export async function checkAnalysisLimit(
   userId: string,
@@ -34,8 +31,7 @@ export async function checkAnalysisLimit(
     };
   }
 
-  const tier = subscription.tier as 'essential' | 'pro';
-  const limit = ANALYSIS_LIMITS[tier];
+  const limit = ANALYSIS_LIMIT;
 
   // Get current month's analyses
   const now = new Date();
@@ -54,7 +50,7 @@ export async function checkAnalysisLimit(
     allowed: remaining > 0,
     remaining,
     limit,
-    tier,
+    tier: subscription.tier,
   };
 }
 
@@ -70,10 +66,7 @@ export async function enforceAnalysisLimit(
   if (!limitCheck.allowed) {
     return {
       allowed: false,
-      message:
-        limitCheck.tier === 'essential'
-          ? `You've reached your monthly limit of ${limitCheck.limit} analyses. Upgrade to Pro for unlimited analyses.`
-          : 'Analysis limit reached. Please contact support.',
+      message: 'Analysis limit reached. Please contact support if you need assistance.',
     };
   }
 

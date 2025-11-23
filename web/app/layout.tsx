@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 import { Inter, Poppins } from 'next/font/google';
+import { Suspense } from 'react';
 import './globals.css';
 import { AuthProvider } from '@/lib/auth/context';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { ThemeProvider } from "@/components/theme-provider";
 import { Footer } from '@/components/layout/Footer';
+import { SessionSync } from '@/components/auth/SessionSync';
 
 const inter = Inter({ 
   subsets: ['latin'],
@@ -41,6 +43,9 @@ export default function RootLayout({
             disableTransitionOnChange
           >
             <AuthProvider>
+              <Suspense fallback={null}>
+                <SessionSync />
+              </Suspense>
               <div className="flex flex-col min-h-screen">
                 <main className="flex-1">{children}</main>
                 <Footer />

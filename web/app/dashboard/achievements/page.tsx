@@ -159,7 +159,9 @@ export default function AchievementsPage() {
                 <div className="flex items-center mb-4">
                   <Trophy className="w-6 h-6 text-yellow-600 mr-3" />
                   <h2 className="text-2xl font-bold text-gray-900">Achievements</h2>
-                  <Badge className="ml-auto">{earnedCount} / {totalAchievements}</Badge>
+                  <div className="ml-auto">
+                    <Badge>{earnedCount} / {totalAchievements}</Badge>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   {achievements.map((achievement) => (

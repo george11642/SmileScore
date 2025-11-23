@@ -58,10 +58,9 @@ export async function POST(request: Request) {
     }
 
     // Check analysis limit (use the authenticated supabase client)
+    // Allow creating analysis even if limit is reached, but mark it as locked
     const limitCheck = await enforceAnalysisLimit(user.id, supabase);
-    if (!limitCheck.allowed) {
-      return NextResponse.json({ error: limitCheck.message }, { status: 403, headers: corsHeaders });
-    }
+    const isLocked = !limitCheck.allowed;
 
     const body = await request.json();
     
@@ -139,25 +138,27 @@ export async function POST(request: Request) {
     }
 
     // Prepare images for OpenAI Vision API
-    const imageContents = uploadedPhotos.map(photo => {
-      const photoData = photosToProcess.find(p => p.angle === photo.angle);
-      if (!photoData) return null;
-      
-      let base64Image: string;
-      if (photoData.photo_data_type === 'base64') {
-        base64Image = photoData.photo_data;
-      } else {
-        const buffer = Buffer.from(photoData.photo_data, 'binary');
-        base64Image = buffer.toString('base64');
-      }
-      
-      return {
-        type: 'image_url' as const,
-        image_url: {
-          url: `data:image/jpeg;base64,${base64Image}`,
-        },
-      };
-    }).filter(Boolean);
+    const imageContents = uploadedPhotos
+      .map(photo => {
+        const photoData = photosToProcess.find(p => p.angle === photo.angle);
+        if (!photoData) return null;
+        
+        let base64Image: string;
+        if (photoData.photo_data_type === 'base64') {
+          base64Image = photoData.photo_data;
+        } else {
+          const buffer = Buffer.from(photoData.photo_data, 'binary');
+          base64Image = buffer.toString('base64');
+        }
+        
+        return {
+          type: 'image_url' as const,
+          image_url: {
+            url: `data:image/jpeg;base64,${base64Image}`,
+          },
+        };
+      })
+      .filter((item): item is { type: 'image_url'; image_url: { url: string } } => item !== null);
 
     // Call OpenAI Vision API with all photos
     const completion = await openai.chat.completions.create({
@@ -222,6 +223,8 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
           daily_routines: analysisResult.recommendations?.daily_routines || [],
           weekly_routines: analysisResult.recommendations?.weekly_routines || [],
         },
+        // Mark as locked if limit was reached
+        is_locked: isLocked,
       })
       .select()
       .single();

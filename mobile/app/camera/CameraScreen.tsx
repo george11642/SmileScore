@@ -8,6 +8,7 @@ import { handleError } from '../../utils/errorHandler';
 import { SwitchCamera, Zap, Circle, X, Check } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../../lib/theme';
+import { getApiUrl } from '../../lib/utils/apiUrl';
 
 const { width, height } = Dimensions.get('window');
 
@@ -354,7 +355,7 @@ export default function CameraScreen({ navigation }: any) {
       console.log('Converted', photosData.length, 'photos to base64');
 
       // Call analysis API with photos data
-      const apiUrl = process.env.EXPO_PUBLIC_APP_URL || 'http://localhost:3000';
+      const apiUrl = getApiUrl();
       console.log('Calling analysis API at:', `${apiUrl}/api/analyses/create`);
 
       const analysisResponse = await fetch(`${apiUrl}/api/analyses/create`, {

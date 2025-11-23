@@ -2,11 +2,12 @@ import { ReactNode } from 'react';
 
 interface BadgeProps {
   children: ReactNode;
-  variant?: 'default' | 'success' | 'warning' | 'error' | 'info';
+  variant?: 'default' | 'success' | 'warning' | 'error' | 'info' | 'outline' | 'danger';
   size?: 'sm' | 'md' | 'lg';
+  className?: string;
 }
 
-export function Badge({ children, variant = 'default', size = 'md' }: BadgeProps) {
+export function Badge({ children, variant = 'default', size = 'md', className = '' }: BadgeProps) {
   const baseStyles = 'inline-flex items-center font-semibold rounded-full';
   
   const variants = {
@@ -15,6 +16,8 @@ export function Badge({ children, variant = 'default', size = 'md' }: BadgeProps
     warning: 'bg-yellow-100 text-yellow-800',
     error: 'bg-red-100 text-red-800',
     info: 'bg-blue-100 text-blue-800',
+    outline: 'bg-transparent border border-gray-300 text-gray-700',
+    danger: 'bg-red-100 text-red-800',
   };
   
   const sizes = {
@@ -24,7 +27,7 @@ export function Badge({ children, variant = 'default', size = 'md' }: BadgeProps
   };
   
   return (
-    <span className={`${baseStyles} ${variants[variant]} ${sizes[size]}`}>
+    <span className={`${baseStyles} ${variants[variant]} ${sizes[size]} ${className}`}>
       {children}
     </span>
   );

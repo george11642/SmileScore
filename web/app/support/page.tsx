@@ -112,7 +112,7 @@ export default function SupportPage() {
               <div className="flex items-start">
                 <div className="w-2 h-2 bg-teal-500 rounded-full mt-1.5 mr-2 flex-shrink-0"></div>
                 <div>
-                  <strong>Pro Subscribers:</strong> Priority support with faster response times
+                  <strong>Subscribers:</strong> Priority support with faster response times
                 </div>
               </div>
               <div className="flex items-start">

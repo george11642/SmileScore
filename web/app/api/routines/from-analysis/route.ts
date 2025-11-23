@@ -4,6 +4,13 @@ import { NextResponse } from 'next/server';
 import { deduplicateTasks } from '@/lib/routines/taskMerging';
 import { mergeTasksIntoExistingRoutine } from '@/lib/routines/taskMerging';
 
+type Task = {
+  name: string;
+  frequency?: 'daily' | 'every_other_day' | 'weekly' | 'custom';
+  scheduled_time?: string;
+  optional?: boolean;
+};
+
 // CORS headers for development
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -96,12 +103,14 @@ export async function POST(request: Request) {
       .eq('is_active', true);
 
     // Extract all existing tasks from active routines
-    const existingTasks: Array<{ name: string; frequency?: string }> = [];
+    const existingTasks: Task[] = [];
     if (existingUserRoutines) {
       for (const ur of existingUserRoutines) {
         const template = ur.routine_template as any;
         if (template && Array.isArray(template.tasks)) {
-          existingTasks.push(...template.tasks);
+          // Type cast to ensure proper Task type
+          const tasks = template.tasks as Task[];
+          existingTasks.push(...tasks);
         }
       }
     }
@@ -127,13 +136,13 @@ export async function POST(request: Request) {
     }
 
     // Convert recommendations to tasks
-    const rawDailyTasks = (recommendations.daily_routines || []).map((routine) => ({
+    const rawDailyTasks: Task[] = (recommendations.daily_routines || []).map((routine) => ({
       name: cleanTaskName(routine),
       frequency: 'daily' as const,
       optional: isOptional(routine),
     }));
 
-    const rawWeeklyTasks = (recommendations.weekly_routines || []).map((routine) => ({
+    const rawWeeklyTasks: Task[] = (recommendations.weekly_routines || []).map((routine) => ({
       name: cleanTaskName(routine),
       frequency: 'weekly' as const,
       optional: isOptional(routine),
