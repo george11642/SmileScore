@@ -39,7 +39,7 @@ export async function mergeTasksIntoExistingRoutine(
   // Find routine with matching type based on task frequency
   let targetRoutine: any = null;
   for (const ur of existingRoutines) {
-    const template = ur.routine_template as RoutineTemplate;
+    const template = (ur.routine_template as unknown) as RoutineTemplate;
     if (!template || !Array.isArray(template.tasks)) continue;
 
     // Check if routine matches type (daily routines have daily tasks, weekly have weekly)
@@ -72,7 +72,7 @@ export async function mergeTasksIntoExistingRoutine(
 
   for (const newTask of newTasks) {
     const normalizedNewName = normalizeTaskName(newTask.name);
-    const isDuplicate = existingTaskNames.some((existingName) =>
+    const isDuplicate = existingTaskNames.some((existingName: string) =>
       areTasksSimilar(normalizedNewName, existingName)
     );
 

@@ -228,7 +228,7 @@ Personalized insights about routine performance.
 
 Historical metrics are stored to track routine effectiveness over time and identify trends.
 
-Routine customization (Pro tier):
+Routine customization:
 
 Adjust task times (for example brush at 7 AM, floss at 9 PM).
 
@@ -300,35 +300,23 @@ Paid subscription only
 
 There is no freemium model. Access to the core functionality requires a paid subscription.
 
-Subscription tiers
+Subscription
 
-Tier 1 "Essential"
+Single pricing tier at $11.99/month (or $119.99/year with annual discount).
 
-Limited number of AI analyses per month.
+All features included:
 
-Access to standard routines and habit tracking.
+Unlimited AI analyses within defined fair use limits.
 
-Basic charts and score history.
+AI-powered oral hygiene analysis from multiple photo angles.
 
-Tier 2 "Pro"
+Personalized routines and habit tracking.
 
-Higher or unlimited analyses within defined fair use limits.
+Detailed analytics and progress tracking with charts and score history.
 
-Advanced and custom AI recommendations, for example:
+Smart routine suggestions based on progress and analysis results.
 
-More detailed breakdown of issues and trends.
-
-Personalized routine tuning.
-
-Deeper comparison tools and more detailed analytics views.
-
-Enhanced share cards with more customization.
-
-Priority support channel.
-
-Routine customization features (adjust times, add custom tasks, multiple routine sets).
-
-Advanced progress insights and habit correlation analysis.
+Shareable progress cards.
 
 Photo comparison tools with timeline view.
 
@@ -336,7 +324,13 @@ Access to educational content library.
 
 Product recommendations with affiliate links.
 
-Pricing is configured in both Stripe (for web subscriptions) and RevenueCat (for mobile iOS/Android subscriptions). The product design must support at least these two distinct subscription tiers and allow adding more tiers later. Pricing tiers must be synchronized between both systems to ensure consistent subscription options across platforms.
+Priority support channel.
+
+Routine customization features (adjust times, add custom tasks, multiple routine sets).
+
+Advanced progress insights and habit correlation analysis.
+
+Pricing is configured in both Stripe (for web subscriptions) and RevenueCat (for mobile iOS/Android subscriptions). Pricing must be synchronized between both systems to ensure consistent subscription options across platforms.
 
 Payments
 
@@ -380,7 +374,7 @@ Pricing tiers must be configured in both Stripe (for web) and RevenueCat (for mo
 
 Affiliate system
 
-Any user with an active paid subscription (Tier 1 or Tier 2) automatically becomes an affiliate. Admins can also create special affiliate accounts manually.
+Any user with an active paid subscription automatically becomes an affiliate. Admins can also create special affiliate accounts manually.
 
 Affiliate logic
 
@@ -531,7 +525,7 @@ Clear "not a dentist" disclaimer.
 
 Pricing page:
 
-Tier 1 Essential and Tier 2 Pro details.
+Subscription details and pricing.
 
 Monthly and possibly yearly pricing options.
 
@@ -561,7 +555,7 @@ Subscription:
 
 View current plan, renewal date, status.
 
-Upgrade or downgrade between Tier 1 and Tier 2.
+Manage subscription and billing.
 
 Affiliate dashboard:
 

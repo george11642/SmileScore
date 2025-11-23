@@ -310,7 +310,7 @@ export function ShareCard({ analysisId, score, previousScore, daysDiff, referral
           <Download className="w-5 h-5 mr-2" />
           {generating ? 'Generating...' : 'Download Share Card'}
         </Button>
-        {typeof navigator !== 'undefined' && navigator.share && (
+        {typeof navigator !== 'undefined' && 'share' in navigator && typeof navigator.share === 'function' && (
           <Button
             onClick={handleShare}
             disabled={generating}

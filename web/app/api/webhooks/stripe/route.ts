@@ -36,14 +36,44 @@ export async function POST(request: Request) {
       case 'checkout.session.completed': {
         const session = event.data.object as any;
         const userId = session.metadata?.supabase_user_id;
-        const tier = session.metadata?.tier;
+        // Always use 'pro' tier for single pricing model
+        const tier = 'pro';
         const referralCode = session.metadata?.referral_code;
 
         if (userId && tier) {
           // Get subscription details
           const subscription = await stripe.subscriptions.retrieve(
             session.subscription as string
-          );
+          ) as any;
+
+          // Extract customer ID from session - handle string, object, or null
+          let customerId: string | null = null;
+          if (session.customer) {
+            if (typeof session.customer === 'string') {
+              customerId = session.customer;
+            } else if (typeof session.customer === 'object' && session.customer.id) {
+              customerId = session.customer.id;
+            }
+          }
+
+          // If customer ID is still missing, get it from the subscription object
+          if (!customerId && subscription.customer) {
+            if (typeof subscription.customer === 'string') {
+              customerId = subscription.customer;
+            } else if (typeof subscription.customer === 'object' && subscription.customer.id) {
+              customerId = subscription.customer.id;
+            }
+          }
+
+          if (!customerId) {
+            console.error('No customer ID found in checkout session or subscription:', {
+              session_customer: session.customer,
+              subscription_customer: subscription.customer,
+              session_id: session.id,
+              subscription_id: subscription.id,
+            });
+            // Continue anyway - the create-portal route will try to fetch it
+          }
 
           // Get user email for email sending
           const { data: profile } = await supabase
@@ -53,16 +83,35 @@ export async function POST(request: Request) {
             .single();
 
           // Create or update subscription record
-          await supabase.from('subscriptions').upsert({
+          // Set tier to 'pro' for all subscriptions (single pricing tier)
+          // All web purchases (including Expo web app) use Stripe
+          const subscriptionData: any = {
             user_id: userId,
-            tier: tier,
+            tier: 'pro', // Single pricing tier - all subscriptions use 'pro'
             status: subscription.status === 'active' ? 'active' : 'trialing',
             stripe_subscription_id: subscription.id,
-            stripe_customer_id: session.customer as string,
+            payment_provider: 'stripe', // All web purchases use Stripe
             current_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
             current_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
             cancel_at_period_end: subscription.cancel_at_period_end || false,
-          });
+          };
+
+          // Only include customer_id if we have it
+          if (customerId) {
+            subscriptionData.stripe_customer_id = customerId;
+          }
+
+          const { error: upsertError } = await supabase.from('subscriptions').upsert(subscriptionData);
+
+          if (upsertError) {
+            console.error('Error upserting subscription:', upsertError);
+          } else {
+            console.log('Subscription upserted successfully:', {
+              user_id: userId,
+              subscription_id: subscription.id,
+              customer_id: customerId,
+            });
+          }
 
           // Send subscription confirmation email
           if (profile?.email) {

@@ -8,7 +8,7 @@ export async function getRecommendedProducts(
   // Get user profile
   const { data: profile } = await supabase
     .from('profiles')
-    .select('goals, sensitivity_concerns, toothpaste_preferences, toothbrush_type, brushing_frequency')
+    .select('goals, sensitivity_concerns, toothpaste_preferences, toothbrush_type, brushing_frequency, flossing_frequency, mouthwash_usage')
     .eq('id', userId)
     .single();
 
@@ -75,7 +75,7 @@ export async function isProductRecommendedForUser(
   // Get user profile
   const { data: profile } = await supabase
     .from('profiles')
-    .select('goals, sensitivity_concerns, toothpaste_preferences, toothbrush_type, brushing_frequency')
+    .select('goals, sensitivity_concerns, toothpaste_preferences, toothbrush_type, brushing_frequency, flossing_frequency, mouthwash_usage')
     .eq('id', userId)
     .single();
 

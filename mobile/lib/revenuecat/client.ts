@@ -1,5 +1,6 @@
 import Purchases, { CustomerInfo, PurchasesOffering, PurchasesPackage } from 'react-native-purchases';
 import { Platform } from 'react-native';
+import { getApiUrl } from '../utils/apiUrl';
 
 // Initialize RevenueCat SDK
 export const initializeRevenueCat = async (userId?: string): Promise<void> => {
@@ -67,7 +68,7 @@ export const purchasePackage = async (
     // Also send to backend for immediate attribution (webhook will handle it too)
     if (referralCode && customerInfo.originalAppUserId) {
       try {
-        const apiUrl = process.env.EXPO_PUBLIC_APP_URL || 'http://localhost:3000';
+        const apiUrl = getApiUrl();
         await fetch(`${apiUrl}/api/revenuecat/attribution`, {
           method: 'POST',
           headers: {
@@ -148,7 +149,7 @@ export const getPackageByIdentifier = async (
 // Sync subscription to backend
 export const syncSubscriptionToBackend = async (customerInfo: CustomerInfo): Promise<void> => {
   try {
-    const apiUrl = process.env.EXPO_PUBLIC_APP_URL || 'http://localhost:3000';
+    const apiUrl = getApiUrl();
     const response = await fetch(`${apiUrl}/api/revenuecat/sync`, {
       method: 'POST',
       headers: {

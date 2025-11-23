@@ -89,32 +89,22 @@ export function AffiliateProgramSection() {
           <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-2 text-center">
             Commission Examples
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-lg p-2 shadow-md border border-teal-100 dark:border-gray-700">
-              <div className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-0.5">Essential Plan</div>
-              <div className="text-[10px] text-gray-600 dark:text-gray-400 mb-2">$9.99/mo</div>
+          <div className="flex justify-center">
+            <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-lg p-4 shadow-md border border-teal-100 dark:border-gray-700 max-w-xs w-full">
+              <div className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-0.5">SmileScore Plan</div>
+              <div className="text-[10px] text-gray-600 dark:text-gray-400 mb-2">$11.99/mo</div>
               <div className="space-y-1">
                 <div className="flex justify-between text-xs">
                   <span className="text-gray-600 dark:text-gray-400">20% =</span>
-                  <span className="font-bold text-teal-600 dark:text-teal-400">$2.00</span>
+                  <span className="font-bold text-teal-600 dark:text-teal-400">$2.40</span>
                 </div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-gray-600 dark:text-gray-400">30% =</span>
+                  <span className="text-gray-600 dark:text-gray-400">25% =</span>
                   <span className="font-bold text-teal-600 dark:text-teal-400">$3.00</span>
                 </div>
-              </div>
-            </div>
-            <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-lg p-2 shadow-md border border-teal-100 dark:border-gray-700">
-              <div className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-0.5">Pro Plan</div>
-              <div className="text-[10px] text-gray-600 dark:text-gray-400 mb-2">$19.99/mo</div>
-              <div className="space-y-1">
-                <div className="flex justify-between text-xs">
-                  <span className="text-gray-600 dark:text-gray-400">20% =</span>
-                  <span className="font-bold text-teal-600 dark:text-teal-400">$4.00</span>
-                </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-gray-600 dark:text-gray-400">30% =</span>
-                  <span className="font-bold text-teal-600 dark:text-teal-400">$6.00</span>
+                  <span className="font-bold text-teal-600 dark:text-teal-400">$3.60</span>
                 </div>
               </div>
             </div>

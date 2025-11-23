@@ -1,8 +1,8 @@
 import { ButtonHTMLAttributes, ReactNode } from 'react';
 import { motion } from 'framer-motion';
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onAnimationStart' | 'onAnimationEnd' | 'onAnimationIteration' | 'onDragStart' | 'onDrag' | 'onDragEnd'> {
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'default';
   size?: 'sm' | 'md' | 'lg';
   children: ReactNode;
   loading?: boolean;
@@ -25,6 +25,7 @@ export function Button({
     outline: 'border-2 border-teal-300 dark:border-teal-600 text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-900/30 hover:border-teal-600 dark:hover:border-teal-500 focus:ring-teal-500 font-display font-medium rounded-xl',
     ghost: 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 focus:ring-gray-500 rounded-lg',
     danger: 'bg-red-600 dark:bg-red-500 text-white hover:bg-red-700 dark:hover:bg-red-600 focus:ring-red-500 shadow-lg hover:shadow-xl rounded-xl',
+    default: 'bg-gradient-to-r from-teal-600 to-cyan-600 dark:from-teal-500 dark:to-cyan-500 text-white hover:from-teal-700 hover:to-cyan-700 dark:hover:from-teal-600 dark:hover:to-cyan-600 focus:ring-teal-500 shadow-lg hover:shadow-xl transition-all duration-200 font-display font-semibold rounded-xl',
   };
   
   const sizes = {
@@ -44,7 +45,7 @@ export function Button({
         scale: disabled || loading ? 1 : 0.98,
         transition: { duration: 0.1 }
       }}
-      className={`${baseStyles} ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`${baseStyles} ${variants[(variant === 'default' ? 'primary' : variant) || 'primary']} ${sizes[size]} ${className}`}
       disabled={disabled || loading}
       {...props}
     >

@@ -2,6 +2,9 @@ import { createClient } from '@/lib/supabase/server';
 import { stripe } from '@/lib/stripe/client';
 import { NextResponse } from 'next/server';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();
@@ -14,7 +17,10 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { tier, priceId, referralCode, isMobile } = body;
+    let { tier, priceId, referralCode, isMobile } = body;
+    
+    // Clean the priceId - remove any whitespace or newlines
+    priceId = priceId?.trim().replace(/\s+/g, '');
     
     // Detect mobile from user agent or explicit flag
     const userAgent = request.headers.get('user-agent') || '';
@@ -55,9 +61,10 @@ export async function POST(request: Request) {
     }
 
     // Handle referral code if provided
+    // Always use 'pro' tier for single pricing model
     const sessionMetadata: Record<string, string> = {
       supabase_user_id: user.id,
-      tier,
+      tier: 'pro', // Single pricing tier - always 'pro'
     };
 
     if (referralCode) {
@@ -106,7 +113,29 @@ export async function POST(request: Request) {
     return NextResponse.json({ sessionId: session.id, url: session.url });
   } catch (error: any) {
     console.error('Stripe checkout error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error('Error details:', {
+      message: error.message,
+      type: error.type,
+      code: error.code,
+      statusCode: error.statusCode,
+      raw: error.raw,
+    });
+    
+    // Return more detailed error information
+    const errorMessage = error.message || 'Failed to create checkout session';
+    const errorDetails = {
+      error: errorMessage,
+      type: error.type,
+      code: error.code,
+    };
+    
+    return NextResponse.json(
+      { 
+        error: errorMessage,
+        details: process.env.NODE_ENV === 'development' ? errorDetails : undefined
+      }, 
+      { status: 500 }
+    );
   }
 }
 

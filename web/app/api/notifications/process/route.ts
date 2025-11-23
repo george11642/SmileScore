@@ -5,16 +5,27 @@ import webpush from 'web-push';
 
 // VAPID keys for web push notifications
 const VAPID_PUBLIC_KEY = 'BE4h8q16Flj0pvwT6MEKhZQ1XdAT3dfVB36szN-U5jAQPh9FkvN_-HkmDkaswXd25ODhiNZgMCcz71AsAnJ6NYc';
-const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || 'VaKY86eqPvJ3ic64TLAmFMRm_KgnMis92hvj14IF9Bo';
+const VAPID_PRIVATE_KEY = (process.env.VAPID_PRIVATE_KEY || 'VaKY86eqPvJ3ic64TLAmFMRm_KgnMis92hvj14IF9Bo').trim();
 // VAPID requires a contact email (for identification, not sending) - use RESEND_FROM_EMAIL
 const VAPID_CONTACT_EMAIL = process.env.RESEND_FROM_EMAIL || 'noreply@yourdomain.com';
 
-// Configure web-push with VAPID keys
-webpush.setVapidDetails(
-  `mailto:${VAPID_CONTACT_EMAIL}`, // Contact email (required by VAPID spec, uses RESEND_FROM_EMAIL)
-  VAPID_PUBLIC_KEY,
-  VAPID_PRIVATE_KEY
-);
+// Configure web-push with VAPID keys (lazy initialization to avoid build-time errors)
+let vapidConfigured = false;
+function configureVapid() {
+  if (!vapidConfigured) {
+    try {
+      webpush.setVapidDetails(
+        `mailto:${VAPID_CONTACT_EMAIL}`, // Contact email (required by VAPID spec, uses RESEND_FROM_EMAIL)
+        VAPID_PUBLIC_KEY,
+        VAPID_PRIVATE_KEY
+      );
+      vapidConfigured = true;
+    } catch (error) {
+      console.error('Failed to configure VAPID details:', error);
+      throw error;
+    }
+  }
+}
 
 /**
  * Send web push notification using web-push library
@@ -26,6 +37,7 @@ async function sendWebPushNotification(
   data?: any
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    configureVapid();
     const payload = JSON.stringify({
       title,
       body,

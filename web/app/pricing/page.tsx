@@ -24,30 +24,25 @@ import {
 } from 'lucide-react';
 
 // Stripe Price IDs (from Stripe Dashboard)
+// Trim whitespace and newlines from environment variables
 const PRICING = {
-  essential: {
-    monthly: { priceId: process.env.NEXT_PUBLIC_PRICE_ESSENTIAL_MONTHLY || 'price_1SUxZzGTPAW6nCkWIUFyB3Mh', price: '$9.99' },
-    yearly: { priceId: process.env.NEXT_PUBLIC_PRICE_ESSENTIAL_YEARLY || 'price_1SUxa0GTPAW6nCkWnhZ7Z8bS', price: '$99.99' },
+  monthly: { 
+    priceId: (process.env.NEXT_PUBLIC_PRICE_MONTHLY || 'price_1SUxZzGTPAW6nCkWIUFyB3Mh').trim().replace(/\s+/g, ''), 
+    price: '$11.99' 
   },
-  pro: {
-    monthly: { priceId: process.env.NEXT_PUBLIC_PRICE_PRO_MONTHLY || 'price_1SUxa2GTPAW6nCkWMTInTgkw', price: '$19.99' },
-    yearly: { priceId: process.env.NEXT_PUBLIC_PRICE_PRO_YEARLY || 'price_1SUxa2GTPAW6nCkW51rJ1aTi', price: '$199.99' },
+  yearly: { 
+    priceId: (process.env.NEXT_PUBLIC_PRICE_YEARLY || 'price_1SUxa0GTPAW6nCkWnhZ7Z8bS').trim().replace(/\s+/g, ''), 
+    price: '$119.99' 
   },
 };
 
-const essentialFeatures = [
-  { icon: Camera, text: 'Limited AI analyses per month', description: 'Get 10 detailed oral hygiene assessments monthly' },
-  { icon: Sparkles, text: 'Standard routines and habit tracking', description: 'Access to basic hygiene routines and progress tracking' },
-  { icon: BarChart3, text: 'Basic charts and score history', description: 'View your improvement trends over time' },
-];
-
-const proFeatures = [
-  { icon: Zap, text: 'Unlimited AI analyses (fair use)', description: 'Take as many photos as you need for comprehensive tracking' },
-  { icon: Sparkles, text: 'Advanced AI recommendations', description: 'Get personalized insights and detailed feedback' },
-  { icon: TrendingUp, text: 'Personalized routine tuning', description: 'AI-optimized routines based on your progress' },
-  { icon: BarChart3, text: 'Detailed analytics and comparisons', description: 'Advanced charts, trends, and before/after comparisons' },
-  { icon: Share2, text: 'Enhanced share cards', description: 'Customizable progress cards with advanced styling' },
-  { icon: HeadphonesIcon, text: 'Priority support', description: 'Get help faster with dedicated support channels' },
+const features = [
+  { icon: Camera, text: 'AI-powered oral hygiene analysis', description: 'Get comprehensive assessments from multiple photo angles' },
+  { icon: Sparkles, text: 'Personalized routines and habit tracking', description: 'AI-optimized routines based on your progress and goals' },
+  { icon: BarChart3, text: 'Detailed analytics and progress tracking', description: 'View your improvement trends, scores, and habit correlations over time' },
+  { icon: TrendingUp, text: 'Smart routine suggestions', description: 'Get recommendations when your routine needs adjustment' },
+  { icon: Share2, text: 'Shareable progress cards', description: 'Create and share your improvement journey' },
+  { icon: HeadphonesIcon, text: 'Priority support', description: 'Get help when you need it' },
 ];
 
 export default function PricingPage() {
@@ -81,10 +76,10 @@ export default function PricingPage() {
     }
   }, []);
 
-  const handleSubscribe = async (tier: 'essential' | 'pro') => {
-    setLoading(tier);
+  const handleSubscribe = async () => {
+    setLoading('subscribe');
     try {
-      const priceId = PRICING[tier][billingPeriod].priceId;
+      const priceId = PRICING[billingPeriod].priceId;
       const url = user ? '/api/stripe/create-checkout' : '/signup';
 
       if (!user) {
@@ -98,21 +93,27 @@ export default function PricingPage() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          tier,
+          tier: 'pro', // Default tier for single pricing
           priceId,
           referralCode: new URLSearchParams(window.location.search).get('ref'),
         }),
       });
 
       const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.error || `Failed to create checkout session: ${response.status}`);
+      }
+      
       if (data.url) {
         window.location.href = data.url;
       } else {
-        throw new Error('Failed to create checkout session');
+        throw new Error('Failed to create checkout session: No URL returned');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Subscription error:', error);
-      alert('Failed to start checkout. Please try again.');
+      const errorMessage = error.message || 'Failed to start checkout. Please try again.';
+      alert(errorMessage);
     } finally {
       setLoading(null);
     }
@@ -160,87 +161,46 @@ export default function PricingPage() {
           )}
         </div>
 
-        <div className="grid md:grid-cols-2 gap-2 mb-4">
-          {/* Essential Tier */}
+        <div className="flex justify-center mb-4">
+          {/* Single Pricing Tier */}
           <div
-            className="border-2 rounded-lg p-2 relative bg-white dark:bg-slate-900/80 border-gray-200 dark:border-slate-800 shadow-md"
+            className="border-2 rounded-lg p-6 relative bg-white dark:bg-slate-900/85 border-teal-500 dark:border-teal-400 shadow-xl max-w-md w-full"
             itemScope
             itemType="https://schema.org/Offer"
           >
-            <div className="text-lg mb-1" aria-hidden="true">
-              ⭐
+            <div className="text-center mb-4">
+              <div className="text-3xl mb-2" aria-hidden="true">
+                🚀
+              </div>
+              <h3 className="text-2xl font-semibold mb-2 text-gray-900 dark:text-gray-100" itemProp="name">
+                SmileScore
+              </h3>
+              <div className="mb-4">
+                <span className="text-4xl font-bold text-gray-900 dark:text-gray-100" itemProp="price">
+                  {billingPeriod === 'yearly' ? PRICING.yearly.price : PRICING.monthly.price}
+                </span>
+                <span className="text-sm text-gray-600 dark:text-gray-400 ml-2" itemProp="priceCurrency" content="USD">
+                  {billingPeriod === 'yearly' ? '/year' : '/month'}
+                </span>
+              </div>
             </div>
-            <h3 className="text-base font-semibold mb-0.5 text-gray-900 dark:text-gray-100" itemProp="name">
-              Essential
-            </h3>
-            <div className="mb-1.5">
-              <span className="text-lg font-bold text-gray-900 dark:text-gray-100" itemProp="price">
-                {billingPeriod === 'yearly' ? PRICING.essential.yearly.price : PRICING.essential.monthly.price}
-              </span>
-              <span className="text-[10px] text-gray-600 dark:text-gray-400" itemProp="priceCurrency" content="USD">
-                {billingPeriod === 'yearly' ? '/year' : '/month'}
-              </span>
-            </div>
-            <ul className="space-y-0.5 mb-2">
-              {essentialFeatures.map((feature, idx) => (
+            <ul className="space-y-3 mb-6">
+              {features.map((feature, idx) => (
                 <li key={idx} className="flex items-start">
-                  <span className="text-green-500 dark:text-green-400 mr-0.5 text-[10px]">✓</span>
+                  <span className="text-green-500 dark:text-green-400 mr-2 text-lg flex-shrink-0 mt-0.5">✓</span>
                   <div>
-                    <span className="text-[10px] text-gray-700 dark:text-gray-300 font-medium">{feature.text}</span>
-                    <p className="text-[10px] text-gray-600 dark:text-gray-400">{feature.description}</p>
+                    <span className="text-sm text-gray-700 dark:text-gray-300 font-medium block">{feature.text}</span>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">{feature.description}</p>
                   </div>
                 </li>
               ))}
             </ul>
             <button
-              onClick={() => handleSubscribe('essential')}
+              onClick={handleSubscribe}
               disabled={loading !== null}
-              className="w-full text-center px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600"
+              className="w-full text-center px-6 py-3 rounded-lg text-base font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-teal-600 dark:bg-teal-500 text-white hover:bg-teal-700 dark:hover:bg-teal-600"
             >
-              {loading === 'essential' ? 'Processing...' : 'Get Started'}
-            </button>
-          </div>
-
-          {/* Pro Tier */}
-          <div
-            className="border-2 rounded-lg p-2 relative bg-white dark:bg-slate-900/85 border-teal-500 dark:border-teal-400 shadow-xl scale-105"
-            itemScope
-            itemType="https://schema.org/Offer"
-          >
-            <div className="absolute -top-2 left-1/2 transform -translate-x-1/2 bg-teal-600 dark:bg-teal-500 text-white px-1.5 py-0.5 rounded-full text-[10px] font-semibold">
-              RECOMMENDED
-            </div>
-            <div className="text-lg mb-1" aria-hidden="true">
-              🚀
-            </div>
-            <h3 className="text-base font-semibold mb-0.5 text-gray-900 dark:text-gray-100" itemProp="name">
-              Pro
-            </h3>
-            <div className="mb-1.5">
-              <span className="text-lg font-bold text-gray-900 dark:text-gray-100" itemProp="price">
-                {billingPeriod === 'yearly' ? PRICING.pro.yearly.price : PRICING.pro.monthly.price}
-              </span>
-              <span className="text-[10px] text-gray-600 dark:text-gray-400" itemProp="priceCurrency" content="USD">
-                {billingPeriod === 'yearly' ? '/year' : '/month'}
-              </span>
-            </div>
-            <ul className="space-y-0.5 mb-2">
-              {proFeatures.map((feature, idx) => (
-                <li key={idx} className="flex items-start">
-                  <span className="text-green-500 dark:text-green-400 mr-0.5 text-[10px]">✓</span>
-                  <div>
-                    <span className="text-[10px] text-gray-700 dark:text-gray-300 font-medium">{feature.text}</span>
-                    <p className="text-[10px] text-gray-600 dark:text-gray-400">{feature.description}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <button
-              onClick={() => handleSubscribe('pro')}
-              disabled={loading !== null}
-              className="w-full text-center px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-teal-600 dark:bg-teal-500 text-white hover:bg-teal-700 dark:hover:bg-teal-600"
-            >
-              {loading === 'pro' ? 'Processing...' : 'Get Started'}
+              {loading === 'subscribe' ? 'Processing...' : 'Get Started'}
             </button>
           </div>
         </div>
@@ -251,12 +211,8 @@ export default function PricingPage() {
           description="Find answers to common questions about our plans and billing"
           items={[
             {
-              question: "How many AI analyses do I get per plan?",
-              answer: "The Essential plan includes 10 AI analyses per month, perfect for regular tracking. The Pro plan offers unlimited analyses within fair use limits, so you can track your progress as often as you need without worrying about running out."
-            },
-            {
-              question: "What if I run out of analyses?",
-              answer: "If you're on the Essential plan and need more analyses, you can upgrade to the Pro plan at any time from your subscription dashboard. Pro subscribers get unlimited analyses, so you'll never run out."
+              question: "How many AI analyses do I get?",
+              answer: "You get unlimited AI analyses within fair use limits, so you can track your progress as often as you need without worrying about running out."
             },
             {
               question: "Can I cancel my subscription anytime?",
@@ -275,12 +231,8 @@ export default function PricingPage() {
               answer: "SmileScore is a subscription-only service with no freemium model. However, you can cancel anytime with no penalties, so you can try the service risk-free. If you're not satisfied, simply cancel before your next billing cycle."
             },
             {
-              question: "Can I upgrade or downgrade my plan?",
-              answer: "Yes! You can upgrade or downgrade your plan at any time from your subscription dashboard. When you upgrade, you'll get immediate access to the new features. When you downgrade, the change will take effect at the start of your next billing cycle."
-            },
-            {
-              question: "What happens if I exceed my analysis limit?",
-              answer: "If you're on the Essential plan and reach your monthly limit, you'll need to wait until the next month or upgrade to Pro for unlimited analyses. We'll notify you when you're approaching your limit so you can plan accordingly."
+              question: "What features are included?",
+              answer: "Your subscription includes AI-powered oral hygiene analysis, personalized routines and habit tracking, detailed analytics and progress tracking, smart routine suggestions, shareable progress cards, and priority support."
             }
           ]}
         />

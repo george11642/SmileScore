@@ -132,27 +132,10 @@ export default function AnalysisPage() {
               <h1 className="text-2xl font-bold">Take a Photo for Analysis</h1>
               {limitInfo && (
                 <div className="text-right">
-                  {limitInfo.tier === 'pro' ? (
-                    <div className="text-sm text-gray-600">
-                      <span className="font-semibold text-purple-600">Pro Plan</span>
-                      <div className="text-xs">Unlimited analyses</div>
-                    </div>
-                  ) : (
-                    <div className="text-sm">
-                      <div className="font-semibold text-blue-600">
-                        {limitInfo.remaining} of {limitInfo.limit} remaining
-                      </div>
-                      <div className="text-xs text-gray-600">this month</div>
-                      {limitInfo.remaining <= 2 && limitInfo.remaining > 0 && (
-                        <Link
-                          href="/pricing"
-                          className="text-xs text-blue-600 hover:underline mt-1 block"
-                        >
-                          Upgrade to Pro for unlimited →
-                        </Link>
-                      )}
-                    </div>
-                  )}
+                  <div className="text-sm text-gray-600">
+                    <span className="font-semibold text-purple-600">SmileScore</span>
+                    <div className="text-xs">Unlimited analyses</div>
+                  </div>
                 </div>
               )}
             </div>
@@ -161,15 +144,7 @@ export default function AnalysisPage() {
               <div className="mb-4 bg-yellow-50 border border-yellow-400 text-yellow-800 px-4 py-3 rounded">
                 <div className="font-semibold mb-1">Monthly Limit Reached</div>
                 <div className="text-sm">
-                  You've used all {limitInfo.limit} analyses for this month.{' '}
-                  {limitInfo.tier === 'essential' && (
-                    <>
-                      <Link href="/pricing" className="underline font-semibold">
-                        Upgrade to Pro
-                      </Link>{' '}
-                      for unlimited analyses.
-                    </>
-                  )}
+                  You've used all {limitInfo.limit} analyses for this month. Please contact support if you need assistance.
                 </div>
               </div>
             )}
@@ -223,10 +198,10 @@ export default function AnalysisPage() {
                   </button>
                   <button
                     onClick={handleUpload}
-                    disabled={uploading || (limitInfo && !limitInfo.allowed)}
+                    disabled={uploading || !!(limitInfo && limitInfo.allowed === false)}
                     className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {uploading ? 'Uploading...' : limitInfo && !limitInfo.allowed ? 'Limit Reached' : 'Upload & Analyze'}
+                    {uploading ? 'Uploading...' : limitInfo && limitInfo.allowed === false ? 'Limit Reached' : 'Upload & Analyze'}
                   </button>
                 </div>
               </div>

@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { ArrowLeft, Share2, CheckCircle, AlertCircle, Heart, TrendingUp } from 'lucide-react';
+import { ArrowLeft, Share2, CheckCircle, AlertCircle, Heart, TrendingUp, Lock, Sparkles } from 'lucide-react';
 import { RoutineSuggestionCard } from '@/components/analyses/RoutineSuggestionCard';
 import { getRoutineSuggestion, type Analysis as AnalysisType } from '@/lib/routines/routineSuggestionEngine';
 import type { RoutineSuggestion } from '@/lib/routines/routineSuggestionEngine';
@@ -37,6 +37,7 @@ type Analysis = {
     weekly_routines: string[];
   };
   created_at: string;
+  is_locked?: boolean;
 };
 
 export default function AnalysisDetailPage() {
@@ -213,10 +214,14 @@ export default function AnalysisDetailPage() {
       )
     : null;
 
+  const isLocked = analysis.is_locked === true;
+
   return (
     <ProtectedRoute>
       <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-purple-50 py-8">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+          {/* Blurred content overlay when locked */}
+          <div className={isLocked ? 'blur-sm pointer-events-none select-none' : ''}>
           {/* Header */}
           <div className="mb-6">
             <Link
@@ -523,11 +528,49 @@ export default function AnalysisDetailPage() {
               </Card>
             </motion.div>
           )}
+
+          <MedicalDisclaimer className="mt-8" />
+          </div>
+
+          {/* Paywall Overlay when locked */}
+          {isLocked && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="absolute inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-blue-50/95 via-purple-50/95 to-pink-50/95 backdrop-blur-sm"
+            >
+              <Card className="max-w-md w-full mx-4 text-center">
+                <div className="flex justify-center mb-6">
+                  <div className="p-4 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full">
+                    <Lock className="w-12 h-12 text-white" />
+                  </div>
+                </div>
+                <h2 className="text-3xl font-bold text-gray-900 mb-4">
+                  Analysis Limit Reached
+                </h2>
+                <p className="text-gray-600 mb-6">
+                  You've reached your monthly analysis limit. Upgrade to Pro for unlimited analyses and unlock this analysis now.
+                </p>
+                <div className="space-y-3">
+                  <Button
+                    onClick={() => router.push('/pricing')}
+                    size="lg"
+                    className="w-full"
+                  >
+                    <Sparkles className="w-5 h-5 mr-2 inline" />
+                    Upgrade to Pro
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => router.push('/dashboard/analyses')}
+                    className="w-full"
+                  >
+                    Back to Analyses
+                  </Button>
+                </div>
               </Card>
             </motion.div>
           )}
-
-          <MedicalDisclaimer className="mt-8" />
         </div>
       </div>
     </ProtectedRoute>

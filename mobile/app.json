@@ -14,12 +14,14 @@
     },
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "com.smilescore.smilescore",
       "infoPlist": {
         "NSCameraUsageDescription": "SmileScore needs access to your camera to take photos of your teeth for AI analysis.",
         "NSPhotoLibraryUsageDescription": "SmileScore needs access to your photo library to select photos for analysis."
       }
     },
     "android": {
+      "package": "com.smilescore.smilescore",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -61,7 +63,15 @@
           "sounds": []
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "project": "react-native",
+          "organization": "apps-ml"
+        }
+      ]
     ],
     "extra": {
       "eas": {

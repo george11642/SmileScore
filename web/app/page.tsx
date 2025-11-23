@@ -183,7 +183,7 @@ export default function HomePage() {
               </div>
             </a>
             <a
-              href="https://play.google.com/store/apps/details?id=com.smilescore.app"
+              href="https://play.google.com/store/apps/details?id=com.smilescore.smilescore"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900/85 border border-gray-200 dark:border-slate-800 px-2.5 py-1 rounded-lg hover:opacity-90 transition-all duration-200 shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
