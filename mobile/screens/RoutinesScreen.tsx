@@ -233,13 +233,13 @@ export default function RoutinesScreen({ navigation }: any) {
     ]).start();
 
     // Optimistically update UI first
-    const newCompleted = new Set(todayCompletedTasks);
-    if (isCompleted) {
-      newCompleted.delete(taskKey);
-    } else {
-      newCompleted.add(taskKey);
-    }
-    setTodayCompletedTasks(newCompleted);
+        const newCompleted = new Set(todayCompletedTasks);
+        if (isCompleted) {
+          newCompleted.delete(taskKey);
+        } else {
+          newCompleted.add(taskKey);
+        }
+        setTodayCompletedTasks(newCompleted);
 
     try {
       console.log('Calling toggleTaskCompletion:', { userId: user.id, routineTemplateId, taskNameForLog });

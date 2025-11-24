@@ -412,7 +412,7 @@ function RootNavigator() {
     return () => {
       console.log('🔌 [RootNavigator] Realtime: Unsubscribing from', channelName);
       try {
-        supabase.removeChannel(channel);
+      supabase.removeChannel(channel);
       } catch (error) {
         console.warn('⚠️ [RootNavigator] Realtime: Error removing channel:', error);
       }
