@@ -30,8 +30,8 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files - committed to private repo
-# .env*.local
+# local env files
+.env*.local
 
 # typescript
 *.tsbuildinfo
@@ -40,4 +40,3 @@ yarn-error.*
 /ios
 /android
 
-# .env.local
