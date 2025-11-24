@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -11,19 +11,81 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/auth/context';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
+import { useResponsive } from '../utils/useResponsive';
+import { responsiveBorderRadius } from '../utils/responsiveStyles';
 
 export default function LoginScreen({ navigation }: any) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const { signIn } = useAuth();
-  const insets = useSafeAreaInsets();
+  const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
+
+  const styles = useMemo(() => {
+    const rs = scaling.scale;
+    const rvs = scaling.verticalScale;
+    const rms = scaling.moderateScale;
+    
+    return StyleSheet.create({
+      container: {
+        flex: 1,
+      },
+      scrollContent: {
+        flexGrow: 1,
+        justifyContent: 'center',
+        paddingBottom: insets.bottom + rvs(20),
+      },
+      content: {
+        padding: rs(20),
+      },
+      title: {
+        fontSize: rms(32),
+        fontWeight: 'bold',
+        textAlign: 'center',
+        marginBottom: rvs(8),
+      },
+      subtitle: {
+        fontSize: rms(16),
+        textAlign: 'center',
+        marginBottom: rvs(40),
+      },
+      form: {
+        width: '100%',
+      },
+      input: {
+        borderRadius: responsiveBorderRadius(8),
+        padding: rvs(15),
+        marginBottom: rvs(15),
+        fontSize: rms(16),
+      },
+      button: {
+        borderRadius: responsiveBorderRadius(8),
+        padding: rvs(15),
+        alignItems: 'center',
+        marginTop: rvs(10),
+      },
+      buttonDisabled: {
+        opacity: 0.6,
+      },
+      buttonText: {
+        color: '#fff',
+        fontSize: rms(16),
+        fontWeight: '600',
+      },
+      linkButton: {
+        marginTop: rvs(20),
+        alignItems: 'center',
+      },
+      linkText: {
+        fontSize: rms(14),
+      },
+    });
+  }, [scaling, insets.bottom]);
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -47,7 +109,7 @@ export default function LoginScreen({ navigation }: any) {
       style={[styles.container, { backgroundColor: theme.colors.background }]}
     >
       <ScrollView 
-        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
+        contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.content}>
           <Text style={[styles.title, { color: theme.colors.primary }]}>SmileScore</Text>
@@ -100,57 +162,4 @@ export default function LoginScreen({ navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-  },
-  content: {
-    padding: 20,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    textAlign: 'center',
-    marginBottom: 40,
-  },
-  form: {
-    width: '100%',
-  },
-  input: {
-    borderRadius: 8,
-    padding: 15,
-    marginBottom: 15,
-    fontSize: 16,
-  },
-  button: {
-    borderRadius: 8,
-    padding: 15,
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  linkButton: {
-    marginTop: 20,
-    alignItems: 'center',
-  },
-  linkText: {
-    fontSize: 14,
-  },
-});
 

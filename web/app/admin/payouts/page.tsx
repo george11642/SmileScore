@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/lib/auth/context';
 import { createClient } from '@/lib/supabase/client';
+import { AdminProtectedRoute } from '@/components/auth/AdminProtectedRoute';
+import Link from 'next/link';
 
 type Affiliate = {
   id: string;
@@ -145,29 +146,16 @@ export default function AdminPayoutsPage() {
     }
   };
 
-  if (!isAdmin) {
-    return (
-      <ProtectedRoute>
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold mb-4">Access Denied</h1>
-            <p className="text-gray-600">You must be an admin to access this page.</p>
-          </div>
-        </div>
-      </ProtectedRoute>
-    );
-  }
-
   if (loading) {
     return (
-      <ProtectedRoute>
-        <div className="min-h-screen flex items-center justify-center">
+      <AdminProtectedRoute>
+        <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
           <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-            <p className="mt-4 text-gray-600">Loading...</p>
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 dark:border-blue-400 mx-auto"></div>
+            <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">Loading...</p>
           </div>
         </div>
-      </ProtectedRoute>
+      </AdminProtectedRoute>
     );
   }
 
@@ -175,24 +163,29 @@ export default function AdminPayoutsPage() {
   const maxAmount = selectedAffiliateData?.pending_earnings || 0;
 
   return (
-    <ProtectedRoute>
-      <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+    <AdminProtectedRoute>
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-2 px-3 sm:px-4">
         <div className="max-w-7xl mx-auto">
-          <h1 className="text-3xl font-bold mb-6">Manual Payout Management</h1>
+          <div className="mb-2">
+            <Link href="/admin" className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-300 mb-0.5 inline-block">
+              ← Back
+            </Link>
+            <h1 className="text-base font-bold text-gray-900 dark:text-gray-100">Manual Payout Management</h1>
+          </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {/* Create Payout Form */}
-            <div className="bg-white shadow rounded-lg p-6">
-              <h2 className="text-xl font-semibold mb-4">Create Payout</h2>
-              <form onSubmit={handleCreatePayout} className="space-y-4">
+            <div className="bg-white dark:bg-gray-800 shadow-lg rounded-lg p-3 border border-gray-200 dark:border-gray-700">
+              <h2 className="text-xs font-semibold mb-2 text-gray-900 dark:text-gray-100">Create Payout</h2>
+              <form onSubmit={handleCreatePayout} className="space-y-2">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-0.5">
                     Affiliate
                   </label>
                   <select
                     value={selectedAffiliate}
                     onChange={(e) => setSelectedAffiliate(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                    className="w-full px-1.5 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent"
                     required
                   >
                     <option value="">Select affiliate</option>
@@ -206,15 +199,15 @@ export default function AdminPayoutsPage() {
                 </div>
 
                 {selectedAffiliate && (
-                  <div className="bg-blue-50 border border-blue-200 rounded p-3">
-                    <p className="text-sm text-blue-800">
+                  <div className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded p-1.5">
+                    <p className="text-xs text-blue-800 dark:text-blue-200">
                       Available: ${maxAmount.toFixed(2)}
                     </p>
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-0.5">
                     Amount
                   </label>
                   <input
@@ -224,19 +217,19 @@ export default function AdminPayoutsPage() {
                     max={maxAmount}
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                    className="w-full px-1.5 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-0.5">
                     Payment Method
                   </label>
                   <select
                     value={method}
                     onChange={(e) => setMethod(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                    className="w-full px-1.5 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent"
                     required
                   >
                     <option value="paypal">PayPal</option>
@@ -247,21 +240,21 @@ export default function AdminPayoutsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-0.5">
                     Notes (optional)
                   </label>
                   <textarea
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                    rows={3}
+                    className="w-full px-1.5 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent"
+                    rows={2}
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
+                  className="w-full px-2 py-1 text-xs bg-blue-600 dark:bg-blue-500 text-white rounded-md hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed font-semibold transition-colors"
                 >
                   {submitting ? 'Creating...' : 'Create Payout'}
                 </button>
@@ -269,30 +262,30 @@ export default function AdminPayoutsPage() {
             </div>
 
             {/* Payout History */}
-            <div className="bg-white shadow rounded-lg p-6">
-              <h2 className="text-xl font-semibold mb-4">Recent Payouts</h2>
-              <div className="space-y-3">
+            <div className="bg-white dark:bg-gray-800 shadow-lg rounded-lg p-3 border border-gray-200 dark:border-gray-700">
+              <h2 className="text-xs font-semibold mb-2 text-gray-900 dark:text-gray-100">Recent Payouts</h2>
+              <div className="space-y-1.5 max-h-80 overflow-y-auto">
                 {payouts.length === 0 ? (
-                  <p className="text-gray-500">No payouts yet</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">No payouts yet</p>
                 ) : (
                   payouts.map((payout) => (
-                    <div key={payout.id} className="border-b border-gray-200 pb-3">
+                    <div key={payout.id} className="border-b border-gray-200 dark:border-gray-700 pb-2 last:border-b-0">
                       <div className="flex justify-between items-start">
                         <div>
-                          <p className="font-medium">
+                          <p className="text-xs font-medium text-gray-900 dark:text-gray-100">
                             {payout.affiliate.profile.name || payout.affiliate.profile.email}
                           </p>
-                          <p className="text-sm text-gray-600">
+                          <p className="text-xs text-gray-600 dark:text-gray-400">
                             {payout.method} • {new Date(payout.created_at).toLocaleDateString()}
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="font-semibold">${payout.amount.toFixed(2)}</p>
-                          <p className="text-sm text-gray-600 capitalize">{payout.status}</p>
+                          <p className="text-xs font-semibold text-gray-900 dark:text-gray-100">${payout.amount.toFixed(2)}</p>
+                          <p className="text-xs text-gray-600 dark:text-gray-400 capitalize">{payout.status}</p>
                         </div>
                       </div>
                       {payout.notes && (
-                        <p className="text-sm text-gray-500 mt-1">{payout.notes}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">{payout.notes}</p>
                       )}
                     </div>
                   ))
@@ -302,7 +295,7 @@ export default function AdminPayoutsPage() {
           </div>
         </div>
       </div>
-    </ProtectedRoute>
+    </AdminProtectedRoute>
   );
 }
 

@@ -127,7 +127,7 @@ export default function ContentViewerPage() {
 
   return (
     <ProtectedRoute>
-      <ContentWrapper requiredTier="pro">
+      <ContentWrapper>
         <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-purple-50 py-8">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
             <Button variant="outline" onClick={() => router.push('/learn')} className="mb-6">

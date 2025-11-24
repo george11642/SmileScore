@@ -156,7 +156,9 @@ export async function getRoutineSuggestion(
     const concernText = newConcerns.length === 1 ? newConcerns[0] : newConcerns.join(', ');
     return {
       type: 'new_concern',
-      message: `We noticed a new concern: ${concernText}. Consider updating your routine to address this.`,
+      message: newConcerns.length === 1 
+        ? 'We noticed a new concern. Consider updating your routine to address this.'
+        : 'We noticed new concerns. Consider updating your routine to address them.',
       actionLabel: 'Update Routine',
       reason: `New concern detected: ${concernText}`,
       concerns: newConcerns,

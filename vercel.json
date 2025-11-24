@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "cd web && npm run build",
+  "buildCommand": "cd mobile && npm install && cd ../web && npm install && npm run build",
   "outputDirectory": "web/.next",
-  "installCommand": "cd web && npm install",
+  "installCommand": "echo 'Dependencies installed in buildCommand'",
   "crons": [
     {
       "path": "/api/notifications/process",

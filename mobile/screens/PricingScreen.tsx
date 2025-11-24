@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  Linking,
 } from 'react-native';
 import { useAuth } from '../lib/auth/context';
 import { useColorScheme } from 'react-native';
@@ -19,15 +20,176 @@ import {
   syncSubscriptionToBackend,
 } from '../lib/revenuecat/client';
 import type { PurchasesOffering, PurchasesPackage } from 'react-native-purchases';
+import { useResponsive } from '../utils/useResponsive';
+import { responsiveBorderRadius } from '../utils/responsiveStyles';
 
 export default function PricingScreen({ navigation }: any) {
   const { user } = useAuth();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
-  const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>('monthly');
+  const { scaling, insets, dimensions } = useResponsive();
+  const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>('yearly');
   const [loading, setLoading] = useState<string | null>(null);
   const [offerings, setOfferings] = useState<PurchasesOffering | null>(null);
   const [initialized, setInitialized] = useState(false);
+
+  // Create reactive styles that update on dimension changes
+  const styles = useMemo(() => {
+    const rs = scaling.scale;
+    const rvs = scaling.verticalScale;
+    const rms = scaling.moderateScale;
+    
+    return StyleSheet.create({
+      container: {
+        flex: 1,
+      },
+      content: {
+        paddingHorizontal: rs(20),
+        paddingBottom: rvs(20),
+      },
+      title: {
+        fontSize: rms(30),
+        fontWeight: '800',
+        textAlign: 'center',
+        marginBottom: rvs(28),
+        letterSpacing: -0.5,
+        lineHeight: rms(36),
+      },
+      featuresList: {
+        marginBottom: rvs(28),
+        gap: rvs(18),
+      },
+      featureItem: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+      },
+      featureIconContainer: {
+        width: rs(28),
+        height: rvs(28),
+        borderRadius: responsiveBorderRadius(14),
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: rs(14),
+        marginTop: rvs(1),
+      },
+      featureIcon: {
+        fontSize: rms(16),
+        fontWeight: '700',
+      },
+      featureContent: {
+        flex: 1,
+        paddingTop: rvs(1),
+      },
+      featureName: {
+        fontSize: rms(16),
+        fontWeight: '700',
+        marginBottom: rvs(4),
+        letterSpacing: -0.2,
+        lineHeight: rms(20),
+      },
+      featureDescription: {
+        fontSize: rms(14),
+        lineHeight: rms(20),
+        letterSpacing: 0.1,
+      },
+      pricingOptions: {
+        gap: rvs(12),
+        marginBottom: rvs(20),
+      },
+      pricingOption: {
+        borderRadius: responsiveBorderRadius(16),
+        padding: rs(16),
+        ...(Platform.OS === 'web' ? {
+          boxShadow: `0 ${rvs(4)}px ${rvs(12)}px rgba(0, 0, 0, 0.08)`,
+        } : {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: rvs(4) },
+          shadowOpacity: 0.12,
+          shadowRadius: rvs(8),
+          elevation: 4,
+        }),
+      },
+      pricingOptionContent: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+      },
+      pricingOptionLeft: {
+        flex: 1,
+      },
+      pricingOptionLabel: {
+        fontSize: rms(16),
+        fontWeight: '700',
+        marginBottom: rvs(4),
+        letterSpacing: -0.2,
+      },
+      pricingOptionPrice: {
+        fontSize: rms(19),
+        fontWeight: '800',
+        letterSpacing: -0.3,
+        lineHeight: rms(24),
+      },
+      savingsBadge: {
+        paddingHorizontal: rs(12),
+        paddingVertical: rvs(6),
+        borderRadius: responsiveBorderRadius(8),
+        ...(Platform.OS === 'web' ? {
+          boxShadow: `0 ${rvs(2)}px ${rvs(4)}px rgba(0, 0, 0, 0.15)`,
+        } : {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: rvs(2) },
+          shadowOpacity: 0.15,
+          shadowRadius: rvs(4),
+          elevation: 3,
+        }),
+      },
+      savingsText: {
+        color: '#fff',
+        fontSize: rms(12),
+        fontWeight: '800',
+        letterSpacing: 0.5,
+      },
+      subscribeButton: {
+        borderRadius: responsiveBorderRadius(16),
+        padding: rvs(18),
+        alignItems: 'center',
+        marginBottom: rvs(20),
+      },
+      buttonDisabled: {
+        opacity: 0.5,
+      },
+      subscribeButtonText: {
+        color: '#fff',
+        fontSize: rms(19),
+        fontWeight: '800',
+        marginBottom: rvs(4),
+        letterSpacing: 0.3,
+      },
+      cancelText: {
+        color: '#fff',
+        fontSize: rms(12),
+        opacity: 0.95,
+        fontWeight: '500',
+        letterSpacing: 0.2,
+      },
+      footerLinks: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: rvs(24),
+        paddingTop: rvs(4),
+      },
+      footerLink: {
+        fontSize: rms(14),
+        fontWeight: '500',
+        letterSpacing: 0.1,
+      },
+      footerSeparator: {
+        fontSize: rms(14),
+        marginHorizontal: rs(8),
+      },
+    });
+  }, [scaling, dimensions.width, dimensions.height]);
 
   // Initialize RevenueCat on mount
   useEffect(() => {
@@ -57,34 +219,50 @@ export default function PricingScreen({ navigation }: any) {
     initRevenueCat();
   }, [user]);
 
-  // Get package identifier based on tier and billing period
-  const getPackageIdentifier = (tier: 'essential' | 'pro', period: 'monthly' | 'yearly'): string => {
-    return `${tier}_${period}`;
+  // Get package identifier based on billing period (pro tier only)
+  const getPackageIdentifier = (period: 'monthly' | 'yearly'): string => {
+    return `pro_${period}`;
   };
 
-  // Get package from offerings
-  const getPackageForTier = (tier: 'essential' | 'pro'): PurchasesPackage | null => {
+  // Get package from offerings (pro tier only)
+  const getPackage = (): PurchasesPackage | null => {
     if (!offerings) return null;
     
-    const identifier = getPackageIdentifier(tier, billingPeriod);
+    const identifier = getPackageIdentifier(billingPeriod);
     return offerings.availablePackages.find(pkg => pkg.identifier === identifier) || null;
   };
 
-  // Get display price from package
-  const getDisplayPrice = (tier: 'essential' | 'pro'): string => {
-    const pkg = getPackageForTier(tier);
+  // Get package for a specific period
+  const getPackageForPeriod = (period: 'monthly' | 'yearly'): PurchasesPackage | null => {
+    if (!offerings) return null;
+    const identifier = getPackageIdentifier(period);
+    return offerings.availablePackages.find(pkg => pkg.identifier === identifier) || null;
+  };
+
+  // Get display price for a specific period
+  const getDisplayPrice = (period: 'monthly' | 'yearly'): string => {
+    const pkg = getPackageForPeriod(period);
     if (pkg?.product?.priceString) {
       return pkg.product.priceString;
     }
     // Fallback prices
-    if (tier === 'essential') {
-      return billingPeriod === 'monthly' ? '$9.99' : '$99.99';
-    } else {
-      return billingPeriod === 'monthly' ? '$19.99' : '$199.99';
-    }
+    return period === 'monthly' ? '$11.99' : '$119.99';
   };
 
-  const handleSubscribe = async (tier: 'essential' | 'pro') => {
+  // Calculate monthly equivalent for yearly plan
+  const getMonthlyEquivalent = (): string => {
+    const yearlyPrice = getDisplayPrice('yearly');
+    // Extract number from price string (e.g., "$119.99" -> 119.99)
+    const match = yearlyPrice.match(/\$?(\d+\.?\d*)/);
+    if (match) {
+      const price = parseFloat(match[1]);
+      const monthly = (price / 12).toFixed(2);
+      return `$${monthly}`;
+    }
+    return '$9.99';
+  };
+
+  const handleSubscribe = async () => {
     if (!user) {
       Alert.alert('Sign In Required', 'Please sign in to subscribe');
       navigation.navigate('Login');
@@ -102,12 +280,12 @@ export default function PricingScreen({ navigation }: any) {
       return;
     }
 
-    setLoading(tier);
+    setLoading('pro');
     try {
-      const packageToPurchase = getPackageForTier(tier);
+      const packageToPurchase = getPackage();
       
       if (!packageToPurchase) {
-        throw new Error(`Subscription package not found for ${tier} ${billingPeriod}`);
+        throw new Error(`Subscription package not found for pro ${billingPeriod}`);
       }
 
       // Check for referral code in navigation params or URL
@@ -121,13 +299,12 @@ export default function PricingScreen({ navigation }: any) {
 
       Alert.alert(
         'Success',
-        `You've successfully subscribed to the ${tier} plan!`,
+        'You\'ve successfully subscribed to SmileScore Pro!',
         [
           {
             text: 'OK',
             onPress: () => {
               navigation.goBack();
-              navigation.navigate('Subscription');
             },
           },
         ]
@@ -150,227 +327,183 @@ export default function PricingScreen({ navigation }: any) {
   };
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <View style={styles.content}>
+    <ScrollView 
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+      contentContainerStyle={{ paddingBottom: insets.bottom + scaling.verticalScale(24) }}
+    >
+      <View style={[styles.content, { paddingTop: insets.top + scaling.verticalScale(24) }]}>
         <Text style={[styles.title, { color: theme.colors.text }]}>Choose Your Plan</Text>
-        <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>Improve your oral hygiene with AI-powered guidance</Text>
 
-        <View style={[styles.billingToggle, { backgroundColor: theme.colors.card }]}>
+        {/* Features List */}
+        <View style={styles.featuresList}>
+          <View style={styles.featureItem}>
+            <View style={[styles.featureIconContainer, { backgroundColor: theme.colors.primary + '15' }]}>
+              <Text style={[styles.featureIcon, { color: theme.colors.primary }]}>✓</Text>
+            </View>
+            <View style={styles.featureContent}>
+              <Text style={[styles.featureName, { color: theme.colors.text }]}>Unlimited AI analyses</Text>
+              <Text style={[styles.featureDescription, { color: theme.colors.textSecondary }]}>Get comprehensive oral hygiene insights</Text>
+            </View>
+          </View>
+          <View style={styles.featureItem}>
+            <View style={[styles.featureIconContainer, { backgroundColor: theme.colors.primary + '15' }]}>
+              <Text style={[styles.featureIcon, { color: theme.colors.primary }]}>✓</Text>
+            </View>
+            <View style={styles.featureContent}>
+              <Text style={[styles.featureName, { color: theme.colors.text }]}>Personalized routines</Text>
+              <Text style={[styles.featureDescription, { color: theme.colors.textSecondary }]}>AI-powered habit tracking and recommendations</Text>
+            </View>
+          </View>
+          <View style={styles.featureItem}>
+            <View style={[styles.featureIconContainer, { backgroundColor: theme.colors.primary + '15' }]}>
+              <Text style={[styles.featureIcon, { color: theme.colors.primary }]}>✓</Text>
+            </View>
+            <View style={styles.featureContent}>
+              <Text style={[styles.featureName, { color: theme.colors.text }]}>Progress analytics</Text>
+              <Text style={[styles.featureDescription, { color: theme.colors.textSecondary }]}>Track your improvement over time</Text>
+            </View>
+          </View>
+          <View style={styles.featureItem}>
+            <View style={[styles.featureIconContainer, { backgroundColor: theme.colors.primary + '15' }]}>
+              <Text style={[styles.featureIcon, { color: theme.colors.primary }]}>✓</Text>
+            </View>
+            <View style={styles.featureContent}>
+              <Text style={[styles.featureName, { color: theme.colors.text }]}>Priority support</Text>
+              <Text style={[styles.featureDescription, { color: theme.colors.textSecondary }]}>Get help when you need it</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Pricing Options */}
+        <View style={styles.pricingOptions}>
+          {/* Annual Plan */}
           <TouchableOpacity
-            style={[styles.toggleButton, billingPeriod === 'monthly' && { backgroundColor: theme.colors.primary }]}
-            onPress={() => setBillingPeriod('monthly')}
-          >
-            <Text
-              style={[
-                styles.toggleButtonText,
-                { color: billingPeriod === 'monthly' ? '#fff' : theme.colors.textSecondary },
-              ]}
-            >
-              Monthly
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.toggleButton, billingPeriod === 'yearly' && { backgroundColor: theme.colors.primary }]}
+            style={[
+              styles.pricingOption,
+              { backgroundColor: theme.colors.card },
+              billingPeriod === 'yearly' && [
+                { borderColor: theme.colors.primary, borderWidth: scaling.scale(2.5) },
+                { backgroundColor: theme.colors.primary + '08' },
+              ],
+              billingPeriod !== 'yearly' && { borderColor: theme.colors.border || '#E0E0E0', borderWidth: scaling.scale(1.5) },
+            ]}
             onPress={() => setBillingPeriod('yearly')}
+            activeOpacity={0.8}
           >
-            <Text
-              style={[
-                styles.toggleButtonText,
-                { color: billingPeriod === 'yearly' ? '#fff' : theme.colors.textSecondary },
-              ]}
-            >
-              Yearly
-            </Text>
+            <View style={styles.pricingOptionContent}>
+              <View style={styles.pricingOptionLeft}>
+                <Text style={[styles.pricingOptionLabel, { color: theme.colors.text }]}>Annual</Text>
+                <Text style={[styles.pricingOptionPrice, { color: theme.colors.text }]}>
+                  {getDisplayPrice('yearly')}/yr ({getMonthlyEquivalent()}/mo)
+                </Text>
+              </View>
+              <View style={[styles.savingsBadge, { backgroundColor: theme.colors.primary }]}>
+                <Text style={styles.savingsText}>SAVE 19%</Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+
+          {/* Monthly Plan */}
+          <TouchableOpacity
+            style={[
+              styles.pricingOption,
+              { backgroundColor: theme.colors.card },
+              billingPeriod === 'monthly' && [
+                { borderColor: theme.colors.primary, borderWidth: scaling.scale(2.5) },
+                { backgroundColor: theme.colors.primary + '08' },
+              ],
+              billingPeriod !== 'monthly' && { borderColor: theme.colors.border || '#E0E0E0', borderWidth: scaling.scale(1.5) },
+            ]}
+            onPress={() => setBillingPeriod('monthly')}
+            activeOpacity={0.8}
+          >
+            <View style={styles.pricingOptionContent}>
+              <View style={styles.pricingOptionLeft}>
+                <Text style={[styles.pricingOptionLabel, { color: theme.colors.text }]}>Monthly</Text>
+                <Text style={[styles.pricingOptionPrice, { color: theme.colors.text }]}>
+                  {getDisplayPrice('monthly')}/mo
+                </Text>
+              </View>
+            </View>
           </TouchableOpacity>
         </View>
 
-        <View style={styles.plansContainer}>
-          {/* Essential Plan */}
-          <View style={[styles.planCard, { backgroundColor: theme.colors.card }]}>
-            <Text style={[styles.planName, { color: theme.colors.text }]}>Essential</Text>
-            <View style={styles.priceContainer}>
-              <Text style={[styles.price, { color: theme.colors.text }]}>{getDisplayPrice('essential')}</Text>
-              <Text style={[styles.pricePeriod, { color: theme.colors.textSecondary }]}>/{billingPeriod === 'monthly' ? 'month' : 'year'}</Text>
-            </View>
-            <View style={styles.featuresList}>
-              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Limited AI analyses per month</Text>
-              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Standard routines and habit tracking</Text>
-              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Basic charts and score history</Text>
-            </View>
-            <TouchableOpacity
-              style={[styles.subscribeButton, { backgroundColor: theme.colors.primary }, (loading !== null || !initialized) && styles.buttonDisabled]}
-              onPress={() => handleSubscribe('essential')}
-              disabled={loading !== null || !initialized}
-            >
-              {loading === 'essential' ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.subscribeButtonText}>Get Started</Text>
-              )}
-            </TouchableOpacity>
-          </View>
+        {/* Continue Button */}
+        <TouchableOpacity
+          style={[
+            styles.subscribeButton,
+            { backgroundColor: theme.colors.primary },
+            Platform.OS !== 'web' && {
+              shadowColor: theme.colors.primary,
+              shadowOffset: { width: 0, height: scaling.verticalScale(6) },
+              shadowOpacity: 0.4,
+              shadowRadius: scaling.verticalScale(12),
+              elevation: 8,
+            },
+            Platform.OS === 'web' && {
+              boxShadow: `0 ${scaling.verticalScale(6)}px ${scaling.verticalScale(20)}px ${theme.colors.primary}66`,
+            },
+            (loading !== null || !initialized) && styles.buttonDisabled,
+          ]}
+          onPress={handleSubscribe}
+          disabled={loading !== null || !initialized}
+          activeOpacity={0.8}
+        >
+          {loading === 'pro' ? (
+            <ActivityIndicator color="#fff" size="small" />
+          ) : (
+            <>
+              <Text style={styles.subscribeButtonText}>Continue</Text>
+              <Text style={styles.cancelText}>Cancel anytime</Text>
+            </>
+          )}
+        </TouchableOpacity>
 
-          {/* Pro Plan */}
-          <View style={[styles.planCard, styles.proPlanCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.primary }]}>
-            <View style={[styles.popularBadge, { backgroundColor: theme.colors.primary }]}>
-              <Text style={styles.popularText}>POPULAR</Text>
-            </View>
-            <Text style={[styles.planName, { color: theme.colors.text }]}>Pro</Text>
-            <View style={styles.priceContainer}>
-              <Text style={[styles.price, { color: theme.colors.text }]}>{getDisplayPrice('pro')}</Text>
-              <Text style={[styles.pricePeriod, { color: theme.colors.textSecondary }]}>/{billingPeriod === 'monthly' ? 'month' : 'year'}</Text>
-            </View>
-            <View style={styles.featuresList}>
-              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Unlimited AI analyses (fair use)</Text>
-              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Advanced AI recommendations</Text>
-              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Personalized routine tuning</Text>
-              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Detailed analytics and comparisons</Text>
-              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Enhanced share cards</Text>
-              <Text style={[styles.feature, { color: theme.colors.text }]}>✓ Priority support</Text>
-            </View>
-            <TouchableOpacity
-              style={[styles.subscribeButton, { backgroundColor: theme.colors.primary }, (loading !== null || !initialized) && styles.buttonDisabled]}
-              onPress={() => handleSubscribe('pro')}
-              disabled={loading !== null || !initialized}
-            >
-              {loading === 'pro' ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.subscribeButtonText}>Get Started</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={[styles.disclaimer, { backgroundColor: theme.colors.accent + '20', borderColor: theme.colors.accent }]}>
-          <Text style={[styles.disclaimerText, { color: theme.colors.accent }]}>
-            SmileScore is not a replacement for professional dental care. This service does not
-            provide medical advice, diagnosis, or treatment.
-          </Text>
+        {/* Footer Links */}
+        <View style={styles.footerLinks}>
+          <TouchableOpacity 
+            onPress={async () => {
+              const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://smile-score.com';
+              const privacyUrl = `${appUrl}/privacy`;
+              try {
+                const canOpen = await Linking.canOpenURL(privacyUrl);
+                if (canOpen) {
+                  await Linking.openURL(privacyUrl);
+                } else {
+                  Alert.alert('Error', 'Unable to open privacy policy');
+                }
+              } catch (error) {
+                console.error('Error opening privacy policy:', error);
+                Alert.alert('Error', 'Failed to open privacy policy');
+              }
+            }}
+          >
+            <Text style={[styles.footerLink, { color: theme.colors.textSecondary }]}>Privacy policy</Text>
+          </TouchableOpacity>
+          <Text style={[styles.footerSeparator, { color: theme.colors.textSecondary }]}> • </Text>
+          <TouchableOpacity 
+            onPress={async () => {
+              const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://smile-score.com';
+              const termsUrl = `${appUrl}/terms`;
+              try {
+                const canOpen = await Linking.canOpenURL(termsUrl);
+                if (canOpen) {
+                  await Linking.openURL(termsUrl);
+                } else {
+                  Alert.alert('Error', 'Unable to open terms of service');
+                }
+              } catch (error) {
+                console.error('Error opening terms of service:', error);
+                Alert.alert('Error', 'Failed to open terms of service');
+              }
+            }}
+          >
+            <Text style={[styles.footerLink, { color: theme.colors.textSecondary }]}>Terms of service</Text>
+          </TouchableOpacity>
         </View>
       </View>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    padding: 20,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  billingToggle: {
-    flexDirection: 'row',
-    borderRadius: 8,
-    padding: 4,
-    marginBottom: 24,
-  },
-  toggleButton: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: 'center',
-    borderRadius: 6,
-  },
-  toggleButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  plansContainer: {
-    gap: 16,
-  },
-  planCard: {
-    borderRadius: 12,
-    padding: 20,
-    ...(Platform.OS === 'web' ? {
-      boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)',
-    } : {
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
-      elevation: 3,
-    }),
-  },
-  proPlanCard: {
-    borderWidth: 2,
-  },
-  popularBadge: {
-    alignSelf: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 4,
-    marginBottom: 12,
-  },
-  popularText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  planName: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  priceContainer: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'center',
-    marginBottom: 20,
-  },
-  price: {
-    fontSize: 36,
-    fontWeight: 'bold',
-  },
-  pricePeriod: {
-    fontSize: 16,
-    marginLeft: 4,
-  },
-  featuresList: {
-    marginBottom: 24,
-    gap: 8,
-  },
-  feature: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  subscribeButton: {
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-  },
-  proButton: {
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  subscribeButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  disclaimer: {
-    marginTop: 24,
-    padding: 16,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  disclaimerText: {
-    fontSize: 12,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-});
 

@@ -21,7 +21,7 @@ export default function LoginPage() {
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
-        // Redirect to /app (Expo web app on same domain)
+        // Always redirect to /app (Expo web app on same domain)
         router.push('/app');
       }
     });
@@ -40,7 +40,7 @@ export default function LoginPage() {
 
       if (loginError) throw loginError;
 
-      // Redirect to /app (Expo web app on same domain)
+      // Always redirect to /app (Expo web app on same domain)
       router.push('/app');
       router.refresh();
     } catch (err: any) {
@@ -233,12 +233,18 @@ export default function LoginPage() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.8 }}
-                className="mt-2 text-center"
+                className="mt-2 text-center space-y-2"
               >
                 <p className="text-xs font-medium text-gray-900 dark:text-gray-100">
                   Don't have an account?{' '}
                   <Link href="/signup" className="font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors underline">
                     Create one here
+                  </Link>
+                </p>
+                <p className="text-xs text-gray-600 dark:text-gray-400">
+                  Admin?{' '}
+                  <Link href="/admin/login" className="font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors underline">
+                    Sign in to admin dashboard
                   </Link>
                 </p>
               </motion.div>

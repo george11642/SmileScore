@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { motion } from 'framer-motion';
 import { sendWelcomeEmail } from '@/lib/emails/send';
 import Link from 'next/link';
-import { Camera, Sparkles, Shield, ArrowRight, TrendingUp, CheckCircle } from 'lucide-react';
+import { Camera, Sparkles, Shield, ArrowRight, TrendingUp, CheckCircle, Mail } from 'lucide-react';
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -177,6 +177,21 @@ export default function SignUpPage() {
               </div>
 
               <form onSubmit={handleSignUp} className="space-y-3">
+                {/* Email Confirmation Notice */}
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.3 }}
+                  className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-md p-2.5 flex items-start space-x-2"
+                >
+                  <Mail className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                  <div className="flex-1">
+                    <p className="text-xs text-blue-800 dark:text-blue-300 leading-relaxed">
+                      <span className="font-semibold">Email verification required:</span> After signing up, you'll receive a confirmation email. Please verify your email address to activate your account.
+                    </p>
+                  </div>
+                </motion.div>
+
                 {error && (
                   <motion.div
                     initial={{ opacity: 0, scale: 0.95 }}

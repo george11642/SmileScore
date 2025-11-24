@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,15 +8,16 @@ import {
   Platform,
   TouchableOpacity,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
 import { BookOpen, Video, Lock, ArrowLeft, CheckCircle2 } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
+import { useResponsive } from '../utils/useResponsive';
+import { responsiveBorderRadius } from '../utils/responsiveStyles';
 
 // Simple HTML parser for educational content
-const parseHTMLContent = (html: string, theme: any) => {
+const parseHTMLContent = (html: string, theme: any, styles: any) => {
   const elements: React.ReactNode[] = [];
   let keyCounter = 0;
 
@@ -176,7 +177,7 @@ const categories = [
 export default function ContentDetailScreen({ route, navigation }: any) {
   const { contentId } = route.params;
   const { user } = useAuth();
-  const insets = useSafeAreaInsets();
+  const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const [content, setContent] = useState<EducationalContent | null>(null);
@@ -300,6 +301,204 @@ export default function ContentDetailScreen({ route, navigation }: any) {
 
   const accessible = canAccess();
 
+  const styles = useMemo(() => {
+    const rs = scaling.scale;
+    const rvs = scaling.verticalScale;
+    const rms = scaling.moderateScale;
+    
+    return StyleSheet.create({
+      container: {
+        flex: 1,
+      },
+      centerContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+      },
+      header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: rs(16),
+        paddingVertical: rvs(12),
+        borderBottomWidth: 1,
+      },
+      backButtonHeader: {
+        marginRight: rs(16),
+      },
+      headerContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: rs(8),
+        flex: 1,
+      },
+      proBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#764ba2',
+        paddingHorizontal: rs(8),
+        paddingVertical: rvs(4),
+        borderRadius: responsiveBorderRadius(8),
+        gap: rs(4),
+      },
+      proBadgeText: {
+        color: '#fff',
+        fontSize: rms(10),
+        fontWeight: '600',
+      },
+      scrollView: {
+        flex: 1,
+      },
+      content: {
+        padding: rs(20),
+        paddingBottom: insets.bottom + rvs(40),
+      },
+      titleSection: {
+        marginBottom: rvs(24),
+      },
+      title: {
+        fontSize: rms(28),
+        fontWeight: '700',
+        marginBottom: rvs(12),
+        lineHeight: rms(36),
+      },
+      categoryBadge: {
+        alignSelf: 'flex-start',
+        paddingHorizontal: rs(12),
+        paddingVertical: rvs(6),
+        borderRadius: responsiveBorderRadius(12),
+        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+      },
+      categoryText: {
+        fontSize: rms(12),
+        fontWeight: '600',
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+      },
+      contentSection: {
+        borderRadius: responsiveBorderRadius(16),
+        padding: rs(20),
+        marginBottom: rvs(24),
+        ...(Platform.OS === 'web'
+          ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
+          : {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: rvs(2) },
+              shadowOpacity: 0.1,
+              shadowRadius: rvs(4),
+              elevation: 3,
+            }),
+      },
+      contentText: {
+        fontSize: rms(16),
+        lineHeight: rms(24),
+        marginBottom: rvs(12),
+      },
+      heading2: {
+        fontSize: rms(22),
+        fontWeight: '700',
+        marginTop: rvs(16),
+        marginBottom: rvs(8),
+        lineHeight: rms(28),
+      },
+      heading3: {
+        fontSize: rms(18),
+        fontWeight: '600',
+        marginTop: rvs(12),
+        marginBottom: rvs(6),
+        lineHeight: rms(24),
+      },
+      listContainer: {
+        marginVertical: rvs(8),
+        marginLeft: rs(8),
+      },
+      listItem: {
+        flexDirection: 'row',
+        marginBottom: rvs(8),
+        paddingRight: rs(16),
+      },
+      listBullet: {
+        fontSize: rms(16),
+        marginRight: rs(8),
+      },
+      listText: {
+        fontSize: rms(16),
+        lineHeight: rms(24),
+        flex: 1,
+      },
+      videoPlaceholder: {
+        alignItems: 'center',
+        padding: rs(20),
+      },
+      videoPlaceholderText: {
+        fontSize: rms(14),
+        marginTop: rvs(12),
+        marginBottom: rvs(20),
+        fontStyle: 'italic',
+      },
+      lockedContainer: {
+        borderRadius: responsiveBorderRadius(16),
+        padding: rs(40),
+        alignItems: 'center',
+        ...(Platform.OS === 'web'
+          ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
+          : {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: rvs(2) },
+              shadowOpacity: 0.1,
+              shadowRadius: rvs(4),
+              elevation: 3,
+            }),
+      },
+      lockedTitle: {
+        fontSize: rms(24),
+        fontWeight: '700',
+        marginTop: rvs(16),
+        marginBottom: rvs(8),
+      },
+      lockedText: {
+        fontSize: rms(16),
+        textAlign: 'center',
+        marginBottom: rvs(24),
+        lineHeight: rms(24),
+      },
+      upgradeButton: {
+        paddingHorizontal: rs(24),
+        paddingVertical: rvs(12),
+        borderRadius: responsiveBorderRadius(12),
+      },
+      upgradeButtonText: {
+        color: '#fff',
+        fontSize: rms(16),
+        fontWeight: '600',
+      },
+      completionBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: rvs(12),
+        borderRadius: responsiveBorderRadius(12),
+        gap: rs(8),
+      },
+      completionText: {
+        fontSize: rms(14),
+        fontWeight: '600',
+      },
+      errorText: {
+        fontSize: rms(18),
+        marginBottom: rvs(20),
+      },
+      backButton: {
+        paddingHorizontal: rs(24),
+        paddingVertical: rvs(12),
+        borderRadius: responsiveBorderRadius(12),
+      },
+      backButtonText: {
+        color: '#fff',
+        fontSize: rms(16),
+        fontWeight: '600',
+      },
+    });
+  }, [scaling, insets.bottom]);
+
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background, paddingTop: insets.top }]}>
       {/* Header */}
@@ -337,7 +536,7 @@ export default function ContentDetailScreen({ route, navigation }: any) {
             </Text>
             <TouchableOpacity
               style={[styles.upgradeButton, { backgroundColor: theme.colors.primary }]}
-              onPress={() => navigation.navigate('Subscription')}
+              onPress={() => navigation.navigate('Pricing')}
             >
               <Text style={styles.upgradeButtonText}>Upgrade to Pro</Text>
             </TouchableOpacity>
@@ -368,7 +567,7 @@ export default function ContentDetailScreen({ route, navigation }: any) {
                 </View>
               ) : (
                 <View>
-                  {parseHTMLContent(content.content, theme)}
+                  {parseHTMLContent(content.content, theme, styles)}
                 </View>
               )}
             </View>
@@ -388,196 +587,4 @@ export default function ContentDetailScreen({ route, navigation }: any) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  backButtonHeader: {
-    marginRight: 16,
-  },
-  headerContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-  },
-  proBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#764ba2',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    gap: 4,
-  },
-  proBadgeText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  content: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  titleSection: {
-    marginBottom: 24,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    marginBottom: 12,
-    lineHeight: 36,
-  },
-  categoryBadge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    backgroundColor: 'rgba(102, 126, 234, 0.1)',
-  },
-  categoryText: {
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  contentSection: {
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 24,
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-      : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.1,
-          shadowRadius: 4,
-          elevation: 3,
-        }),
-  },
-  contentText: {
-    fontSize: 16,
-    lineHeight: 24,
-    marginBottom: 12,
-  },
-  heading2: {
-    fontSize: 22,
-    fontWeight: '700',
-    marginTop: 16,
-    marginBottom: 8,
-    lineHeight: 28,
-  },
-  heading3: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginTop: 12,
-    marginBottom: 6,
-    lineHeight: 24,
-  },
-  listContainer: {
-    marginVertical: 8,
-    marginLeft: 8,
-  },
-  listItem: {
-    flexDirection: 'row',
-    marginBottom: 8,
-    paddingRight: 16,
-  },
-  listBullet: {
-    fontSize: 16,
-    marginRight: 8,
-  },
-  listText: {
-    fontSize: 16,
-    lineHeight: 24,
-    flex: 1,
-  },
-  videoPlaceholder: {
-    alignItems: 'center',
-    padding: 20,
-  },
-  videoPlaceholderText: {
-    fontSize: 14,
-    marginTop: 12,
-    marginBottom: 20,
-    fontStyle: 'italic',
-  },
-  lockedContainer: {
-    borderRadius: 16,
-    padding: 40,
-    alignItems: 'center',
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-      : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.1,
-          shadowRadius: 4,
-          elevation: 3,
-        }),
-  },
-  lockedTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  lockedText: {
-    fontSize: 16,
-    textAlign: 'center',
-    marginBottom: 24,
-    lineHeight: 24,
-  },
-  upgradeButton: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  upgradeButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  completionBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
-    gap: 8,
-  },
-  completionText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  errorText: {
-    fontSize: 18,
-    marginBottom: 20,
-  },
-  backButton: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  backButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-});
 

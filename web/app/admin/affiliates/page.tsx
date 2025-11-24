@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/lib/auth/context';
 import { createClient } from '@/lib/supabase/client';
+import { AdminProtectedRoute } from '@/components/auth/AdminProtectedRoute';
 import Link from 'next/link';
 
 type Affiliate = {
@@ -96,107 +96,98 @@ export default function AdminAffiliatesPage() {
     setLoading(false);
   };
 
-  if (!isAdmin) {
-    return (
-      <ProtectedRoute>
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold mb-4">Access Denied</h1>
-            <p className="text-gray-600">You must be an admin to access this page.</p>
-          </div>
-        </div>
-      </ProtectedRoute>
-    );
-  }
-
   if (loading) {
     return (
-      <ProtectedRoute>
-        <div className="min-h-screen flex items-center justify-center">
+      <AdminProtectedRoute>
+        <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
           <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-            <p className="mt-4 text-gray-600">Loading...</p>
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 dark:border-blue-400 mx-auto"></div>
+            <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">Loading...</p>
           </div>
         </div>
-      </ProtectedRoute>
+      </AdminProtectedRoute>
     );
   }
 
   return (
-    <ProtectedRoute>
-      <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+    <AdminProtectedRoute>
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-4 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto">
-          <div className="mb-6">
-            <h1 className="text-3xl font-bold">Affiliate Management</h1>
-            <Link href="/admin" className="text-blue-600 hover:text-blue-500 mt-2 inline-block">
+          <div className="mb-3">
+            <Link href="/admin" className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-300 mb-1 inline-block">
               ← Back to Admin
             </Link>
+            <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">Affiliate Management</h1>
           </div>
 
-          <div className="bg-white shadow rounded-lg overflow-hidden">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+          <div className="bg-white dark:bg-gray-800 shadow-lg rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700">
+            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+              <thead className="bg-gray-50 dark:bg-gray-700">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                     Affiliate
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                     Referral Code
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                     Tier
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                     Referrals
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                     Earnings
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {affiliates.map((affiliate) => (
-                  <tr key={affiliate.id}>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div>
-                        <div className="text-sm font-medium text-gray-900">
-                          {affiliate.profile.name || 'N/A'}
-                        </div>
-                        <div className="text-sm text-gray-500">{affiliate.profile.email}</div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {affiliate.referral_code}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {affiliate.tier} ({affiliate.commission_rate}%)
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {affiliate.stats.active_referrals} / {affiliate.stats.total_referrals}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      ${affiliate.stats.total_earnings.toFixed(2)} / $
-                      {affiliate.stats.pending_earnings.toFixed(2)} pending
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                      <Link
-                        href={`/admin/affiliates/${affiliate.id}`}
-                        className="text-blue-600 hover:text-blue-500"
-                      >
-                        View Details
-                      </Link>
+              <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                {affiliates.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-3 py-3 text-center text-xs text-gray-500 dark:text-gray-400">
+                      No affiliates found
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  affiliates.map((affiliate) => (
+                    <tr key={affiliate.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        <div>
+                          <div className="text-xs font-medium text-gray-900 dark:text-gray-100">
+                            {affiliate.profile.name || 'N/A'}
+                          </div>
+                          <div className="text-xs text-gray-500 dark:text-gray-400">{affiliate.profile.email}</div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-xs text-gray-900 dark:text-gray-100 font-mono">
+                        {affiliate.referral_code}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-xs text-gray-900 dark:text-gray-100">
+                        <span className="px-1.5 py-0.5 text-xs font-semibold rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-200">
+                          {affiliate.tier} ({affiliate.commission_rate}%)
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-xs text-gray-900 dark:text-gray-100">
+                        <span className="font-semibold text-green-600 dark:text-green-400">{affiliate.stats.active_referrals}</span>
+                        <span className="text-gray-500 dark:text-gray-400"> / {affiliate.stats.total_referrals}</span>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-xs text-gray-900 dark:text-gray-100">
+                        <div>
+                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">${affiliate.stats.total_earnings.toFixed(2)}</span>
+                          <span className="text-gray-500 dark:text-gray-400"> / $</span>
+                          <span className="text-cyan-600 dark:text-cyan-400">{affiliate.stats.pending_earnings.toFixed(2)}</span>
+                          <span className="text-gray-500 dark:text-gray-400 text-xs"> pending</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
         </div>
       </div>
-    </ProtectedRoute>
+    </AdminProtectedRoute>
   );
 }
 

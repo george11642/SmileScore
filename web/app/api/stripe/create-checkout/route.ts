@@ -86,7 +86,7 @@ export async function POST(request: Request) {
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
     const successUrl = isMobileRequest
       ? `${baseUrl}/api/stripe/checkout-success?session_id={CHECKOUT_SESSION_ID}`
-      : `${baseUrl}/dashboard/subscription?success=true`;
+      : `${baseUrl}/dashboard/subscription/success?session_id={CHECKOUT_SESSION_ID}`;
     const cancelUrl = isMobileRequest
       ? `${baseUrl}/api/stripe/checkout-cancel`
       : `${baseUrl}/pricing?canceled=true`;

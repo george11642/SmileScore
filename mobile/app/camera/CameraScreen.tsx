@@ -239,7 +239,7 @@ function WebCamera({ onPhotoCapture, navigation, currentAngle, angleInstructions
 
 type PhotoAngle = 'front' | 'left' | 'right' | 'top' | 'bottom';
 
-export default function CameraScreen({ navigation }: any) {
+export default function CameraScreen({ navigation, route }: any) {
   const [facing, setFacing] = useState<CameraType>('front');
   const [permission, requestPermission] = useCameraPermissions();
   const [capturedPhotos, setCapturedPhotos] = useState<Array<{uri: string, angle: PhotoAngle}>>([]);
@@ -252,19 +252,22 @@ export default function CameraScreen({ navigation }: any) {
   const { user } = useAuth();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
+  const isFirstTime = route?.params?.isFirstTime || false;
 
   // Photo sequence: required angles first, optional ones can be skipped
-  const requiredAngles: PhotoAngle[] = ['front', 'left', 'right'];
-  const optionalAngles: PhotoAngle[] = ['top', 'bottom'];
+  const requiredAngles: PhotoAngle[] = ['front'];
+  const optionalAngles: PhotoAngle[] = ['left', 'right', 'top', 'bottom'];
   const [includeOptional, setIncludeOptional] = useState(false);
   
   const photoSequence = includeOptional 
     ? [...requiredAngles, ...optionalAngles] 
-    : requiredAngles;
+    : [...requiredAngles, ...optionalAngles.slice(0, 2)]; // Include left and right by default, but they're optional
   
   const currentAngle = photoSequence[currentAngleIndex];
   const isLastPhoto = currentAngleIndex === photoSequence.length - 1;
   const capturedPhoto = capturedPhotos.find(p => p.angle === currentAngle);
+  const isOptionalAngle = optionalAngles.includes(currentAngle);
+  const isRequiredAngle = requiredAngles.includes(currentAngle);
 
   // Animation values
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -273,37 +276,74 @@ export default function CameraScreen({ navigation }: any) {
 
   // Define getAngleInstructions before it's used
   const getAngleInstructions = (angle: PhotoAngle): { main: string; sub: string } => {
-    switch (angle) {
-      case 'front':
-        return {
-          main: 'Center your smile in the frame',
-          sub: 'Good lighting + clear view = better results',
-        };
-      case 'left':
-        return {
-          main: 'Turn your head to the left',
-          sub: 'Show your left side teeth and gums',
-        };
-      case 'right':
-        return {
-          main: 'Turn your head to the right',
-          sub: 'Show your right side teeth and gums',
-        };
-      case 'top':
-        return {
-          main: 'Show your upper teeth',
-          sub: 'Tilt your head back slightly',
-        };
-      case 'bottom':
-        return {
-          main: 'Show your lower teeth',
-          sub: 'Tilt your head forward slightly',
-        };
-      default:
-        return {
-          main: 'Position your smile in the frame',
-          sub: 'Make sure your teeth are clearly visible',
-        };
+    if (isFirstTime) {
+      // Enhanced instructions for first-time users
+      switch (angle) {
+        case 'front':
+          return {
+            main: 'Center your smile in the frame',
+            sub: 'Make sure your teeth are clearly visible. Good lighting helps!',
+          };
+        case 'left':
+          return {
+            main: 'Turn your head to the left',
+            sub: 'Show your left side teeth and gums. Take your time!',
+          };
+        case 'right':
+          return {
+            main: 'Turn your head to the right',
+            sub: 'Show your right side teeth and gums. You\'re doing great!',
+          };
+        case 'top':
+          return {
+            main: 'Show your upper teeth',
+            sub: 'Tilt your head back slightly. Almost done!',
+          };
+        case 'bottom':
+          return {
+            main: 'Show your lower teeth',
+            sub: 'Tilt your head forward slightly. Last one!',
+          };
+        default:
+          return {
+            main: 'Position your smile in the frame',
+            sub: 'Make sure your teeth are clearly visible',
+          };
+      }
+    } else {
+      // Standard instructions
+      switch (angle) {
+        case 'front':
+          return {
+            main: 'Center your smile in the frame',
+            sub: 'Good lighting + clear view = better results',
+          };
+        case 'left':
+          return {
+            main: 'Turn your head to the left',
+            sub: 'Show your left side teeth and gums',
+          };
+        case 'right':
+          return {
+            main: 'Turn your head to the right',
+            sub: 'Show your right side teeth and gums',
+          };
+        case 'top':
+          return {
+            main: 'Show your upper teeth',
+            sub: 'Tilt your head back slightly',
+          };
+        case 'bottom':
+          return {
+            main: 'Show your lower teeth',
+            sub: 'Tilt your head forward slightly',
+          };
+        default:
+          return {
+            main: 'Position your smile in the frame',
+            sub: 'Make sure your teeth are clearly visible',
+          };
+      }
     }
   };
 
@@ -371,15 +411,82 @@ export default function CameraScreen({ navigation }: any) {
 
       console.log('Analysis API response status:', analysisResponse.status);
 
-      if (!analysisResponse.ok) {
-        const errorData = await analysisResponse.json();
-        console.error('Analysis API error:', errorData);
-        throw new Error(errorData.error || 'Analysis failed');
+      // Check content type before parsing
+      const contentType = analysisResponse.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+      
+      console.log('Response content-type:', contentType, 'isJson:', isJson);
+
+      // Handle non-JSON responses (HTML error pages, etc.)
+      if (!isJson) {
+        const textResponse = await analysisResponse.text();
+        console.error('Received non-JSON response:', textResponse.substring(0, 500));
+        
+        let errorMessage = 'Invalid response from server';
+        
+        if (textResponse.trim().startsWith('<!DOCTYPE') || textResponse.trim().startsWith('<html')) {
+          // HTML response - likely endpoint doesn't exist or server error
+          if (analysisResponse.status === 404 || analysisResponse.status === 200) {
+            errorMessage = 'Analysis endpoint not found. The API route /api/analyses/create may not exist. Please check your backend configuration.';
+          } else if (analysisResponse.status === 401 || analysisResponse.status === 403) {
+            errorMessage = 'Authentication failed. Please log in again.';
+          } else {
+            errorMessage = `Server returned HTML instead of JSON (status ${analysisResponse.status}). Please check your API endpoint.`;
+          }
+        } else {
+          errorMessage = `Unexpected response format (status ${analysisResponse.status}). Expected JSON but received: ${contentType}`;
+        }
+        
+        throw new Error(errorMessage);
       }
 
-      const analysisData = await analysisResponse.json();
-      console.log('Analysis completed successfully:', analysisData);
-      navigation.navigate('AnalysisDetail', { id: analysisData.id });
+      // Handle error responses with JSON
+      if (!analysisResponse.ok) {
+        let errorMessage = `Analysis failed with status ${analysisResponse.status}`;
+        
+        try {
+          const errorData = await analysisResponse.json();
+          errorMessage = errorData.error || errorData.message || errorMessage;
+          console.error('Analysis API error:', errorData);
+        } catch (jsonError) {
+          console.error('Failed to parse error JSON:', jsonError);
+          errorMessage = `Server error (${analysisResponse.status}). Please try again.`;
+        }
+        
+        throw new Error(errorMessage);
+      }
+
+      // Parse successful JSON response
+      try {
+        const analysisData = await analysisResponse.json();
+        console.log('Analysis completed successfully:', analysisData);
+        
+        // If this is the first analysis, mark it as completed
+        if (isFirstTime && user) {
+          try {
+            await supabase
+              .from('profiles')
+              .update({ first_analysis_completed: true })
+              .eq('id', user.id);
+          } catch (error) {
+            console.error('Error marking first analysis as completed:', error);
+            // Don't block navigation if this fails
+          }
+        }
+        
+        // Navigate to celebration screen for first time, otherwise to detail
+        if (isFirstTime) {
+          navigation.navigate('FirstAnalysisCelebration', { 
+            analysisId: analysisData.id,
+            score: analysisData.score,
+          });
+        } else {
+          navigation.navigate('AnalysisDetail', { id: analysisData.id });
+        }
+      } catch (jsonError) {
+        console.error('Failed to parse success JSON:', jsonError);
+        throw new Error('Failed to parse server response. Please try again.');
+      }
     } catch (error: any) {
       console.error('Detailed uploadAndAnalyze error:', error);
       console.error('Error name:', error.name);
@@ -409,8 +516,33 @@ export default function CameraScreen({ navigation }: any) {
   };
 
   const handleSkipOptional = () => {
-    // Skip remaining optional angles and proceed to upload
-    uploadAndAnalyze();
+    // Skip current optional angle and move to next, or proceed to upload if it's the last
+    if (isLastPhoto) {
+      uploadAndAnalyze();
+    } else {
+      // Skip this optional angle and move to next
+      setCurrentAngleIndex(currentAngleIndex + 1);
+      fadeAnim.setValue(0);
+    }
+  };
+
+  const handleSkipLastTwo = () => {
+    // Skip the last 2 photos and proceed directly to analysis
+    const remainingPhotos = photoSequence.length - currentAngleIndex - 1;
+    if (remainingPhotos <= 2) {
+      // If 2 or fewer photos remaining, skip them all and analyze
+      uploadAndAnalyze();
+    } else {
+      // Skip to the last 2 photos
+      setCurrentAngleIndex(photoSequence.length - 2);
+      fadeAnim.setValue(0);
+    }
+  };
+
+  const canSkipLastTwo = () => {
+    // Can skip last 2 if we're not on the last 2 photos and there are optional angles remaining
+    const remainingPhotos = photoSequence.length - currentAngleIndex - 1;
+    return remainingPhotos >= 2 && isOptionalAngle;
   };
 
   // Use web camera for web platform
@@ -454,14 +586,28 @@ export default function CameraScreen({ navigation }: any) {
               </Text>
             </TouchableOpacity>
           </View>
-          {optionalAngles.includes(currentAngle) && !isLastPhoto && (
-            <TouchableOpacity
-              style={styles.skipButton}
-              onPress={handleSkipOptional}
-              disabled={uploading}
-            >
-              <Text style={styles.skipButtonText}>Skip remaining optional photos</Text>
-            </TouchableOpacity>
+          {isOptionalAngle && (
+            <>
+              {canSkipLastTwo() ? (
+                <TouchableOpacity
+                  style={styles.skipButton}
+                  onPress={handleSkipLastTwo}
+                  disabled={uploading}
+                >
+                  <Text style={styles.skipButtonText}>Skip last 2 photos</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={styles.skipButton}
+                  onPress={handleSkipOptional}
+                  disabled={uploading}
+                >
+                  <Text style={styles.skipButtonText}>
+                    {isLastPhoto ? 'Skip & Analyze' : 'Skip this angle'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </>
           )}
         </View>
       );
@@ -622,8 +768,18 @@ export default function CameraScreen({ navigation }: any) {
           </TouchableOpacity>
         </View>
 
-        {/* Skip optional angles button (only show if we're on an optional angle) */}
-        {optionalAngles.includes(currentAngle) && !isLastPhoto && (
+        {/* Skip last 2 photos button */}
+        {canSkipLastTwo() && (
+          <TouchableOpacity
+            style={styles.skipButton}
+            onPress={handleSkipLastTwo}
+            disabled={uploading}
+          >
+            <Text style={styles.skipButtonText}>Skip last 2 photos</Text>
+          </TouchableOpacity>
+        )}
+        {/* Skip optional angles button (only show if we're on an optional angle and can't skip last 2) */}
+        {optionalAngles.includes(currentAngle) && !isLastPhoto && !canSkipLastTwo() && (
           <TouchableOpacity
             style={styles.skipButton}
             onPress={handleSkipOptional}
@@ -1044,31 +1200,6 @@ const styles = StyleSheet.create({
   text: {
     color: '#fff',
     fontSize: 18,
-  },
-  previewImage: {
-    flex: 1,
-    width: '100%',
-    height: '100%',
-  },
-  previewHeader: {
-    position: 'absolute',
-    top: 60,
-    left: 20,
-    right: 20,
-    alignItems: 'center',
-  },
-  previewTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: 'white',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  previewSubtitle: {
-    fontSize: 16,
-    color: 'white',
-    textAlign: 'center',
-    opacity: 0.9,
   },
   previewActions: {
     position: 'absolute',

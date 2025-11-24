@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,10 +8,14 @@ import {
   ActivityIndicator,
   Platform,
   Alert,
+  Animated,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
+import { checkSubscriptionAndPrompt } from '../lib/utils/subscriptionCheck';
+import { Lock } from 'lucide-react-native';
+import { useResponsive } from '../utils/useResponsive';
+import { responsiveBorderRadius } from '../utils/responsiveStyles';
 import {
   toggleTaskCompletion,
   getTodayCompletedTasks,
@@ -25,6 +29,10 @@ import { cleanupAllRoutines, findConsolidatableRoutines } from '../lib/routines/
 import { CheckCircle2, Circle, Flame, Settings, AlertCircle } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
+import { triggerHaptic } from '../utils/haptics';
+import { Card } from '../components/ui/Card';
+import { Badge } from '../components/ui/Badge';
+import { Skeleton } from '../components/ui/Skeleton';
 
 type RoutineWithTasks = {
   id: string;
@@ -39,7 +47,7 @@ type RoutineWithTasks = {
 
 export default function RoutinesScreen({ navigation }: any) {
   const { user } = useAuth();
-  const insets = useSafeAreaInsets();
+  const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const [routines, setRoutines] = useState<RoutineWithTasks[]>([]);
@@ -50,6 +58,7 @@ export default function RoutinesScreen({ navigation }: any) {
   const [overallStreak, setOverallStreak] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [isPro, setIsPro] = useState(false);
+  const [hasSubscription, setHasSubscription] = useState(false);
   const [consolidationSuggestions, setConsolidationSuggestions] = useState<Array<{
     routineIds: string[];
     routineNames: string[];
@@ -58,14 +67,30 @@ export default function RoutinesScreen({ navigation }: any) {
   }>>([]);
   const [showCleanupAlert, setShowCleanupAlert] = useState(false);
   const [taskFilter, setTaskFilter] = useState<'all' | 'daily' | 'weekly'>('all');
+  
+  // Animation for task completion
+  const taskAnimations = useRef<Map<string, Animated.Value>>(new Map()).current;
 
   useEffect(() => {
     if (user) {
       checkProTier();
+      checkSubscription();
       loadRoutines();
       checkForConsolidation();
     }
   }, [user]);
+
+  const checkSubscription = async () => {
+    if (!user) return;
+    try {
+      const { checkSubscription: checkSub } = await import('../lib/utils/subscriptionCheck');
+      const hasSub = await checkSub(user.id);
+      setHasSubscription(hasSub);
+    } catch (error) {
+      console.error('Error checking subscription:', error);
+      setHasSubscription(false);
+    }
+  };
 
   const checkForConsolidation = async () => {
     if (!user) return;
@@ -123,6 +148,12 @@ export default function RoutinesScreen({ navigation }: any) {
   const handleToggleTask = async (routineId: string, taskName: string) => {
     if (!user) return;
 
+    // Check subscription before toggling task
+    const hasSubscription = await checkSubscriptionAndPrompt(navigation);
+    if (!hasSubscription) {
+      return;
+    }
+
     // Find the routine to get the correct IDs
     const routine = routines.find(r => r.id === routineId || (r as any).user_routine_id === routineId);
     const actualRoutineId = (routine as any)?.user_routine_id || routineId;
@@ -142,6 +173,30 @@ export default function RoutinesScreen({ navigation }: any) {
     
     const taskKey = `${actualRoutineId}:${taskName}`;
     const isCompleted = todayCompletedTasks.has(taskKey);
+
+    // Haptic feedback
+    triggerHaptic(isCompleted ? 'light' : 'success');
+    
+    // Animation
+    if (!taskAnimations.has(taskKey)) {
+      taskAnimations.set(taskKey, new Animated.Value(1));
+    }
+    const animValue = taskAnimations.get(taskKey)!;
+    
+    Animated.sequence([
+      Animated.spring(animValue, {
+        toValue: 0.95,
+        useNativeDriver: Platform.OS !== 'web',
+        tension: 300,
+        friction: 10,
+      }),
+      Animated.spring(animValue, {
+        toValue: 1,
+        useNativeDriver: Platform.OS !== 'web',
+        tension: 300,
+        friction: 10,
+      }),
+    ]).start();
 
     try {
       const success = await toggleTaskCompletion(user.id, routineTemplateId, taskNameForLog);
@@ -356,6 +411,302 @@ export default function RoutinesScreen({ navigation }: any) {
     }
   };
 
+  const styles = useMemo(() => {
+    const rs = scaling.scale;
+    const rvs = scaling.verticalScale;
+    const rms = scaling.moderateScale;
+    
+    return StyleSheet.create({
+      container: {
+        flex: 1,
+      },
+      centerContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+      },
+      scrollView: {
+        flex: 1,
+      },
+      content: {
+        padding: rs(20),
+        paddingBottom: rvs(40),
+      },
+      statsContainer: {
+        flexDirection: 'row',
+        padding: rs(16),
+        borderBottomWidth: 1,
+        ...(Platform.OS === 'web' ? {
+          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
+        } : {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: rvs(1) },
+          shadowOpacity: 0.1,
+          shadowRadius: rvs(3),
+          elevation: 2,
+        }),
+      },
+      statCard: {
+        flex: 1,
+        alignItems: 'center',
+      },
+      statValue: {
+        fontSize: rms(24),
+        fontWeight: '700',
+        marginBottom: rvs(4),
+      },
+      statLabel: {
+        fontSize: rms(12),
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+      },
+      streakContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: rs(4),
+      },
+      tabContainer: {
+        flexDirection: 'row',
+        borderBottomWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: rs(16),
+      },
+      actionBar: {
+        flexDirection: 'row',
+        borderBottomWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: rs(16),
+        paddingVertical: rvs(12),
+        gap: rs(12),
+      },
+      filterBar: {
+        flexDirection: 'row',
+        borderBottomWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: rs(16),
+        paddingVertical: rvs(10),
+        gap: rs(8),
+      },
+      filterButton: {
+        paddingVertical: rvs(8),
+        paddingHorizontal: rs(20),
+        borderRadius: responsiveBorderRadius(20),
+        borderWidth: 1,
+        minWidth: rs(80),
+        alignItems: 'center',
+      },
+      filterButtonText: {
+        fontSize: rms(14),
+        fontWeight: '600',
+      },
+      tabsRow: {
+        flexDirection: 'row',
+        flex: 1,
+      },
+      tab: {
+        flex: 1,
+        paddingVertical: rvs(16),
+        alignItems: 'center',
+        borderBottomWidth: 2,
+        borderBottomColor: 'transparent',
+      },
+      actionButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: rvs(10),
+        paddingHorizontal: rs(16),
+        borderRadius: responsiveBorderRadius(10),
+        gap: rs(6),
+        borderWidth: 1,
+        flex: 1,
+        justifyContent: 'center',
+      },
+      actionButtonText: {
+        fontSize: rms(14),
+        fontWeight: '600',
+      },
+      tabText: {
+        fontSize: rms(16),
+        fontWeight: '500',
+      },
+      section: {
+        marginBottom: rvs(24),
+      },
+      sectionTitle: {
+        fontSize: rms(18),
+        fontWeight: '700',
+        marginBottom: rvs(12),
+      },
+      routineCard: {
+        borderRadius: responsiveBorderRadius(20),
+        padding: rs(20),
+        marginBottom: rvs(20),
+        borderWidth: 1,
+        ...(Platform.OS === 'web' ? {
+          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
+        } : {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: rvs(4) },
+          shadowOpacity: 0.08,
+          shadowRadius: rvs(12),
+          elevation: 5,
+        }),
+      },
+      routineName: {
+        fontSize: rms(20),
+        fontWeight: '700',
+        marginBottom: rvs(8),
+      },
+      routineNameSmall: {
+        fontSize: rms(12),
+        marginTop: rvs(2),
+      },
+      routineDescription: {
+        fontSize: rms(14),
+        marginBottom: rvs(12),
+      },
+      tasksContainer: {
+        marginTop: rvs(8),
+      },
+      taskItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        borderRadius: responsiveBorderRadius(16),
+        padding: rvs(16),
+        marginBottom: rvs(12),
+        borderWidth: 1.5,
+        ...(Platform.OS === 'web' ? {
+          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
+        } : {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: rvs(2) },
+          shadowOpacity: 0.06,
+          shadowRadius: rvs(8),
+          elevation: 3,
+        }),
+      },
+      taskContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flex: 1,
+      },
+      taskTextContainer: {
+        marginLeft: rs(12),
+        flex: 1,
+      },
+      taskName: {
+        fontSize: rms(15),
+        fontWeight: '500',
+      },
+      taskNameCompleted: {
+        textDecorationLine: 'line-through',
+      },
+      blurredTaskText: {
+        ...(Platform.OS === 'web' ? {
+          filter: 'blur(8px)',
+          WebkitFilter: 'blur(8px)',
+          opacity: 0.4,
+        } : {
+          opacity: 0.3,
+        }),
+      },
+      streakBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: rs(8),
+        paddingVertical: rvs(4),
+        borderRadius: responsiveBorderRadius(12),
+        gap: rs(4),
+      },
+      streakText: {
+        fontSize: rms(12),
+        fontWeight: '600',
+      },
+      streakTextSmall: {
+        fontSize: rms(10),
+        fontWeight: '600',
+      },
+      emptyContainer: {
+        alignItems: 'center',
+        padding: rs(40),
+        marginTop: rvs(60),
+      },
+      emptyIcon: {
+        fontSize: rms(64),
+        marginBottom: rvs(16),
+      },
+      emptyText: {
+        fontSize: rms(20),
+        fontWeight: '700',
+        marginBottom: rvs(8),
+        textAlign: 'center',
+      },
+      emptySubtext: {
+        fontSize: rms(14),
+        textAlign: 'center',
+        lineHeight: rms(20),
+        marginBottom: rvs(24),
+      },
+      emptyButton: {
+        borderRadius: responsiveBorderRadius(12),
+        paddingVertical: rvs(16),
+        paddingHorizontal: rs(32),
+        alignItems: 'center',
+        marginTop: rvs(8),
+        ...(Platform.OS === 'web' ? {
+          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+        } : {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: rvs(4) },
+          shadowOpacity: 0.15,
+          shadowRadius: rvs(8),
+          elevation: 4,
+        }),
+      },
+      emptyButtonText: {
+        color: '#fff',
+        fontSize: rms(16),
+        fontWeight: '600',
+      },
+      suggestionCard: {
+        margin: rs(16),
+        padding: rvs(12),
+        borderRadius: responsiveBorderRadius(12),
+        borderWidth: 1,
+      },
+      suggestionHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: rs(8),
+        marginBottom: rvs(8),
+      },
+      suggestionTitle: {
+        fontSize: rms(14),
+        fontWeight: '600',
+      },
+      suggestionText: {
+        fontSize: rms(12),
+        marginTop: rvs(4),
+        lineHeight: rms(18),
+      },
+      cleanupAlert: {
+        margin: rs(16),
+        padding: rvs(12),
+        borderRadius: responsiveBorderRadius(12),
+        borderWidth: 1,
+      },
+      cleanupAlertText: {
+        fontSize: rms(14),
+        fontWeight: '600',
+        textAlign: 'center',
+      },
+    });
+  }, [scaling, insets.bottom]);
+
   if (loading) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
@@ -487,7 +838,7 @@ export default function RoutinesScreen({ navigation }: any) {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, backgroundColor: theme.colors.background }]}>
-      {/* Stats Header */}
+        {/* Stats Header */}
       {routines.length > 0 && (
         <View style={[styles.statsContainer, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }]}>
           <View style={styles.statCard}>
@@ -542,17 +893,23 @@ export default function RoutinesScreen({ navigation }: any) {
             <TouchableOpacity
               style={[styles.actionButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
               onPress={() => navigation.navigate('RoutineCustomization')}
+              activeOpacity={0.7}
             >
               <Settings size={16} color={theme.colors.primary} />
               <Text style={[styles.actionButtonText, { color: theme.colors.primary }]}>Customize</Text>
             </TouchableOpacity>
           )}
           <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: theme.colors.accent + '15', borderColor: theme.colors.accent }]}
+            style={[
+              styles.actionButton, 
+              { backgroundColor: theme.colors.accent + '15', borderColor: theme.colors.accent },
+              refreshing && { opacity: 0.6 }
+            ]}
             onPress={handleAutoCleanup}
             disabled={refreshing}
+            activeOpacity={0.7}
           >
-            <Text style={[styles.actionButtonText, { color: theme.colors.accent, opacity: refreshing ? 0.5 : 1 }]}>
+            <Text style={[styles.actionButtonText, { color: theme.colors.accent }]}>
               {refreshing ? 'Cleaning...' : 'Clean Duplicates'}
             </Text>
           </TouchableOpacity>
@@ -571,6 +928,7 @@ export default function RoutinesScreen({ navigation }: any) {
               }
             ]}
             onPress={() => setTaskFilter('all')}
+            activeOpacity={0.7}
           >
             <Text style={[
               styles.filterButtonText,
@@ -589,6 +947,7 @@ export default function RoutinesScreen({ navigation }: any) {
                 }
               ]}
               onPress={() => setTaskFilter('daily')}
+              activeOpacity={0.7}
             >
               <Text style={[
                 styles.filterButtonText,
@@ -608,6 +967,7 @@ export default function RoutinesScreen({ navigation }: any) {
                 }
               ]}
               onPress={() => setTaskFilter('weekly')}
+              activeOpacity={0.7}
             >
               <Text style={[
                 styles.filterButtonText,
@@ -620,13 +980,35 @@ export default function RoutinesScreen({ navigation }: any) {
         </View>
       )}
 
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
+      <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + scaling.verticalScale(40) }]}>
         {routines.length === 0 ? (
           <View style={styles.emptyContainer}>
+            <Text style={styles.emptyIcon}>📅</Text>
             <Text style={[styles.emptyText, { color: theme.colors.text }]}>No active routines</Text>
             <Text style={[styles.emptySubtext, { color: theme.colors.textSecondary }]}>
-              Add routines from an analysis or select routines from the web app
+              Create your first routine to start tracking your oral hygiene habits
             </Text>
+            <TouchableOpacity
+              style={[
+                styles.emptyButton, 
+                { 
+                  backgroundColor: hasSubscription ? theme.colors.primary : theme.colors.textSecondary,
+                  opacity: hasSubscription ? 1 : 0.7,
+                }
+              ]}
+              onPress={async () => {
+                const hasSub = await checkSubscriptionAndPrompt(navigation);
+                if (hasSub) {
+                  navigation.navigate('RoutineCustomization');
+                }
+              }}
+              activeOpacity={0.8}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaling.scale(8) }}>
+                {!hasSubscription && <Lock size={18} color="#fff" />}
+              <Text style={styles.emptyButtonText}>Create Routine</Text>
+              </View>
+            </TouchableOpacity>
           </View>
         ) : (
           <>
@@ -637,24 +1019,52 @@ export default function RoutinesScreen({ navigation }: any) {
                 {todayTasks.map(({ routine, task }, index) => {
                   const completed = isTaskCompleted(routine.id, task.name);
                   const streak = getTaskStreak(routine.id, task.name);
+                  const taskKey = `${routine.id}:${task.name}`;
+                  if (!taskAnimations.has(taskKey)) {
+                    taskAnimations.set(taskKey, new Animated.Value(1));
+                  }
+                  const animValue = taskAnimations.get(taskKey)!;
+                  // For free users: show first task (index 0) normally, blur the rest
+                  const shouldBlur = !hasSubscription && index > 0;
                   return (
-                    <TouchableOpacity
+                    <Animated.View
                       key={`${routine.id}-${task.name}-${index}`}
                       style={[
-                        styles.taskItem,
-                        { backgroundColor: theme.colors.card, borderColor: theme.colors.border },
-                        completed && { backgroundColor: theme.colors.success + '20', borderColor: theme.colors.success + '40' }
+                        {
+                          transform: [
+                            {
+                              scale: animValue,
+                            },
+                          ],
+                        },
                       ]}
-                      onPress={() => handleToggleTask(routine.id, task.name)}
                     >
+                      <TouchableOpacity
+                        style={[
+                          styles.taskItem,
+                          { backgroundColor: theme.colors.card, borderColor: theme.colors.border },
+                          completed && { backgroundColor: theme.colors.successLight, borderColor: theme.colors.success + '60', borderWidth: 2 },
+                          !hasSubscription && { opacity: 0.6 }
+                        ]}
+                        onPress={() => handleToggleTask(routine.id, task.name)}
+                        disabled={!hasSubscription}
+                        activeOpacity={0.7}
+                      >
                       <View style={styles.taskContent}>
-                        {completed ? (
+                        {!hasSubscription ? (
+                          <Lock size={20} color={theme.colors.textSecondary} />
+                        ) : completed ? (
                           <CheckCircle2 size={24} color={theme.colors.success} />
                         ) : (
                           <Circle size={24} color={theme.colors.textSecondary} />
                         )}
                         <View style={styles.taskTextContainer}>
-                          <Text style={[styles.taskName, { color: completed ? theme.colors.textSecondary : theme.colors.text }, completed && styles.taskNameCompleted]}>
+                          <Text style={[
+                            styles.taskName, 
+                            { color: completed ? theme.colors.textSecondary : theme.colors.text }, 
+                            completed && styles.taskNameCompleted,
+                            shouldBlur && styles.blurredTaskText
+                          ]}>
                             {task.name}
                           </Text>
                         </View>
@@ -665,7 +1075,8 @@ export default function RoutinesScreen({ navigation }: any) {
                           <Text style={[styles.streakText, { color: theme.colors.accent }]}>{streak.currentStreak}</Text>
                         </View>
                       )}
-                    </TouchableOpacity>
+                      </TouchableOpacity>
+                    </Animated.View>
                   );
                 })}
               </View>
@@ -677,24 +1088,36 @@ export default function RoutinesScreen({ navigation }: any) {
                 <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Weekly Tasks</Text>
                 {weeklyTasks.map(({ routine, task }, index) => {
                   const completed = isTaskCompleted(routine.id, task.name);
+                  // For free users: show first task (index 0) normally, blur the rest
+                  const shouldBlur = !hasSubscription && index > 0;
                   return (
                     <TouchableOpacity
                       key={`${routine.id}-${task.name}-${index}`}
                       style={[
                         styles.taskItem,
                         { backgroundColor: theme.colors.card, borderColor: theme.colors.border },
-                        completed && { backgroundColor: theme.colors.success + '20', borderColor: theme.colors.success + '40' }
+                        completed && { backgroundColor: theme.colors.success + '20', borderColor: theme.colors.success + '40' },
+                        !hasSubscription && { opacity: 0.6 }
                       ]}
                       onPress={() => handleToggleTask(routine.id, task.name)}
+                      disabled={!hasSubscription}
+                      activeOpacity={0.7}
                     >
                       <View style={styles.taskContent}>
-                        {completed ? (
+                        {!hasSubscription ? (
+                          <Lock size={20} color={theme.colors.textSecondary} />
+                        ) : completed ? (
                           <CheckCircle2 size={24} color={theme.colors.success} />
                         ) : (
                           <Circle size={24} color={theme.colors.textSecondary} />
                         )}
                         <View style={styles.taskTextContainer}>
-                          <Text style={[styles.taskName, { color: completed ? theme.colors.textSecondary : theme.colors.text }, completed && styles.taskNameCompleted]}>
+                          <Text style={[
+                            styles.taskName, 
+                            { color: completed ? theme.colors.textSecondary : theme.colors.text }, 
+                            completed && styles.taskNameCompleted,
+                            shouldBlur && styles.blurredTaskText
+                          ]}>
                             {task.name}
                           </Text>
                         </View>
@@ -710,248 +1133,3 @@ export default function RoutinesScreen({ navigation }: any) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  content: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    padding: 16,
-    borderBottomWidth: 1,
-    ...(Platform.OS === 'web' ? {
-      boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
-    } : {
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.1,
-      shadowRadius: 3,
-      elevation: 2,
-    }),
-  },
-  statCard: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 24,
-    fontWeight: '700',
-    marginBottom: 4,
-  },
-  statLabel: {
-    fontSize: 12,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  streakContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  tabContainer: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-  },
-  actionBar: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 12,
-  },
-  filterBar: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    gap: 8,
-  },
-  filterButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 20,
-    borderRadius: 20,
-    borderWidth: 1,
-    minWidth: 80,
-    alignItems: 'center',
-  },
-  filterButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  tabsRow: {
-    flexDirection: 'row',
-    flex: 1,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 16,
-    alignItems: 'center',
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  actionButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    gap: 6,
-    borderWidth: 1,
-    flex: 1,
-    justifyContent: 'center',
-  },
-  actionButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  tabText: {
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  section: {
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  routineCard: {
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-    ...(Platform.OS === 'web' ? {
-      boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)',
-    } : {
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
-      elevation: 3,
-    }),
-  },
-  routineName: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 8,
-  },
-  routineNameSmall: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  routineDescription: {
-    fontSize: 14,
-    marginBottom: 12,
-  },
-  tasksContainer: {
-    marginTop: 8,
-  },
-  taskItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 8,
-    borderWidth: 1,
-  },
-  taskContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  taskTextContainer: {
-    marginLeft: 12,
-    flex: 1,
-  },
-  taskName: {
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  taskNameCompleted: {
-    textDecorationLine: 'line-through',
-  },
-  streakBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    gap: 4,
-  },
-  streakText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  streakTextSmall: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    padding: 40,
-    marginTop: 60,
-  },
-  emptyText: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  emptySubtext: {
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  suggestionCard: {
-    margin: 16,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  suggestionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
-  },
-  suggestionTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  suggestionText: {
-    fontSize: 12,
-    marginTop: 4,
-    lineHeight: 18,
-  },
-  cleanupAlert: {
-    margin: 16,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  cleanupAlertText: {
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-});
-

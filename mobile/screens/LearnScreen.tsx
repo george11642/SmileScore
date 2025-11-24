@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,8 @@ import { BookOpen, Video, Lock, CheckCircle2 } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
 import { useNavigation } from '@react-navigation/native';
+import { useResponsive } from '../utils/useResponsive';
+import { responsiveBorderRadius } from '../utils/responsiveStyles';
 
 type EducationalContent = {
   id: string;
@@ -36,6 +38,7 @@ const categories = [
 export default function LearnScreen() {
   const { user } = useAuth();
   const navigation = useNavigation();
+  const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const [content, setContent] = useState<EducationalContent[]>([]);
@@ -93,6 +96,112 @@ export default function LearnScreen() {
     return subscriptionTier === 'pro';
   };
 
+  const styles = useMemo(() => {
+    const rs = scaling.scale;
+    const rvs = scaling.verticalScale;
+    const rms = scaling.moderateScale;
+    
+    return StyleSheet.create({
+      container: {
+        flex: 1,
+      },
+      centerContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+      },
+      content: {
+        padding: rs(20),
+      },
+      title: {
+        fontSize: rms(28),
+        fontWeight: '700',
+        marginBottom: rvs(8),
+      },
+      subtitle: {
+        fontSize: rms(16),
+        marginBottom: rvs(24),
+      },
+      categoryScroll: {
+        marginBottom: rvs(24),
+      },
+      categoryButton: {
+        paddingHorizontal: rs(16),
+        paddingVertical: rvs(8),
+        borderRadius: responsiveBorderRadius(20),
+        marginRight: rs(8),
+      },
+      categoryButtonActive: {
+        backgroundColor: '#667eea',
+      },
+      categoryButtonText: {
+        fontSize: rms(14),
+        fontWeight: '500',
+      },
+      categoryButtonTextActive: {
+        color: '#fff',
+      },
+      contentList: {
+        gap: rvs(16),
+      },
+      contentCard: {
+        borderRadius: responsiveBorderRadius(16),
+        padding: rs(20),
+        marginBottom: rvs(16),
+        ...(Platform.OS === 'web'
+          ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
+          : {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: rvs(2) },
+              shadowOpacity: 0.1,
+              shadowRadius: rvs(4),
+              elevation: 3,
+            }),
+      },
+      contentCardLocked: {
+        opacity: 0.6,
+      },
+      contentHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: rvs(12),
+      },
+      proBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#764ba2',
+        paddingHorizontal: rs(8),
+        paddingVertical: rvs(4),
+        borderRadius: responsiveBorderRadius(8),
+        gap: rs(4),
+      },
+      proBadgeText: {
+        color: '#fff',
+        fontSize: rms(10),
+        fontWeight: '600',
+      },
+      contentTitle: {
+        fontSize: rms(18),
+        fontWeight: '600',
+        marginBottom: rvs(8),
+      },
+      contentCategory: {
+        fontSize: rms(14),
+      },
+      lockedText: {
+        fontSize: rms(12),
+        marginTop: rvs(8),
+        fontStyle: 'italic',
+      },
+      emptyText: {
+        textAlign: 'center',
+        padding: rs(40),
+        fontSize: rms(16),
+      },
+    });
+  }, [scaling, insets.top, insets.bottom]);
+
   if (loading) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
@@ -102,8 +211,11 @@ export default function LearnScreen() {
   }
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <View style={styles.content}>
+    <ScrollView 
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+      contentContainerStyle={{ paddingBottom: insets.bottom + scaling.verticalScale(20) }}
+    >
+      <View style={[styles.content, { paddingTop: insets.top + scaling.verticalScale(20) }]}>
         <Text style={[styles.title, { color: theme.colors.text }]}>Educational Content</Text>
         <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
           Learn about proper oral hygiene techniques
@@ -168,7 +280,7 @@ export default function LearnScreen() {
                   if (accessible) {
                     navigation.navigate('ContentDetail', { contentId: item.id });
                   } else {
-                    navigation.navigate('Subscription');
+                    navigation.navigate('Pricing');
                   }
                 }}
               >
@@ -208,104 +320,3 @@ export default function LearnScreen() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  content: {
-    padding: 20,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    marginBottom: 24,
-  },
-  categoryScroll: {
-    marginBottom: 24,
-  },
-  categoryButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    marginRight: 8,
-  },
-  categoryButtonActive: {
-    backgroundColor: '#667eea',
-  },
-  categoryButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  categoryButtonTextActive: {
-    color: '#fff',
-  },
-  contentList: {
-    gap: 16,
-  },
-  contentCard: {
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 16,
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-      : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.1,
-          shadowRadius: 4,
-          elevation: 3,
-        }),
-  },
-  contentCardLocked: {
-    opacity: 0.6,
-  },
-  contentHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  proBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#764ba2',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    gap: 4,
-  },
-  proBadgeText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  contentTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  contentCategory: {
-    fontSize: 14,
-  },
-  lockedText: {
-    fontSize: 12,
-    marginTop: 8,
-    fontStyle: 'italic',
-  },
-  emptyText: {
-    textAlign: 'center',
-    padding: 40,
-    fontSize: 16,
-  },
-});
-

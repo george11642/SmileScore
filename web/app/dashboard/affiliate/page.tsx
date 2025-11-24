@@ -27,12 +27,24 @@ export default function AffiliatePage() {
   const [affiliate, setAffiliate] = useState<Affiliate | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     if (user) {
+      checkAdmin();
       loadData();
     }
   }, [user]);
+
+  const checkAdmin = async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from('profiles')
+      .select('is_admin')
+      .eq('id', user.id)
+      .single();
+    setIsAdmin(data?.is_admin || false);
+  };
 
   const loadData = async () => {
     if (!user) return;
@@ -260,6 +272,41 @@ export default function AffiliatePage() {
               </div>
             </div>
           </div>
+
+          {/* Admin Payout Management Section */}
+          {isAdmin && (
+            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/30 backdrop-blur-sm rounded-lg shadow-md p-3 border-2 border-blue-200 dark:border-blue-700">
+              <div className="flex items-center justify-between mb-2">
+                <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Admin: Payout Management</h2>
+                <span className="px-2 py-0.5 bg-blue-600 text-white text-[10px] font-bold rounded">ADMIN</span>
+              </div>
+              <p className="text-xs text-gray-700 dark:text-gray-300 mb-3">
+                Process manual payouts for affiliates with pending earnings.
+              </p>
+              <a
+                href="/admin/payouts"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg hover:from-blue-700 hover:to-indigo-700 font-semibold text-xs shadow-md hover:shadow-lg transition-all duration-200"
+              >
+                Manage Payouts
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                </svg>
+              </a>
+            </div>
+          )}
+
+          {/* Payout Information for Regular Users */}
+          {!isAdmin && stats && stats.pending_earnings > 0 && (
+            <div className="bg-amber-50 dark:bg-amber-900/30 backdrop-blur-sm rounded-lg shadow-md p-3 border border-amber-200 dark:border-amber-700">
+              <h2 className="text-sm font-semibold mb-2 text-gray-900 dark:text-gray-100">Payout Information</h2>
+              <p className="text-xs text-gray-700 dark:text-gray-300 mb-2">
+                You have <span className="font-bold text-amber-700 dark:text-amber-400">${stats.pending_earnings.toFixed(2)}</span> in pending earnings.
+              </p>
+              <p className="text-xs text-gray-600 dark:text-gray-400">
+                Payouts are processed manually by our team. You'll receive a notification via email when your payout is processed.
+              </p>
+            </div>
+          )}
           </div>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { AuthProvider, useAuth } from './lib/auth/context';
 import { NavigationContainer, DefaultTheme as NavDefaultTheme, DarkTheme as NavDarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -8,11 +8,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import LoginScreen from './screens/LoginScreen';
 import SignupScreen from './screens/SignupScreen';
 import OnboardingScreen from './screens/OnboardingScreen';
+import FirstAnalysisGuideScreen from './screens/FirstAnalysisGuideScreen';
+import FirstAnalysisCelebrationScreen from './screens/FirstAnalysisCelebrationScreen';
 import DashboardScreen from './screens/DashboardScreen';
 import AnalysesScreen from './screens/AnalysesScreen';
 import RoutinesScreen from './screens/RoutinesScreen';
+import HabitsScreen from './screens/HabitsScreen';
 import ProfileScreen from './screens/ProfileScreen';
-import SubscriptionScreen from './screens/SubscriptionScreen';
 import PricingScreen from './screens/PricingScreen';
 import AnalysisDetailScreen from './screens/AnalysisDetailScreen';
 import CameraScreen from './app/camera/CameraScreen';
@@ -25,12 +27,13 @@ import NotificationSettingsScreen from './screens/NotificationSettingsScreen';
 import ProgressScreen from './screens/ProgressScreen';
 import AffiliateDashboardScreen from './screens/AffiliateDashboardScreen';
 import RoutineCustomizationScreen from './screens/RoutineCustomizationScreen';
-import { Home, BarChart3, Calendar, User } from 'lucide-react-native';
+import { Home, BarChart3, Calendar, User, CheckSquare } from 'lucide-react-native';
 import { View, ActivityIndicator, StyleSheet, useColorScheme, Platform } from 'react-native';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LightTheme, DarkTheme } from './lib/theme';
 import { initializePushNotifications } from './lib/notifications/pushToken';
 import { scheduleTaskNotifications } from './lib/notifications/scheduleNotifications';
+import { supabase } from './lib/supabase/client';
 import * as Sentry from '@sentry/react-native';
 
 Sentry.init({
@@ -104,6 +107,13 @@ function MainTabs() {
         }}
       />
       <Tab.Screen
+        name="Habits"
+        component={HabitsScreen}
+        options={{
+          tabBarIcon: ({ color, size }) => <CheckSquare size={size} color={color} />,
+        }}
+      />
+      <Tab.Screen
         name="Profile"
         component={ProfileScreen}
         options={{
@@ -142,9 +152,9 @@ function MainStack() {
         options={{ title: 'Analysis Details' }}
       />
       <Stack.Screen
-        name="Subscription"
-        component={SubscriptionScreen}
-        options={{ title: 'Subscription' }}
+        name="FirstAnalysisCelebration"
+        component={FirstAnalysisCelebrationScreen}
+        options={{ title: 'Congratulations!', headerShown: false }}
       />
       <Stack.Screen
         name="Pricing"
@@ -203,10 +213,231 @@ function MainStack() {
 function RootNavigator() {
   const { user, loading } = useAuth();
   const colorScheme = useColorScheme();
+  const [onboardingCompleted, setOnboardingCompleted] = useState<boolean | null>(null);
+  const [firstAnalysisCompleted, setFirstAnalysisCompleted] = useState<boolean | null>(null);
+  const [checkingOnboarding, setCheckingOnboarding] = useState(true);
+  const [checkingFirstAnalysis, setCheckingFirstAnalysis] = useState(true);
+  
+  // Track if Realtime has successfully set values (to prevent polling from overriding)
+  const realtimeValuesSet = useRef({ onboarding: false, firstAnalysis: false });
+
+  // Check onboarding status when user is available
+  const checkOnboarding = useCallback(async () => {
+    console.log('🔍 [RootNavigator] checkOnboarding called');
+    console.log('👤 [RootNavigator] User:', { id: user?.id, email: user?.email });
+    
+    if (!user) {
+      console.log('⚠️ [RootNavigator] No user, clearing onboarding state');
+      setOnboardingCompleted(null);
+      setCheckingOnboarding(false);
+      realtimeValuesSet.current = { onboarding: false, firstAnalysis: false };
+      return;
+    }
+
+    try {
+      console.log('📊 [RootNavigator] Querying profiles table for user:', user.id);
+      const { data: rawData, error } = await supabase
+        .from('profiles')
+        .select('onboarding_completed, first_analysis_completed')
+        .eq('id', user.id)
+        .single();
+      
+      // BUGFIX: Handle case where .single() returns an array instead of object
+      const data = Array.isArray(rawData) ? rawData[0] : rawData;
+
+      if (error) {
+        console.error('❌ [RootNavigator] Error checking onboarding status:', {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+        });
+        // If profile doesn't exist yet, assume onboarding not completed
+        // But don't override if Realtime has already set the value
+        if (!realtimeValuesSet.current.onboarding) {
+          console.log('⚠️ [RootNavigator] Setting default values (false, false)');
+          setOnboardingCompleted(false);
+          setFirstAnalysisCompleted(false);
+        } else {
+          console.log('ℹ️ [RootNavigator] Keeping Realtime values, not overriding with defaults');
+        }
+      } else {
+        console.log('✅ [RootNavigator] Profile data retrieved:', {
+          onboarding_completed: data?.onboarding_completed,
+          onboarding_completed_type: typeof data?.onboarding_completed,
+          onboarding_completed_isNull: data?.onboarding_completed === null,
+          onboarding_completed_isUndefined: data?.onboarding_completed === undefined,
+          first_analysis_completed: data?.first_analysis_completed,
+          first_analysis_completed_type: typeof data?.first_analysis_completed,
+        });
+        console.log('📦 [RootNavigator] FULL data object:', JSON.stringify(data, null, 2));
+        
+        // FIXED: Properly handle null/undefined vs explicit boolean values
+        // - true = completed (allow through)
+        // - false = not completed (show onboarding)  
+        // - null/undefined = not completed (show onboarding) - this is the default for new users
+        // The verification step in OnboardingScreen ensures the value is ALWAYS true after completing
+        const pollingOnboarding = data?.onboarding_completed === true;
+        const pollingFirstAnalysis = data?.first_analysis_completed === true;
+        
+        console.log('🔍 [RootNavigator] Interpreted values:', {
+          pollingOnboarding,
+          pollingFirstAnalysis,
+          reasoning: `onboarding: ${data?.onboarding_completed} (${typeof data?.onboarding_completed}) -> ${pollingOnboarding}, firstAnalysis: ${data?.first_analysis_completed} -> ${pollingFirstAnalysis}`,
+        });
+        
+        // Only update if Realtime hasn't set this value, OR if polling has valid data
+        if (!realtimeValuesSet.current.onboarding || data?.onboarding_completed !== undefined) {
+          setOnboardingCompleted(pollingOnboarding);
+          console.log('📊 [RootNavigator] Set onboarding_completed from polling:', pollingOnboarding);
+        } else {
+          console.log('⏭️ [RootNavigator] Skipping onboarding update (Realtime value preserved)');
+        }
+        
+        if (!realtimeValuesSet.current.firstAnalysis || data?.first_analysis_completed !== undefined) {
+          setFirstAnalysisCompleted(pollingFirstAnalysis);
+          console.log('📊 [RootNavigator] Set first_analysis_completed from polling:', pollingFirstAnalysis);
+        } else {
+          console.log('⏭️ [RootNavigator] Skipping first_analysis update (Realtime value preserved)');
+        }
+        
+        console.log('🧭 [RootNavigator] Navigation decision:', {
+          onboarding_completed: pollingOnboarding,
+          first_analysis_completed: pollingFirstAnalysis,
+          nextScreen: !pollingOnboarding 
+            ? 'OnboardingScreen' 
+            : !pollingFirstAnalysis 
+            ? 'FirstAnalysisGuide' 
+            : 'MainStack',
+        });
+      }
+    } catch (error) {
+      console.error('❌ [RootNavigator] Exception in checkOnboarding:', error);
+      // Only set defaults if Realtime hasn't set values
+      if (!realtimeValuesSet.current.onboarding) {
+        setOnboardingCompleted(false);
+        setFirstAnalysisCompleted(false);
+      }
+    } finally {
+      setCheckingOnboarding(false);
+      setCheckingFirstAnalysis(false);
+      console.log('✅ [RootNavigator] checkOnboarding complete');
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!loading) {
+      if (!user) {
+        // If no user, immediately set checking states to false
+        setCheckingOnboarding(false);
+        setCheckingFirstAnalysis(false);
+        setOnboardingCompleted(null);
+        setFirstAnalysisCompleted(null);
+      } else {
+      checkOnboarding();
+      }
+    }
+  }, [user, loading, checkOnboarding]);
+
+  // Listen for profile changes to detect when onboarding is completed
+  // Realtime is now ENABLED on the profiles table
+  // This listener will receive UPDATE events when profile changes
+  useEffect(() => {
+    if (!user) {
+      console.log('⚠️ [RootNavigator] Realtime: No user, skipping subscription');
+      return;
+    }
+
+    console.log('📡 [RootNavigator] Realtime: Setting up subscription for user:', user.id);
+    console.log('✅ [RootNavigator] Realtime: Realtime is ENABLED on profiles table');
+
+    const channel = supabase
+      .channel('profile-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'profiles',
+          filter: `id=eq.${user.id}`,
+        },
+        (payload) => {
+          console.log('🔔 [RootNavigator] Realtime: Received UPDATE event!', {
+            old: payload.old,
+            new: payload.new,
+          });
+          
+          if (payload.new) {
+            if ('onboarding_completed' in payload.new) {
+              console.log('✅ [RootNavigator] Realtime: Setting onboarding_completed to:', payload.new.onboarding_completed);
+              setOnboardingCompleted(payload.new.onboarding_completed as boolean);
+              realtimeValuesSet.current.onboarding = true;
+            }
+            if ('first_analysis_completed' in payload.new) {
+              console.log('✅ [RootNavigator] Realtime: Setting first_analysis_completed to:', payload.new.first_analysis_completed);
+              setFirstAnalysisCompleted(payload.new.first_analysis_completed as boolean);
+              realtimeValuesSet.current.firstAnalysis = true;
+            }
+          }
+        }
+      )
+      .subscribe((status, err) => {
+        console.log('📡 [RootNavigator] Realtime: Subscription status:', status);
+        if (err) {
+          console.error('❌ [RootNavigator] Realtime: Subscription error:', err);
+        }
+        if (status === 'SUBSCRIBED') {
+          console.log('✅ [RootNavigator] Realtime: Successfully subscribed to profile-changes');
+        } else if (status === 'CHANNEL_ERROR') {
+          console.error('❌ [RootNavigator] Realtime: Channel error - realtime may not be enabled');
+        }
+      });
+
+    return () => {
+      console.log('🔌 [RootNavigator] Realtime: Unsubscribing from profile-changes');
+      supabase.removeChannel(channel);
+    };
+  }, [user]);
+
+  // Periodically check onboarding status as a fallback (in case realtime is delayed)
+  // Polling will STOP once Realtime has set the values (prevents conflict)
+  useEffect(() => {
+    if (!user || (onboardingCompleted && firstAnalysisCompleted)) {
+      if (onboardingCompleted && firstAnalysisCompleted) {
+        console.log('✅ [RootNavigator] Polling: Both onboarding and first analysis completed, stopping polling');
+      }
+      return;
+    }
+
+    // Stop polling if Realtime has already set the values
+    if (realtimeValuesSet.current.onboarding && realtimeValuesSet.current.firstAnalysis) {
+      console.log('✅ [RootNavigator] Polling: Realtime has set values, no need for polling');
+      return;
+    }
+
+    console.log('⏰ [RootNavigator] Polling: Starting periodic checks every 1 second');
+    console.log('📊 [RootNavigator] Polling: Current state:', { onboardingCompleted, firstAnalysisCompleted });
+    console.log('📊 [RootNavigator] Polling: Realtime flags:', realtimeValuesSet.current);
+    
+    const interval = setInterval(() => {
+      // Double-check before each poll - stop if Realtime has set values
+      if (realtimeValuesSet.current.onboarding && realtimeValuesSet.current.firstAnalysis) {
+        console.log('✅ [RootNavigator] Polling: Realtime has set values during polling, stopping');
+        clearInterval(interval);
+        return;
+      }
+      console.log('🔄 [RootNavigator] Polling: Periodic check triggered');
+      checkOnboarding();
+    }, 1000); // Check every 1 second while onboarding is not completed (faster for better UX)
+
+    return () => {
+      console.log('🔌 [RootNavigator] Polling: Stopping periodic checks');
+      clearInterval(interval);
+    };
+  }, [user, onboardingCompleted, firstAnalysisCompleted, checkOnboarding]);
 
   // Initialize push notifications and schedule task reminders when user logs in
   useEffect(() => {
-    if (user && !loading) {
+    if (user && !loading && onboardingCompleted && firstAnalysisCompleted) {
       initializePushNotifications(user.id)
         .then(() => {
           // Schedule task notifications after push token is registered
@@ -216,9 +447,14 @@ function RootNavigator() {
         console.error('Failed to initialize push notifications:', error);
       });
     }
-  }, [user, loading]);
+  }, [user, loading, onboardingCompleted, firstAnalysisCompleted]);
 
-  if (loading) {
+  if (loading || checkingOnboarding || checkingFirstAnalysis) {
+    console.log('⏳ [RootNavigator] Render: Showing loading screen', { 
+      loading, 
+      checkingOnboarding, 
+      checkingFirstAnalysis 
+    });
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colorScheme === 'dark' ? '#000' : '#fff' }]}>
         <ActivityIndicator size="large" color="#667eea" />
@@ -226,9 +462,51 @@ function RootNavigator() {
     );
   }
 
+  // Log final navigation decision
+  const navigationDecision = !user 
+    ? 'AuthStack (No user)'
+    : !onboardingCompleted 
+    ? 'OnboardingScreen'
+    : !firstAnalysisCompleted 
+    ? 'FirstAnalysisGuide'
+    : 'MainStack';
+  
+  console.log('🎯 [RootNavigator] Render: Navigation decision:', {
+    user: !!user,
+    onboardingCompleted,
+    firstAnalysisCompleted,
+    showing: navigationDecision,
+  });
+
   return (
     <NavigationContainer theme={colorScheme === 'dark' ? NavDarkTheme : NavDefaultTheme}>
-      {user ? <MainStack /> : <AuthStack />}
+      {user ? (
+        onboardingCompleted ? (
+          firstAnalysisCompleted ? (
+            <MainStack />
+          ) : (
+            <Stack.Navigator screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="FirstAnalysisGuide" component={FirstAnalysisGuideScreen} />
+              <Stack.Screen
+                name="Camera"
+                component={CameraScreen}
+                options={{ title: 'Take Photo', presentation: 'modal', headerShown: false }}
+              />
+              <Stack.Screen
+                name="FirstAnalysisCelebration"
+                component={FirstAnalysisCelebrationScreen}
+                options={{ title: 'Congratulations!', headerShown: false }}
+              />
+            </Stack.Navigator>
+          )
+        ) : (
+          <Stack.Navigator screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+          </Stack.Navigator>
+        )
+      ) : (
+        <AuthStack />
+      )}
     </NavigationContainer>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useAuth } from '@/lib/auth/context';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
+import { SubscriptionGate } from '@/components/auth/SubscriptionGate';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import Link from 'next/link';
@@ -183,7 +184,8 @@ export default function DashboardPage() {
 
   return (
     <ProtectedRoute>
-      <PageTransition>
+      <SubscriptionGate>
+        <PageTransition>
         <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-purple-50">
           {/* Header */}
           <motion.div
@@ -436,6 +438,7 @@ export default function DashboardPage() {
         </div>
       </div>
       </PageTransition>
+      </SubscriptionGate>
     </ProtectedRoute>
   );
 }

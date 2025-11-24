@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,11 +14,14 @@ import {
 } from 'react-native';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
+import { checkSubscriptionAndPrompt } from '../lib/utils/subscriptionCheck';
 import { scheduleTaskNotifications } from '../lib/notifications/scheduleNotifications';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
 import { areTasksSimilar } from '../lib/routines/taskNormalization';
 import { generateTaskWithAI, validateTaskName } from '../lib/ai/taskGeneration';
+import { useResponsive } from '../utils/useResponsive';
+import { responsiveBorderRadius } from '../utils/responsiveStyles';
 import {
   Clock,
   Plus,
@@ -28,7 +31,13 @@ import {
   Settings,
   Lock,
   ChevronDown,
+  Sparkles,
+  CheckCircle2,
 } from 'lucide-react-native';
+import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Badge } from '../components/ui/Badge';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
 type Task = {
@@ -50,12 +59,14 @@ type RoutineSet = {
 
 export default function RoutineCustomizationScreen({ route, navigation }: any) {
   const { user } = useAuth();
+  const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const routineId = route?.params?.routineId;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isPro, setIsPro] = useState(false);
+  const [hasSubscription, setHasSubscription] = useState(false);
   const [routineSets, setRoutineSets] = useState<RoutineSet[]>([]);
   const [selectedSet, setSelectedSet] = useState<string | null>(null);
   const [showTimePicker, setShowTimePicker] = useState<string | null>(null);
@@ -75,6 +86,7 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
   useEffect(() => {
     if (user) {
       checkProTier();
+      checkSubscriptionStatus();
       loadRoutines();
     }
   }, [user]);
@@ -93,6 +105,18 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
       setIsPro(data?.tier === 'pro');
     } catch (error) {
       console.error('Error checking subscription tier:', error);
+    }
+  };
+
+  const checkSubscriptionStatus = async () => {
+    if (!user) return;
+    try {
+      const { checkSubscription: checkSub } = await import('../lib/utils/subscriptionCheck');
+      const hasSub = await checkSub(user.id);
+      setHasSubscription(hasSub);
+    } catch (error) {
+      console.error('Error checking subscription:', error);
+      setHasSubscription(false);
     }
   };
 
@@ -927,6 +951,12 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
       return;
     }
 
+    // Check subscription before saving
+    const hasSubscription = await checkSubscriptionAndPrompt(navigation);
+    if (!hasSubscription) {
+      return;
+    }
+
     setSaving(true);
 
     try {
@@ -1047,6 +1077,12 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
   const createNewRoutineSet = async () => {
     if (!user) {
       Alert.alert('Error', 'User not authenticated');
+      return;
+    }
+
+    // Check subscription before creating routine
+    const hasSubscription = await checkSubscriptionAndPrompt(navigation);
+    if (!hasSubscription) {
       return;
     }
 
@@ -1172,6 +1208,437 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
     }
   };
 
+  const styles = useMemo(() => {
+    const rs = scaling.scale;
+    const rvs = scaling.verticalScale;
+    const rms = scaling.moderateScale;
+    
+    return StyleSheet.create({
+      container: {
+        flex: 1,
+      },
+      centerContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+      },
+      content: {
+        padding: rs(20),
+        paddingTop: insets.top + rvs(20),
+        paddingBottom: insets.bottom + rvs(40),
+      },
+      title: {
+        fontSize: rms(28),
+        fontWeight: '700',
+        marginBottom: rvs(24),
+      },
+      card: {
+        borderRadius: responsiveBorderRadius(16),
+        padding: rs(20),
+        marginBottom: rvs(20),
+        ...(Platform.OS === 'web'
+          ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
+          : {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: rvs(2) },
+              shadowOpacity: 0.1,
+              shadowRadius: rvs(4),
+              elevation: 3,
+            }),
+      },
+      proLockCard: {
+        borderRadius: responsiveBorderRadius(16),
+        padding: rs(40),
+        alignItems: 'center',
+        marginTop: rvs(40),
+      },
+      proLockTitle: {
+        fontSize: rms(24),
+        fontWeight: '700',
+        marginTop: rvs(16),
+        marginBottom: rvs(8),
+      },
+      proLockText: {
+        fontSize: rms(16),
+        textAlign: 'center',
+        lineHeight: rms(24),
+        marginBottom: rvs(24),
+      },
+      upgradeButton: {
+        paddingVertical: rvs(12),
+        paddingHorizontal: rs(24),
+        borderRadius: responsiveBorderRadius(12),
+      },
+      upgradeButtonText: {
+        color: '#fff',
+        fontSize: rms(16),
+        fontWeight: '600',
+      },
+      sectionTitle: {
+        fontSize: rms(18),
+        fontWeight: '700',
+        marginBottom: rvs(16),
+      },
+      setSelectorHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: rvs(12),
+      },
+      addSetButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: rvs(8),
+        paddingHorizontal: rs(12),
+        borderRadius: responsiveBorderRadius(8),
+        gap: rs(6),
+      },
+      addSetButtonText: {
+        color: '#fff',
+        fontSize: rms(14),
+        fontWeight: '600',
+      },
+      setScroll: {
+        marginHorizontal: rs(-20),
+        paddingHorizontal: rs(20),
+      },
+      setButton: {
+        paddingVertical: rvs(12),
+        paddingHorizontal: rs(20),
+        borderRadius: responsiveBorderRadius(12),
+        marginRight: rs(12),
+        borderWidth: 1,
+        minWidth: rs(100),
+        alignItems: 'center',
+      },
+      setButtonActive: {
+        borderWidth: 2.5,
+      },
+      setButtonText: {
+        fontSize: rms(14),
+        fontWeight: '600',
+      },
+      taskItem: {
+        padding: rs(16),
+        marginBottom: rvs(12),
+        borderRadius: responsiveBorderRadius(12),
+        borderWidth: 1,
+      },
+      taskHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: rvs(8),
+      },
+      taskHeaderActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: rs(8),
+      },
+      expandButton: {
+        padding: rs(6),
+        borderRadius: responsiveBorderRadius(6),
+      },
+      advancedSection: {
+        marginTop: rvs(12),
+        paddingTop: rvs(12),
+        borderTopWidth: 1,
+        borderTopColor: 'rgba(128, 128, 128, 0.15)',
+      },
+      taskName: {
+        fontSize: rms(16),
+        fontWeight: '600',
+        flex: 1,
+        lineHeight: rms(22),
+      },
+      deleteButton: {
+        padding: rs(6),
+        borderRadius: responsiveBorderRadius(6),
+      },
+      timePickerButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: rs(8),
+        paddingVertical: rvs(10),
+        paddingHorizontal: rs(12),
+        borderRadius: responsiveBorderRadius(8),
+        marginBottom: rvs(8),
+        borderWidth: 1,
+      },
+      timePickerText: {
+        fontSize: rms(14),
+        fontWeight: '500',
+      },
+      frequencyContainer: {
+        marginBottom: rvs(12),
+      },
+      frequencyLabel: {
+        fontSize: rms(14),
+        marginBottom: rvs(8),
+      },
+      frequencyButtons: {
+        flexDirection: 'row',
+        gap: rs(8),
+        flexWrap: 'wrap',
+      },
+      frequencyButton: {
+        paddingVertical: rvs(10),
+        paddingHorizontal: rs(16),
+        borderRadius: responsiveBorderRadius(10),
+        borderWidth: 1.5,
+        minWidth: rs(90),
+        alignItems: 'center',
+        flexDirection: 'row',
+        justifyContent: 'center',
+      },
+      frequencyButtonActive: {
+        borderWidth: 2,
+      },
+      frequencyButtonText: {
+        fontSize: rms(13),
+        fontWeight: '600',
+      },
+      optionalContainer: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingTop: rvs(8),
+      },
+      optionalLabel: {
+        fontSize: rms(14),
+      },
+      optionalSubtext: {
+        fontSize: rms(12),
+      },
+      addTaskForm: {
+        marginTop: rvs(16),
+        padding: rs(16),
+        borderRadius: responsiveBorderRadius(12),
+      },
+      taskInput: {
+        padding: rvs(12),
+        borderRadius: responsiveBorderRadius(8),
+        marginBottom: rvs(12),
+        fontSize: rms(16),
+      },
+      addTaskActions: {
+        flexDirection: 'row',
+        gap: rs(8),
+      },
+      addTaskButton: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: rvs(12),
+        borderRadius: responsiveBorderRadius(8),
+        gap: rs(8),
+      },
+      addTaskButtonText: {
+        color: '#fff',
+        fontSize: rms(14),
+        fontWeight: '600',
+      },
+      cancelTaskButton: {
+        flex: 1,
+        paddingVertical: rvs(12),
+        borderRadius: responsiveBorderRadius(8),
+        borderWidth: 2,
+        alignItems: 'center',
+      },
+      cancelTaskButtonText: {
+        fontSize: rms(14),
+        fontWeight: '600',
+      },
+      generatingText: {
+        fontSize: rms(12),
+        marginTop: rvs(8),
+        textAlign: 'center',
+        fontStyle: 'italic',
+      },
+      saveButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: rvs(14),
+        borderRadius: responsiveBorderRadius(12),
+        marginTop: rvs(20),
+        gap: rs(8),
+      },
+      saveButtonText: {
+        color: '#fff',
+        fontSize: rms(16),
+        fontWeight: '600',
+      },
+      modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: rs(20),
+      },
+      modalContent: {
+        width: '100%',
+        maxWidth: rs(400),
+        borderRadius: responsiveBorderRadius(16),
+        padding: rs(24),
+        ...(Platform.OS === 'web'
+          ? { boxShadow: '0 4px 6px rgba(0, 0, 0, 0.3)' }
+          : {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: rvs(4) },
+              shadowOpacity: 0.3,
+              shadowRadius: rvs(8),
+              elevation: 10,
+            }),
+      },
+      modalTitle: {
+        fontSize: rms(24),
+        fontWeight: '700',
+        marginBottom: rvs(8),
+      },
+      modalSubtitle: {
+        fontSize: rms(14),
+        marginBottom: rvs(20),
+        lineHeight: rms(20),
+      },
+      modalLabel: {
+        fontSize: rms(16),
+        fontWeight: '600',
+        marginBottom: rvs(4),
+      },
+      modalRoutineTypeButtons: {
+        flexDirection: 'row',
+        gap: rs(12),
+        marginBottom: rvs(16),
+      },
+      modalRoutineTypeButton: {
+        flex: 1,
+        paddingVertical: rvs(14),
+        paddingHorizontal: rs(16),
+        borderRadius: responsiveBorderRadius(10),
+        borderWidth: 2,
+        alignItems: 'center',
+      },
+      modalRoutineTypeButtonActive: {
+        borderWidth: 2,
+      },
+      modalRoutineTypeButtonText: {
+        fontSize: rms(16),
+        fontWeight: '600',
+      },
+      modalInput: {
+        padding: rvs(12),
+        borderRadius: responsiveBorderRadius(8),
+        marginBottom: rvs(20),
+        fontSize: rms(16),
+        borderWidth: 1,
+      },
+      modalActions: {
+        flexDirection: 'row',
+        gap: rs(12),
+      },
+      modalCancelButton: {
+        flex: 1,
+        paddingVertical: rvs(12),
+        borderRadius: responsiveBorderRadius(8),
+        borderWidth: 1,
+        alignItems: 'center',
+      },
+      modalCancelButtonText: {
+        fontSize: rms(14),
+        fontWeight: '600',
+      },
+      scheduleTypeContainer: {
+        flexDirection: 'row',
+        gap: rs(8),
+        marginTop: rvs(8),
+        marginBottom: rvs(16),
+      },
+      scheduleTypeButton: {
+        flex: 1,
+        paddingVertical: rvs(10),
+        paddingHorizontal: rs(12),
+        borderRadius: responsiveBorderRadius(8),
+        borderWidth: 1,
+        alignItems: 'center',
+      },
+      scheduleTypeButtonText: {
+        fontSize: rms(14),
+        fontWeight: '600',
+      },
+      daysSelectorContainer: {
+        marginTop: rvs(8),
+        marginBottom: rvs(16),
+      },
+      daysRow: {
+        flexDirection: 'row',
+        gap: rs(8),
+        marginBottom: rvs(12),
+        justifyContent: 'space-between',
+      },
+      dayButton: {
+        width: rs(40),
+        height: rs(40),
+        borderRadius: rs(20),
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+      },
+      dayButtonText: {
+        fontSize: rms(12),
+        fontWeight: '600',
+      },
+      presetButtonsRow: {
+        flexDirection: 'row',
+        gap: rs(8),
+      },
+      presetButton: {
+        flex: 1,
+        paddingVertical: rvs(8),
+        paddingHorizontal: rs(12),
+        borderRadius: responsiveBorderRadius(8),
+        borderWidth: 1,
+        alignItems: 'center',
+      },
+      presetButtonText: {
+        fontSize: rms(12),
+        fontWeight: '600',
+      },
+      modalCreateButton: {
+        flex: 1,
+        paddingVertical: rvs(12),
+        borderRadius: responsiveBorderRadius(8),
+        alignItems: 'center',
+      },
+      modalCreateButtonText: {
+        color: '#fff',
+        fontSize: rms(14),
+        fontWeight: '600',
+      },
+      emptyTasksContainer: {
+        padding: rs(40),
+        alignItems: 'center',
+        borderRadius: responsiveBorderRadius(12),
+        marginTop: rvs(8),
+      },
+      emptyTasksIcon: {
+        fontSize: rms(48),
+        marginBottom: rvs(12),
+      },
+      emptyTasksTitle: {
+        fontSize: rms(18),
+        fontWeight: '700',
+        marginBottom: rvs(8),
+      },
+      emptyTasksText: {
+        fontSize: rms(14),
+        textAlign: 'center',
+        lineHeight: rms(20),
+      },
+    });
+  }, [scaling, insets.top, insets.bottom]);
+
   if (loading) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
@@ -1180,35 +1647,10 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
     );
   }
 
-  if (!isPro) {
-    return (
-      <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-        <View style={styles.content}>
-          <View style={[styles.proLockCard, { backgroundColor: theme.colors.card }]}>
-            <Lock size={48} color={theme.colors.primary} />
-            <Text style={[styles.proLockTitle, { color: theme.colors.text }]}>
-              Pro Feature
-            </Text>
-            <Text style={[styles.proLockText, { color: theme.colors.textSecondary }]}>
-              Routine customization is available for Pro tier subscribers. Upgrade to customize task times,
-              add custom tasks, and create multiple routine sets.
-            </Text>
-            <TouchableOpacity
-              style={[styles.upgradeButton, { backgroundColor: theme.colors.primary }]}
-              onPress={() => navigation.navigate('Subscription')}
-            >
-              <Text style={styles.upgradeButtonText}>Upgrade to Pro</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </ScrollView>
-    );
-  }
-
   const currentSet = routineSets.find((s) => s.id === selectedSet);
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={styles.content}>
         <Text style={[styles.title, { color: theme.colors.text }]}>Customize Routines</Text>
 
@@ -1217,9 +1659,16 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
           <View style={styles.setSelectorHeader}>
             <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Routine Sets</Text>
             <TouchableOpacity
-              style={[styles.addSetButton, { backgroundColor: theme.colors.primary }]}
-              onPress={() => setShowNewRoutineModal(true)}
+              style={[styles.addSetButton, { backgroundColor: hasSubscription ? theme.colors.primary : theme.colors.textSecondary, opacity: hasSubscription ? 1 : 0.6 }]}
+              onPress={async () => {
+                if (!hasSubscription) {
+                  await checkSubscriptionAndPrompt(navigation);
+                  return;
+                }
+                setShowNewRoutineModal(true);
+              }}
             >
+              {!hasSubscription && <Lock size={14} color="#fff" style={{ marginRight: 4 }} />}
               <Plus size={18} color="#fff" />
               <Text style={styles.addSetButtonText}>New Set</Text>
             </TouchableOpacity>
@@ -1262,70 +1711,98 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
               Tasks - {currentSet.name}
             </Text>
 
-            {currentSet.tasks.map((task, index) => {
-              const taskKey = `${task.name}-${index}`;
-              const isExpanded = expandedTasks.has(taskKey);
-              
-              return (
-                <View key={index} style={[styles.taskItem, { backgroundColor: theme.colors.background }]}>
-                  <View style={styles.taskHeader}>
-                    <Text style={[styles.taskName, { color: theme.colors.text }]}>{task.name}</Text>
-                    <View style={styles.taskHeaderActions}>
-                      {task.is_custom && (
+            {currentSet.tasks.length === 0 ? (
+              <EmptyState
+                icon="📋"
+                title="No tasks yet"
+                description="Add your first task to get started with this routine"
+                style={{ paddingVertical: 32 }}
+              />
+            ) : (
+              currentSet.tasks.map((task, index) => {
+                const taskKey = `${task.name}-${index}`;
+                const isExpanded = expandedTasks.has(taskKey);
+                
+                return (
+                  <Card key={index} variant="outlined" padding="md" style={{ marginBottom: scaling.verticalScale(12) }}>
+                    <View style={styles.taskHeader}>
+                      <View style={{ flex: 1, marginRight: scaling.scale(12) }}>
+                        <Text style={[styles.taskName, { color: theme.colors.text }]}>{task.name}</Text>
+                        {task.scheduled_time && (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: scaling.verticalScale(4), gap: scaling.scale(6) }}>
+                            <Clock size={14} color={theme.colors.textSecondary} />
+                            <Text style={{ fontSize: scaling.moderateScale(12), color: theme.colors.textSecondary }}>
+                              {task.scheduled_time}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      <View style={styles.taskHeaderActions}>
+                        {task.optional && (
+                          <Badge variant="neutral" size="sm" style={{ marginRight: scaling.scale(4) }}>
+                            Optional
+                          </Badge>
+                        )}
+                        {task.is_custom && (
+                          <TouchableOpacity
+                            onPress={() => removeTask(task.name)}
+                            style={[styles.deleteButton, { backgroundColor: theme.colors.notificationLight }]}
+                            activeOpacity={0.7}
+                          >
+                            <Trash2 size={16} color={theme.colors.notification} />
+                          </TouchableOpacity>
+                        )}
                         <TouchableOpacity
-                          onPress={() => removeTask(task.name)}
-                          style={styles.deleteButton}
+                          onPress={() => {
+                            const newExpanded = new Set(expandedTasks);
+                            if (isExpanded) {
+                              newExpanded.delete(taskKey);
+                            } else {
+                              newExpanded.add(taskKey);
+                            }
+                            setExpandedTasks(newExpanded);
+                          }}
+                          style={[styles.expandButton, { backgroundColor: theme.colors.backgroundSecondary }]}
+                          activeOpacity={0.7}
                         >
-                          <Trash2 size={18} color={theme.colors.notification} />
+                          <ChevronDown 
+                            size={18} 
+                            color={theme.colors.textSecondary}
+                            style={{ transform: [{ rotate: isExpanded ? '180deg' : '0deg' }] }}
+                          />
                         </TouchableOpacity>
-                      )}
-                      <TouchableOpacity
-                        onPress={() => {
-                          const newExpanded = new Set(expandedTasks);
-                          if (isExpanded) {
-                            newExpanded.delete(taskKey);
-                          } else {
-                            newExpanded.add(taskKey);
-                          }
-                          setExpandedTasks(newExpanded);
-                        }}
-                        style={styles.expandButton}
-                      >
-                        <ChevronDown 
-                          size={18} 
-                          color={theme.colors.textSecondary}
-                          style={{ transform: [{ rotate: isExpanded ? '180deg' : '0deg' }] }}
-                        />
-                      </TouchableOpacity>
+                      </View>
                     </View>
-                  </View>
 
-                  {/* Time Picker - Always visible */}
-                  <TouchableOpacity
-                    style={styles.timePickerButton}
-                    onPress={() => {
-                      if (task.scheduled_time) {
-                        const [hours, minutes] = task.scheduled_time.split(':');
-                        const date = new Date();
-                        date.setHours(parseInt(hours), parseInt(minutes));
-                        setTimePickerValue(date);
-                      }
-                      setShowTimePicker(task.name);
-                    }}
-                  >
-                    <Clock size={18} color={theme.colors.primary} />
-                    <Text style={[styles.timePickerText, { color: theme.colors.text }]}>
-                      {task.scheduled_time || 'Set time'}
-                    </Text>
-                  </TouchableOpacity>
+                    {/* Time Picker - Only show in expanded view */}
+                    {isExpanded && (
+                      <TouchableOpacity
+                        style={[styles.timePickerButton, { backgroundColor: theme.colors.backgroundSecondary, borderColor: theme.colors.border }]}
+                        onPress={() => {
+                          if (task.scheduled_time) {
+                            const [hours, minutes] = task.scheduled_time.split(':');
+                            const date = new Date();
+                            date.setHours(parseInt(hours), parseInt(minutes));
+                            setTimePickerValue(date);
+                          }
+                          setShowTimePicker(task.name);
+                        }}
+                        activeOpacity={0.7}
+                      >
+                        <Clock size={18} color={theme.colors.primary} />
+                        <Text style={[styles.timePickerText, { color: task.scheduled_time ? theme.colors.text : theme.colors.textSecondary }]}>
+                          {task.scheduled_time || 'Set time'}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
 
                   {/* Advanced Options - Collapsible */}
                   {isExpanded && (
                     <View style={styles.advancedSection}>
                       {/* Frequency Selector */}
                       <View style={styles.frequencyContainer}>
-                        <Text style={[styles.frequencyLabel, { color: theme.colors.textSecondary }]}>
-                          Frequency:
+                        <Text style={[styles.frequencyLabel, { color: theme.colors.text, fontWeight: '600' }]}>
+                          Frequency
                         </Text>
                         <View style={styles.frequencyButtons}>
                           {(['daily', 'every_other_day', 'weekly'] as const).map((freq) => (
@@ -1335,12 +1812,16 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
                                 styles.frequencyButton,
                                 task.frequency === freq && styles.frequencyButtonActive,
                                 { 
-                                  backgroundColor: theme.colors.background,
+                                  backgroundColor: task.frequency === freq ? theme.colors.primaryLight + '20' : theme.colors.backgroundSecondary,
                                   borderColor: task.frequency === freq ? theme.colors.primary : theme.colors.border,
                                 },
                               ]}
                               onPress={() => updateTaskFrequency(task.name, freq)}
+                              activeOpacity={0.7}
                             >
+                              {task.frequency === freq && (
+                                <CheckCircle2 size={14} color={theme.colors.primary} style={{ marginRight: scaling.scale(4) }} />
+                              )}
                               <Text
                                 style={[
                                   styles.frequencyButtonText,
@@ -1361,20 +1842,27 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
 
                       {/* Optional Toggle */}
                       <View style={styles.optionalContainer}>
-                        <Text style={[styles.optionalLabel, { color: theme.colors.textSecondary }]}>
-                          Optional:
-                        </Text>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.optionalLabel, { color: theme.colors.text, fontWeight: '600' }]}>
+                            Optional Task
+                          </Text>
+                          <Text style={[styles.optionalSubtext, { color: theme.colors.textSecondary, fontSize: scaling.moderateScale(12), marginTop: scaling.verticalScale(2) }]}>
+                            Mark as optional if this task is not required daily
+                          </Text>
+                        </View>
                         <Switch
                           value={task.optional || false}
                           onValueChange={() => toggleTaskOptional(task.name)}
-                          trackColor={{ false: '#767577', true: theme.colors.primary }}
+                          trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+                          thumbColor="#fff"
                         />
                       </View>
                     </View>
                   )}
-                </View>
+                  </Card>
               );
-            })}
+              })
+            )}
 
             {/* Add Custom Task */}
             {showAddTask ? (
@@ -1434,31 +1922,34 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
               </View>
             ) : (
               <TouchableOpacity
-                style={[styles.addTaskButton, { backgroundColor: theme.colors.background }]}
+                style={[styles.addTaskButton, { backgroundColor: theme.colors.backgroundSecondary, borderWidth: 2, borderColor: theme.colors.primary, borderStyle: 'dashed' }]}
                 onPress={() => setShowAddTask(true)}
+                activeOpacity={0.7}
               >
-                <Plus size={18} color={theme.colors.primary} />
-                <Text style={[styles.addTaskButtonText, { color: theme.colors.primary }]}>
+                <View style={{ backgroundColor: theme.colors.primaryLight + '20', borderRadius: responsiveBorderRadius(8), padding: scaling.scale(8), marginRight: scaling.scale(8) }}>
+                  <Plus size={20} color={theme.colors.primary} />
+                </View>
+                <Text style={[styles.addTaskButtonText, { color: theme.colors.primary, fontWeight: '600' }]}>
                   Add Custom Task
                 </Text>
               </TouchableOpacity>
             )}
 
             {/* Save Button */}
-            <TouchableOpacity
-              style={[styles.saveButton, { backgroundColor: theme.colors.primary }]}
+            <Button
               onPress={saveCustomizations}
+              variant="primary"
+              size="lg"
+              loading={saving}
               disabled={saving}
+              fullWidth
+              style={{ marginTop: scaling.verticalScale(24) }}
             >
-              {saving ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <>
-                  <Save size={20} color="#fff" />
-                  <Text style={styles.saveButtonText}>Save Customizations</Text>
-                </>
-              )}
-            </TouchableOpacity>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaling.scale(8) }}>
+                <Save size={20} color="#fff" />
+                <Text style={{ color: '#fff', fontSize: scaling.moderateScale(16), fontWeight: '600' }}>Save Customizations</Text>
+              </View>
+            </Button>
           </View>
         )}
 
@@ -1683,387 +2174,5 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  content: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    marginBottom: 24,
-  },
-  card: {
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-      : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.1,
-          shadowRadius: 4,
-          elevation: 3,
-        }),
-  },
-  proLockCard: {
-    borderRadius: 16,
-    padding: 40,
-    alignItems: 'center',
-    marginTop: 40,
-  },
-  proLockTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  proLockText: {
-    fontSize: 16,
-    textAlign: 'center',
-    lineHeight: 24,
-    marginBottom: 24,
-  },
-  upgradeButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-  },
-  upgradeButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 16,
-  },
-  setSelectorHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  addSetButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    gap: 6,
-  },
-  addSetButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  setScroll: {
-    marginHorizontal: -20,
-    paddingHorizontal: 20,
-  },
-  setButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    marginRight: 8,
-  },
-  setButtonActive: {
-    borderWidth: 2,
-    borderColor: '#667eea', // Will be overridden by inline style
-  },
-  setButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  taskItem: {
-    padding: 16,
-    marginBottom: 16,
-    borderRadius: 12,
-  },
-  taskHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  taskHeaderActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  expandButton: {
-    padding: 4,
-  },
-  advancedSection: {
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(128, 128, 128, 0.2)',
-  },
-  taskName: {
-    fontSize: 16,
-    fontWeight: '600',
-    flex: 1,
-  },
-  deleteButton: {
-    padding: 4,
-  },
-  timePickerButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 8,
-    marginBottom: 12,
-  },
-  timePickerText: {
-    fontSize: 14,
-  },
-  frequencyContainer: {
-    marginBottom: 12,
-  },
-  frequencyLabel: {
-    fontSize: 14,
-    marginBottom: 8,
-  },
-  frequencyButtons: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  frequencyButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-  },
-  frequencyButtonActive: {
-    borderWidth: 2,
-  },
-  frequencyButtonText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  optionalContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  optionalLabel: {
-    fontSize: 14,
-  },
-  addTaskForm: {
-    marginTop: 16,
-    padding: 16,
-    borderRadius: 12,
-  },
-  taskInput: {
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 12,
-    fontSize: 16,
-  },
-  addTaskActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  addTaskButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 8,
-    gap: 8,
-  },
-  addTaskButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  cancelTaskButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    borderWidth: 2,
-    alignItems: 'center',
-  },
-  cancelTaskButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  generatingText: {
-    fontSize: 12,
-    marginTop: 8,
-    textAlign: 'center',
-    fontStyle: 'italic',
-  },
-  saveButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 12,
-    marginTop: 20,
-    gap: 8,
-  },
-  saveButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  modalContent: {
-    width: '100%',
-    maxWidth: 400,
-    borderRadius: 16,
-    padding: 24,
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 4px 6px rgba(0, 0, 0, 0.3)' }
-      : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.3,
-          shadowRadius: 8,
-          elevation: 10,
-        }),
-  },
-  modalTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    marginBottom: 8,
-  },
-  modalSubtitle: {
-    fontSize: 14,
-    marginBottom: 20,
-    lineHeight: 20,
-  },
-  modalLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  modalRoutineTypeButtons: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 16,
-  },
-  modalRoutineTypeButton: {
-    flex: 1,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    borderWidth: 2,
-    alignItems: 'center',
-  },
-  modalRoutineTypeButtonActive: {
-    borderWidth: 2,
-  },
-  modalRoutineTypeButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  modalInput: {
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 20,
-    fontSize: 16,
-    borderWidth: 1,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  modalCancelButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  modalCancelButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  scheduleTypeContainer: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 8,
-    marginBottom: 16,
-  },
-  scheduleTypeButton: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  scheduleTypeButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  daysSelectorContainer: {
-    marginTop: 8,
-    marginBottom: 16,
-  },
-  daysRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 12,
-    justifyContent: 'space-between',
-  },
-  dayButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dayButtonText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  presetButtonsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  presetButton: {
-    flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  presetButtonText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  modalCreateButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  modalCreateButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-});
+// Styles moved to useMemo inside component - see useMemo block before return statements
 

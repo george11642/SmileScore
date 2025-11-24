@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
@@ -10,7 +10,7 @@ import { createClient } from '@/lib/supabase/client';
  * When the web app is opened with access_token and refresh_token in URL params,
  * this component will sync the session and redirect to the dashboard.
  */
-export function SessionSync() {
+function SessionSyncContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = createClient();
@@ -46,5 +46,13 @@ export function SessionSync() {
   }, [searchParams, router, supabase]);
 
   return null; // This component doesn't render anything
+}
+
+export function SessionSync() {
+  return (
+    <Suspense fallback={null}>
+      <SessionSyncContent />
+    </Suspense>
+  );
 }
 

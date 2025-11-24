@@ -1,0 +1,32 @@
+{
+  "cli": {
+    "version": ">= 5.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "ios": {
+        "simulator": true
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_REVENUECAT_API_KEY_IOS": "appl_sNtFBQqgMtmgPNsqXmYQOQcWQBj",
+        "EXPO_PUBLIC_REVENUECAT_API_KEY_ANDROID": "goog_PSMVDHrQMuMUCgmPyyDhfynxsbS"
+      }
+    },
+    "production": {
+      "env": {
+        "EXPO_PUBLIC_REVENUECAT_API_KEY_IOS": "appl_sNtFBQqgMtmgPNsqXmYQOQcWQBj",
+        "EXPO_PUBLIC_REVENUECAT_API_KEY_ANDROID": "goog_PSMVDHrQMuMUCgmPyyDhfynxsbS"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
+

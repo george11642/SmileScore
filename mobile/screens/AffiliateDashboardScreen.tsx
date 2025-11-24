@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,11 +9,15 @@ import {
   Platform,
   Share,
   Alert,
+  TextInput,
+  Linking,
 } from 'react-native';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
+import { useResponsive } from '../utils/useResponsive';
+import { responsiveBorderRadius } from '../utils/responsiveStyles';
 import {
   Users,
   DollarSign,
@@ -24,6 +28,7 @@ import {
   Calendar,
   CheckCircle,
   Clock,
+  ExternalLink,
 } from 'lucide-react-native';
 import QRCode from 'react-native-qrcode-svg';
 
@@ -47,6 +52,7 @@ type MonthlyEarning = {
 
 export default function AffiliateDashboardScreen() {
   const { user } = useAuth();
+  const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const [loading, setLoading] = useState(true);
@@ -54,6 +60,8 @@ export default function AffiliateDashboardScreen() {
   const [monthlyEarnings, setMonthlyEarnings] = useState<MonthlyEarning[]>([]);
   const [referralUrl, setReferralUrl] = useState('');
   const [hasActiveSubscription, setHasActiveSubscription] = useState(false);
+  const [enteredReferralCode, setEnteredReferralCode] = useState('');
+  const [applyingCode, setApplyingCode] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -161,6 +169,7 @@ export default function AffiliateDashboardScreen() {
       // Calculate monthly breakdown
       const monthlyMap: Record<string, { earnings: number; paid: number; pending: number }> = {};
       earnings?.forEach((earning) => {
+        if (!earning.created_at) return; // Skip earnings without dates
         const month = new Date(earning.created_at).toLocaleDateString('en-US', {
           year: 'numeric',
           month: 'short',
@@ -227,6 +236,50 @@ export default function AffiliateDashboardScreen() {
     }
   };
 
+  const applyReferralCode = async () => {
+    if (!enteredReferralCode.trim() || !user) return;
+    
+    setApplyingCode(true);
+    try {
+      // Check if the referral code exists
+      const { data: affiliate } = await supabase
+        .from('affiliates')
+        .select('user_id')
+        .eq('referral_code', enteredReferralCode.trim().toUpperCase())
+        .single();
+
+      if (!affiliate) {
+        Alert.alert('Invalid Code', 'The referral code you entered is not valid.');
+        setApplyingCode(false);
+        return;
+      }
+
+      if (affiliate.user_id === user.id) {
+        Alert.alert('Invalid Code', 'You cannot use your own referral code.');
+        setApplyingCode(false);
+        return;
+      }
+
+      // Update user's profile with the referral code
+      const { error } = await supabase
+        .from('profiles')
+        .update({ referred_by: affiliate.user_id })
+        .eq('id', user.id);
+
+      if (error) {
+        throw error;
+      }
+
+      Alert.alert('Success!', 'Referral code applied successfully.');
+      setEnteredReferralCode('');
+    } catch (error) {
+      console.error('Error applying referral code:', error);
+      Alert.alert('Error', 'Failed to apply referral code. Please try again.');
+    } finally {
+      setApplyingCode(false);
+    }
+  };
+
   const getTierLabel = (tier: string) => {
     switch (tier) {
       case 'tier_3':
@@ -237,6 +290,319 @@ export default function AffiliateDashboardScreen() {
         return 'Base (20%)';
     }
   };
+
+  // Create scaling shortcuts for use in JSX
+  const rs = scaling.scale;
+  const rvs = scaling.verticalScale;
+  const rms = scaling.moderateScale;
+
+  const styles = useMemo(() => {
+    
+    return StyleSheet.create({
+      container: {
+        flex: 1,
+      },
+      centerContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+      },
+      content: {
+        padding: rs(20),
+        paddingBottom: insets.bottom + rvs(40),
+        paddingTop: insets.top + rvs(20),
+      },
+      title: {
+        fontSize: rms(28),
+        fontWeight: '700',
+        marginBottom: rvs(24),
+      },
+      card: {
+        borderRadius: responsiveBorderRadius(20),
+        padding: rs(24),
+        marginBottom: rvs(24),
+        borderWidth: 1,
+        ...(Platform.OS === 'web'
+          ? { boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)' }
+          : {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: rvs(4) },
+              shadowOpacity: 0.08,
+              shadowRadius: rvs(12),
+              elevation: 5,
+            }),
+      },
+      sectionTitle: {
+        fontSize: rms(18),
+        fontWeight: '700',
+        marginBottom: rvs(16),
+      },
+      statsGrid: {
+        flexDirection: 'row',
+        justifyContent: 'space-around',
+      },
+      statItem: {
+        alignItems: 'center',
+        flex: 1,
+      },
+      statValue: {
+        fontSize: rms(24),
+        fontWeight: '700',
+        marginTop: rvs(8),
+        marginBottom: rvs(4),
+      },
+      statLabel: {
+        fontSize: rms(12),
+        textAlign: 'center',
+      },
+      earningsSummary: {
+        gap: rvs(16),
+      },
+      earningItem: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingBottom: rvs(12),
+        borderBottomWidth: 1,
+      },
+      earningStatus: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: rs(6),
+      },
+      earningLabel: {
+        fontSize: rms(14),
+      },
+      earningValue: {
+        fontSize: rms(18),
+        fontWeight: '700',
+      },
+      monthlySection: {
+        marginTop: rvs(20),
+        paddingTop: rvs(20),
+        borderTopWidth: 1,
+      },
+      subsectionTitle: {
+        fontSize: rms(16),
+        fontWeight: '600',
+        marginBottom: rvs(12),
+      },
+      monthlyItem: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingVertical: rvs(12),
+        borderBottomWidth: 1,
+      },
+      monthLabel: {
+        fontSize: rms(14),
+        fontWeight: '600',
+        marginBottom: rvs(4),
+      },
+      monthEarnings: {
+        fontSize: rms(12),
+      },
+      monthStatus: {
+        alignItems: 'flex-end',
+      },
+      monthPaid: {
+        fontSize: rms(12),
+        fontWeight: '600',
+        marginBottom: rvs(2),
+      },
+      monthPending: {
+        fontSize: rms(12),
+        fontWeight: '600',
+      },
+      referralCodeSection: {
+        marginBottom: rvs(20),
+      },
+      referralLabel: {
+        fontSize: rms(14),
+        marginBottom: rvs(8),
+      },
+      referralCodeContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: rs(12),
+      },
+      referralCode: {
+        flex: 1,
+        fontSize: rms(18),
+        fontWeight: '700',
+        letterSpacing: 2,
+        padding: rvs(14),
+        borderRadius: responsiveBorderRadius(12),
+        textAlign: 'center',
+        borderWidth: 1,
+      },
+      referralCodeInput: {
+        flex: 1,
+        fontSize: rms(18),
+        fontWeight: '600',
+        letterSpacing: 1,
+        padding: rvs(14),
+        borderRadius: responsiveBorderRadius(12),
+        textAlign: 'center',
+        borderWidth: 1.5,
+      },
+      copyButton: {
+        padding: rvs(14),
+        borderRadius: responsiveBorderRadius(12),
+        borderWidth: 1,
+        ...(Platform.OS === 'web' ? {
+          boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)',
+        } : {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: rvs(2) },
+          shadowOpacity: 0.1,
+          shadowRadius: rvs(4),
+          elevation: 3,
+        }),
+      },
+      referralUrlSection: {
+        marginBottom: rvs(20),
+      },
+      referralUrlContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: rs(12),
+      },
+      referralUrl: {
+        flex: 1,
+        fontSize: rms(13),
+        padding: rvs(14),
+        borderRadius: responsiveBorderRadius(12),
+        borderWidth: 1,
+      },
+      shareButton: {
+        padding: rvs(14),
+        borderRadius: responsiveBorderRadius(12),
+        ...(Platform.OS === 'web' ? {
+          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+        } : {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: rvs(2) },
+          shadowOpacity: 0.15,
+          shadowRadius: rvs(8),
+          elevation: 4,
+        }),
+      },
+      qrSection: {
+        alignItems: 'center',
+        marginBottom: rvs(20),
+        paddingTop: rvs(20),
+        borderTopWidth: 1,
+      },
+      qrContainer: {
+        padding: rs(20),
+        borderRadius: responsiveBorderRadius(16),
+        marginVertical: rvs(16),
+        borderWidth: 1,
+        ...(Platform.OS === 'web' ? {
+          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
+        } : {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: rvs(4) },
+          shadowOpacity: 0.1,
+          shadowRadius: rvs(12),
+          elevation: 5,
+        }),
+      },
+      qrHint: {
+        fontSize: rms(12),
+        textAlign: 'center',
+        marginTop: rvs(8),
+      },
+      explainerSection: {
+        marginTop: rvs(20),
+        paddingTop: rvs(20),
+        borderTopWidth: 1,
+      },
+      explainerTitle: {
+        fontSize: rms(16),
+        fontWeight: '600',
+        marginBottom: rvs(8),
+      },
+      explainerText: {
+        fontSize: rms(14),
+        lineHeight: rms(20),
+      },
+      payoutText: {
+        fontSize: rms(14),
+        lineHeight: rms(20),
+        marginBottom: rvs(12),
+      },
+      payoutAlert: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: rs(8),
+        padding: rvs(14),
+        borderRadius: responsiveBorderRadius(12),
+        borderWidth: 1,
+      },
+      payoutAlertText: {
+        fontSize: rms(14),
+        fontWeight: '500',
+        flex: 1,
+      },
+      emptyText: {
+        textAlign: 'center',
+        fontSize: rms(16),
+        padding: rs(40),
+      },
+      button: {
+        paddingVertical: rvs(12),
+        paddingHorizontal: rs(24),
+        borderRadius: responsiveBorderRadius(12),
+        alignItems: 'center',
+        marginTop: rvs(16),
+      },
+      buttonText: {
+        color: '#fff',
+        fontSize: rms(16),
+        fontWeight: '600',
+      },
+      webDashboardSection: {
+        marginTop: rvs(20),
+        paddingTop: rvs(20),
+        borderTopWidth: 1,
+      },
+      webDashboardTitle: {
+        fontSize: rms(16),
+        fontWeight: '600',
+        marginBottom: rvs(8),
+      },
+      webDashboardText: {
+        fontSize: rms(14),
+        lineHeight: rms(20),
+        marginBottom: rvs(16),
+      },
+      webDashboardButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: rs(8),
+        paddingVertical: rvs(14),
+        paddingHorizontal: rs(20),
+        borderRadius: responsiveBorderRadius(12),
+        ...(Platform.OS === 'web' ? {
+          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+        } : {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: rvs(4) },
+          shadowOpacity: 0.15,
+          shadowRadius: rvs(12),
+          elevation: 5,
+        }),
+      },
+      webDashboardButtonText: {
+        color: '#fff',
+        fontSize: rms(16),
+        fontWeight: '600',
+      },
+    });
+  }, [scaling, insets.top, insets.bottom]);
 
   if (loading) {
     return (
@@ -371,47 +737,108 @@ export default function AffiliateDashboardScreen() {
         </View>
 
         {/* Referral Tools */}
-        <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
+        <View style={[styles.card, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
           <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Referral Tools</Text>
 
-          {/* Referral Code */}
+          {/* Enter Referral Code Section */}
           <View style={styles.referralCodeSection}>
-            <Text style={[styles.referralLabel, { color: theme.colors.textSecondary }]}>Your Referral Code</Text>
+            <Text style={[styles.referralLabel, { color: theme.colors.text, fontWeight: '600', marginBottom: rvs(12) }]}>Enter Referral Code</Text>
             <View style={styles.referralCodeContainer}>
-              <Text style={[styles.referralCode, { color: theme.colors.text }]}>
-                {affiliateData.referral_code}
-              </Text>
+              <TextInput
+                style={[styles.referralCodeInput, { 
+                  backgroundColor: theme.colors.backgroundSecondary,
+                  borderColor: theme.colors.border,
+                  color: theme.colors.text 
+                }]}
+                placeholder="Enter code here"
+                placeholderTextColor={theme.colors.textTertiary}
+                value={enteredReferralCode}
+                onChangeText={setEnteredReferralCode}
+                autoCapitalize="characters"
+                maxLength={20}
+              />
               <TouchableOpacity
-                style={[styles.copyButton, { backgroundColor: theme.colors.background }]}
-                onPress={copyReferralCode}
+                style={[styles.shareButton, { 
+                  backgroundColor: theme.colors.primary,
+                  opacity: enteredReferralCode.trim() && !applyingCode ? 1 : 0.6
+                }]}
+                onPress={applyReferralCode}
+                disabled={!enteredReferralCode.trim() || applyingCode}
+                activeOpacity={0.8}
               >
-                <Copy size={18} color={theme.colors.primary} />
+                {applyingCode ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <Text style={{ color: '#fff', fontWeight: '600', fontSize: rms(14) }}>Apply</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.qrHint, { color: theme.colors.textSecondary, marginTop: rvs(8), fontSize: rms(12) }]}>
+              Have a referral code? Enter it above to support a friend
+            </Text>
+          </View>
+
+          <View style={[styles.qrSection, { borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: rvs(20), marginTop: rvs(20) }]}>
+            <Text style={[styles.referralLabel, { color: theme.colors.text, fontWeight: '600' }]}>Your Referral Code</Text>
+            <View style={styles.referralCodeContainer}>
+              <View style={[styles.referralCode, { 
+                backgroundColor: theme.colors.backgroundSecondary, 
+                borderColor: theme.colors.border,
+                color: theme.colors.text 
+              }]}>
+                <Text style={{ color: theme.colors.text, fontSize: rms(18), fontWeight: '700', letterSpacing: 2 }}>
+                  {affiliateData.referral_code}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={[styles.copyButton, { 
+                  backgroundColor: theme.colors.backgroundSecondary,
+                  borderColor: theme.colors.border 
+                }]}
+                onPress={copyReferralCode}
+                activeOpacity={0.7}
+              >
+                <Copy size={20} color={theme.colors.primary} />
               </TouchableOpacity>
             </View>
           </View>
 
           {/* Referral URL */}
           <View style={styles.referralUrlSection}>
-            <Text style={[styles.referralLabel, { color: theme.colors.textSecondary }]}>Referral Link</Text>
+            <Text style={[styles.referralLabel, { color: theme.colors.text, fontWeight: '600' }]}>Referral Link</Text>
             <View style={styles.referralUrlContainer}>
-              <Text style={[styles.referralUrl, { color: theme.colors.text }]} numberOfLines={1}>
-                {referralUrl}
-              </Text>
+              <View style={[styles.referralUrl, { 
+                backgroundColor: theme.colors.backgroundSecondary,
+                borderColor: theme.colors.border 
+              }]}>
+                <Text style={{ color: theme.colors.text, fontSize: rms(13) }} numberOfLines={1}>
+                  {referralUrl}
+                </Text>
+              </View>
               <TouchableOpacity
                 style={[styles.shareButton, { backgroundColor: theme.colors.primary }]}
                 onPress={copyReferralLink}
+                activeOpacity={0.8}
               >
-                <Share2 size={18} color="#fff" />
+                <Share2 size={20} color="#fff" />
               </TouchableOpacity>
             </View>
           </View>
 
           {/* QR Code */}
           {referralUrl && (
-            <View style={styles.qrSection}>
-              <Text style={[styles.referralLabel, { color: theme.colors.textSecondary }]}>QR Code</Text>
-              <View style={styles.qrContainer}>
-                <QRCode value={referralUrl} size={150} />
+            <View style={[styles.qrSection, { borderTopWidth: 1, borderTopColor: theme.colors.border }]}>
+              <Text style={[styles.referralLabel, { color: theme.colors.text, fontWeight: '600' }]}>QR Code</Text>
+              <View style={[styles.qrContainer, { 
+                backgroundColor: theme.colors.card,
+                borderColor: theme.colors.border 
+              }]}>
+                <QRCode 
+                  value={referralUrl} 
+                  size={150}
+                  backgroundColor={theme.colors.card}
+                  color={theme.colors.text}
+                />
               </View>
               <Text style={[styles.qrHint, { color: theme.colors.textSecondary }]}>
                 Share this QR code for easy referrals
@@ -430,255 +857,51 @@ export default function AffiliateDashboardScreen() {
         </View>
 
         {/* Payout Status */}
-        <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
+        <View style={[styles.card, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
           <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Payout Status</Text>
           <Text style={[styles.payoutText, { color: theme.colors.textSecondary }]}>
             Payouts are processed manually by our team. You'll receive a notification when your payout is
             processed.
           </Text>
           {affiliateData.pending_earnings > 0 && (
-            <View style={styles.payoutAlert}>
-              <Clock size={20} color={theme.colors.accent} />
+            <View style={[styles.payoutAlert, { 
+              backgroundColor: theme.colors.warningLight,
+              borderColor: theme.colors.warning 
+            }]}>
+              <Clock size={20} color={theme.colors.warning} />
               <Text style={[styles.payoutAlertText, { color: theme.colors.text }]}>
                 You have ${affiliateData.pending_earnings.toFixed(2)} pending payout
               </Text>
             </View>
           )}
+          
+          {/* Web Dashboard Link */}
+          <View style={styles.webDashboardSection}>
+            <Text style={[styles.webDashboardTitle, { color: theme.colors.text }]}>
+              Manage Payouts on Web Dashboard
+            </Text>
+            <Text style={[styles.webDashboardText, { color: theme.colors.textSecondary }]}>
+              For detailed payout information, commission history, and payout management, visit the web affiliate dashboard.
+            </Text>
+            <TouchableOpacity
+              style={[styles.webDashboardButton, { backgroundColor: theme.colors.primary }]}
+              onPress={() => {
+                const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://smilescore.app';
+                const webDashboardUrl = `${appUrl}/dashboard/affiliate`;
+                Linking.openURL(webDashboardUrl).catch((err) => {
+                  console.error('Failed to open URL:', err);
+                  Alert.alert('Error', 'Could not open web dashboard. Please visit smilescore.app/dashboard/affiliate');
+                });
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.webDashboardButtonText}>Open Web Dashboard</Text>
+              <ExternalLink size={18} color="#fff" />
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  content: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    marginBottom: 24,
-  },
-  card: {
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-      : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.1,
-          shadowRadius: 4,
-          elevation: 3,
-        }),
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 16,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-  },
-  statItem: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  statValue: {
-    fontSize: 24,
-    fontWeight: '700',
-    marginTop: 8,
-    marginBottom: 4,
-  },
-  statLabel: {
-    fontSize: 12,
-    textAlign: 'center',
-  },
-  earningsSummary: {
-    gap: 16,
-  },
-  earningItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
-  earningStatus: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  earningLabel: {
-    fontSize: 14,
-  },
-  earningValue: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  monthlySection: {
-    marginTop: 20,
-    paddingTop: 20,
-    borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
-  },
-  subsectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 12,
-  },
-  monthlyItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
-  monthLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  monthEarnings: {
-    fontSize: 12,
-  },
-  monthStatus: {
-    alignItems: 'flex-end',
-  },
-  monthPaid: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 2,
-  },
-  monthPending: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  referralCodeSection: {
-    marginBottom: 20,
-  },
-  referralLabel: {
-    fontSize: 14,
-    marginBottom: 8,
-  },
-  referralCodeContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  referralCode: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: '700',
-    letterSpacing: 2,
-    padding: 12,
-    backgroundColor: '#f8fafc',
-    borderRadius: 8,
-    textAlign: 'center',
-  },
-  copyButton: {
-    padding: 12,
-    borderRadius: 8,
-  },
-  referralUrlSection: {
-    marginBottom: 20,
-  },
-  referralUrlContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  referralUrl: {
-    flex: 1,
-    fontSize: 12,
-    padding: 12,
-    backgroundColor: '#f8fafc',
-    borderRadius: 8,
-  },
-  shareButton: {
-    padding: 12,
-    borderRadius: 8,
-  },
-  qrSection: {
-    alignItems: 'center',
-    marginBottom: 20,
-    paddingTop: 20,
-    borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
-  },
-  qrContainer: {
-    backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 12,
-    marginVertical: 12,
-  },
-  qrHint: {
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  explainerSection: {
-    marginTop: 20,
-    paddingTop: 20,
-    borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
-  },
-  explainerTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  explainerText: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  payoutText: {
-    fontSize: 14,
-    lineHeight: 20,
-    marginBottom: 12,
-  },
-  payoutAlert: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    backgroundColor: '#fef3c7',
-    borderRadius: 8,
-  },
-  payoutAlertText: {
-    fontSize: 14,
-    fontWeight: '500',
-    flex: 1,
-  },
-  emptyText: {
-    textAlign: 'center',
-    fontSize: 16,
-    padding: 40,
-  },
-  button: {
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-});
 

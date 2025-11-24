@@ -111,7 +111,8 @@ export async function POST(request: Request) {
       }
 
       const fileName = `${user.id}/${timestamp}-${i}-${photo.angle}.${fileExt}`;
-      const filePath = `user-photos/${fileName}`;
+      // Don't include bucket name in path - it's already specified in .from('user-photos')
+      const filePath = fileName;
       const imageBuffer = Buffer.from(base64Image, 'base64');
 
       const { data: uploadData, error: uploadError } = await adminSupabase.storage
@@ -130,9 +131,10 @@ export async function POST(request: Request) {
         .from('user-photos')
         .getPublicUrl(filePath);
 
+      // Store the full path for reference (with bucket name for storage operations)
       uploadedPhotos.push({
         url: publicUrl,
-        storage_path: filePath,
+        storage_path: `user-photos/${filePath}`, // Full path for storage reference
         angle: photo.angle,
       });
     }
