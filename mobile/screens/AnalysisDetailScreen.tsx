@@ -67,6 +67,7 @@ const WebImage = Platform.OS === 'web'
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
 import { handleError } from '../utils/errorHandler';
+import { getApiUrl } from '../lib/utils/apiUrl';
 import { getRoutineSuggestion, type Analysis as AnalysisType, type RoutineSuggestion } from '../lib/routines/routineSuggestionEngine';
 import { ShareCard } from '../components/ShareCard';
 import { Share2 } from 'lucide-react-native';
@@ -328,7 +329,7 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
         return;
       }
 
-      const apiUrl = process.env.EXPO_PUBLIC_APP_URL || 'http://localhost:3000';
+      const apiUrl = getApiUrl();
       const response = await fetch(`${apiUrl}/api/routines/from-analysis`, {
         method: 'POST',
         headers: {

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
-import { checkSubscriptionAndPrompt } from '../lib/utils/subscriptionCheck';
+import { checkSubscriptionAndPrompt, checkSubscription as checkSubscriptionUtil } from '../lib/utils/subscriptionCheck';
 import { Lock } from 'lucide-react-native';
 import { useResponsive } from '../utils/useResponsive';
 import { responsiveBorderRadius } from '../utils/responsiveStyles';
@@ -67,6 +67,7 @@ export default function RoutinesScreen({ navigation }: any) {
   }>>([]);
   const [showCleanupAlert, setShowCleanupAlert] = useState(false);
   const [taskFilter, setTaskFilter] = useState<'all' | 'daily' | 'weekly'>('all');
+  const [isCleaningDuplicates, setIsCleaningDuplicates] = useState(false);
   
   // Animation for task completion
   const taskAnimations = useRef<Map<string, Animated.Value>>(new Map()).current;
@@ -74,21 +75,22 @@ export default function RoutinesScreen({ navigation }: any) {
   useEffect(() => {
     if (user) {
       checkProTier();
-      checkSubscription();
+      loadSubscriptionStatus();
       loadRoutines();
       checkForConsolidation();
     }
   }, [user]);
 
-  const checkSubscription = async () => {
+  const loadSubscriptionStatus = async () => {
     if (!user) return;
     try {
-      const { checkSubscription: checkSub } = await import('../lib/utils/subscriptionCheck');
-      const hasSub = await checkSub(user.id);
+      const hasSub = await checkSubscriptionUtil(user.id);
+      console.log('Subscription status:', hasSub);
       setHasSubscription(hasSub);
     } catch (error) {
       console.error('Error checking subscription:', error);
-      setHasSubscription(false);
+      // Default to true to not block users on error
+      setHasSubscription(true);
     }
   };
 
@@ -103,10 +105,20 @@ export default function RoutinesScreen({ navigation }: any) {
   };
 
   const handleAutoCleanup = async () => {
-    if (!user) return;
+    if (!user) {
+      Alert.alert('Error', 'Please log in to clean up duplicates.');
+      return;
+    }
+    
+    if (isCleaningDuplicates) {
+      return; // Prevent multiple simultaneous cleanups
+    }
+    
     try {
-      setRefreshing(true);
+      setIsCleaningDuplicates(true);
       console.log('Starting cleanup for user:', user.id);
+      
+      const { cleanupAllRoutines } = await import('../lib/routines/routineCleanup');
       const result = await cleanupAllRoutines(user.id);
       console.log('Cleanup result:', result);
       
@@ -115,16 +127,20 @@ export default function RoutinesScreen({ navigation }: any) {
         await loadRoutines();
         Alert.alert(
           'Success', 
-          `Cleaned up ${result.tasksMerged} duplicate task(s) in ${result.routinesUpdated} routine(s).`
+          `Cleaned up ${result.tasksMerged} duplicate task(s) in ${result.routinesUpdated} routine(s).`,
+          [{ text: 'OK' }]
         );
+        setShowCleanupAlert(true);
+        setTimeout(() => setShowCleanupAlert(false), 3000);
       } else {
-        Alert.alert('Info', 'No duplicate tasks found. Your routines are already clean!');
+        Alert.alert('Info', 'No duplicate tasks found. Your routines are already clean!', [{ text: 'OK' }]);
       }
     } catch (error: any) {
       console.error('Error during cleanup:', error);
-      Alert.alert('Error', error?.message || 'Failed to clean up duplicates. Please try again.');
+      const errorMessage = error?.message || error?.toString() || 'Failed to clean up duplicates. Please try again.';
+      Alert.alert('Error', errorMessage, [{ text: 'OK' }]);
     } finally {
-      setRefreshing(false);
+      setIsCleaningDuplicates(false);
     }
   };
 
@@ -146,23 +162,39 @@ export default function RoutinesScreen({ navigation }: any) {
   };
 
   const handleToggleTask = async (routineId: string, taskName: string) => {
-    if (!user) return;
-
-    // Check subscription before toggling task
-    const hasSubscription = await checkSubscriptionAndPrompt(navigation);
-    if (!hasSubscription) {
+    if (!user) {
+      console.log('handleToggleTask: No user');
+      Alert.alert('Error', 'Please log in to track tasks.');
       return;
     }
 
+    console.log('handleToggleTask called:', { routineId, taskName });
+
     // Find the routine to get the correct IDs
     const routine = routines.find(r => r.id === routineId || (r as any).user_routine_id === routineId);
+    
+    if (!routine) {
+      console.error('Routine not found:', routineId);
+      Alert.alert('Error', 'Routine not found. Please refresh and try again.');
+      return;
+    }
+
     const actualRoutineId = (routine as any)?.user_routine_id || routineId;
-    const routineTemplateId = (routine as any)?.routine_template_id || routine?.id;
+    const routineTemplateId = (routine as any)?.routine_template_id;
     const isCustomRoutine = (routine as any)?.is_custom;
     const customRoutineId = (routine as any)?.custom_routine_id;
     
+    console.log('Routine details:', { 
+      actualRoutineId, 
+      routineTemplateId, 
+      isCustomRoutine, 
+      customRoutineId,
+      routineName: (routine as any)?.name 
+    });
+    
     if (!routineTemplateId) {
       console.error('No routine_template_id found for routine:', routine);
+      Alert.alert('Error', 'Invalid routine configuration. Please try again.');
       return;
     }
     
@@ -173,6 +205,8 @@ export default function RoutinesScreen({ navigation }: any) {
     
     const taskKey = `${actualRoutineId}:${taskName}`;
     const isCompleted = todayCompletedTasks.has(taskKey);
+
+    console.log('Task toggle:', { taskKey, taskNameForLog, isCompleted });
 
     // Haptic feedback
     triggerHaptic(isCompleted ? 'light' : 'success');
@@ -198,25 +232,48 @@ export default function RoutinesScreen({ navigation }: any) {
       }),
     ]).start();
 
-    try {
-      const success = await toggleTaskCompletion(user.id, routineTemplateId, taskNameForLog);
-      if (success) {
-        // Update local state immediately
-        const newCompleted = new Set(todayCompletedTasks);
-        if (isCompleted) {
-          newCompleted.delete(taskKey);
-        } else {
-          newCompleted.add(taskKey);
-        }
-        setTodayCompletedTasks(newCompleted);
+    // Optimistically update UI first
+    const newCompleted = new Set(todayCompletedTasks);
+    if (isCompleted) {
+      newCompleted.delete(taskKey);
+    } else {
+      newCompleted.add(taskKey);
+    }
+    setTodayCompletedTasks(newCompleted);
 
+    try {
+      console.log('Calling toggleTaskCompletion:', { userId: user.id, routineTemplateId, taskNameForLog });
+      const success = await toggleTaskCompletion(user.id, routineTemplateId, taskNameForLog);
+      console.log('toggleTaskCompletion result:', success);
+      
+      if (!success) {
+        // Revert optimistic update on failure
+        console.log('Task toggle failed, reverting...');
+        const revertedSet = new Set(todayCompletedTasks);
+        if (isCompleted) {
+          revertedSet.add(taskKey);
+        } else {
+          revertedSet.delete(taskKey);
+        }
+        setTodayCompletedTasks(revertedSet);
+        Alert.alert('Error', 'Failed to save task. Please try again.');
+      } else {
         // Reload data to update streaks and percentages
         setTimeout(() => {
           loadRoutines();
         }, 300);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error toggling task:', error);
+      // Revert optimistic update on error
+      const revertedSet = new Set(todayCompletedTasks);
+      if (isCompleted) {
+        revertedSet.add(taskKey);
+      } else {
+        revertedSet.delete(taskKey);
+      }
+      setTodayCompletedTasks(revertedSet);
+      Alert.alert('Error', error?.message || 'Failed to save task. Please try again.');
     }
   };
 
@@ -903,14 +960,14 @@ export default function RoutinesScreen({ navigation }: any) {
             style={[
               styles.actionButton, 
               { backgroundColor: theme.colors.accent + '15', borderColor: theme.colors.accent },
-              refreshing && { opacity: 0.6 }
+              isCleaningDuplicates && { opacity: 0.6 }
             ]}
             onPress={handleAutoCleanup}
-            disabled={refreshing}
+            disabled={isCleaningDuplicates}
             activeOpacity={0.7}
           >
             <Text style={[styles.actionButtonText, { color: theme.colors.accent }]}>
-              {refreshing ? 'Cleaning...' : 'Clean Duplicates'}
+              {isCleaningDuplicates ? 'Cleaning...' : 'Clean Duplicates'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -1047,7 +1104,6 @@ export default function RoutinesScreen({ navigation }: any) {
                           !hasSubscription && { opacity: 0.6 }
                         ]}
                         onPress={() => handleToggleTask(routine.id, task.name)}
-                        disabled={!hasSubscription}
                         activeOpacity={0.7}
                       >
                       <View style={styles.taskContent}>
@@ -1100,7 +1156,6 @@ export default function RoutinesScreen({ navigation }: any) {
                         !hasSubscription && { opacity: 0.6 }
                       ]}
                       onPress={() => handleToggleTask(routine.id, task.name)}
-                      disabled={!hasSubscription}
                       activeOpacity={0.7}
                     >
                       <View style={styles.taskContent}>

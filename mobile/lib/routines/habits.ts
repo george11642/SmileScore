@@ -16,48 +16,92 @@ export async function toggleTaskCompletion(
   taskName: string
 ): Promise<boolean> {
   const today = new Date().toISOString().split('T')[0];
+  
+  console.log('toggleTaskCompletion called:', { userId, routineTemplateId, taskName, today });
 
-  // Check if already completed today
-  const { data: existing } = await supabase
+  // Verify session is valid and user ID matches
+  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !session) {
+    console.error('No valid session for toggleTaskCompletion:', sessionError);
+    return false;
+  }
+  
+  // Use the session user ID to ensure RLS policy passes
+  const authUserId = session.user.id;
+  if (authUserId !== userId) {
+    console.error('User ID mismatch:', { providedUserId: userId, authUserId });
+    // Use auth user ID instead for RLS compliance
+    userId = authUserId;
+  }
+  
+  console.log('Session verified, auth user ID:', authUserId);
+
+  // Check if already completed today - use maybeSingle to handle no rows gracefully
+  const { data: existing, error: selectError } = await supabase
     .from('habit_logs')
     .select('id')
     .eq('user_id', userId)
     .eq('routine_template_id', routineTemplateId)
     .eq('task_name', taskName)
     .eq('date', today)
-    .single();
+    .maybeSingle();
+
+  console.log('Existing check result:', { existing, selectError });
+
+  if (selectError) {
+    console.error('Error checking existing task:', selectError);
+  }
 
   if (existing) {
     // Remove completion
-    const { error } = await supabase
+    console.log('Task exists, deleting...', existing.id);
+    const { error: deleteError, count } = await supabase
       .from('habit_logs')
       .delete()
       .eq('user_id', userId)
       .eq('routine_template_id', routineTemplateId)
       .eq('task_name', taskName)
       .eq('date', today);
-    return !error;
+    
+    console.log('Delete result:', { deleteError, count });
+    
+    if (deleteError) {
+      console.error('Error deleting task:', deleteError);
+      return false;
+    }
+    return true;
   } else {
     // Add completion with explicit timestamp for adaptive timing
     const completionTime = new Date().toISOString();
-    const { error } = await supabase.from('habit_logs').insert({
-      user_id: userId,
-      routine_template_id: routineTemplateId,
-      task_name: taskName,
-      date: today,
-      completed_at: completionTime,
-    });
+    console.log('Task does not exist, inserting...', { completionTime });
+    
+    const { data: insertedData, error: insertError } = await supabase
+      .from('habit_logs')
+      .insert({
+        user_id: userId,
+        routine_template_id: routineTemplateId,
+        task_name: taskName,
+        date: today,
+        completed_at: completionTime,
+      })
+      .select('id')
+      .single();
+
+    console.log('Insert result:', { insertedData, insertError });
 
     // Handle race condition: if insert fails due to unique constraint,
     // another call likely created it. Verify it exists and treat as success.
-    if (error) {
+    if (insertError) {
+      console.error('Insert error:', insertError);
+      
       // Check if it's a unique constraint violation (PostgreSQL error code 23505)
       const isUniqueViolation = 
-        error.code === '23505' || 
-        error.message?.includes('duplicate key') ||
-        error.message?.includes('unique constraint');
+        insertError.code === '23505' || 
+        insertError.message?.includes('duplicate key') ||
+        insertError.message?.includes('unique constraint');
 
       if (isUniqueViolation) {
+        console.log('Unique constraint violation, checking if record exists...');
         // Verify the record exists now (created by concurrent call)
         const { data: verify } = await supabase
           .from('habit_logs')
@@ -66,7 +110,9 @@ export async function toggleTaskCompletion(
           .eq('routine_template_id', routineTemplateId)
           .eq('task_name', taskName)
           .eq('date', today)
-          .single();
+          .maybeSingle();
+        
+        console.log('Verify result:', verify);
         
         // If it exists, treat as success (race condition handled gracefully)
         if (verify) {
@@ -75,10 +121,28 @@ export async function toggleTaskCompletion(
       }
       
       // For other errors, log and return false
-      console.error('Error toggling task completion:', error);
+      console.error('Error toggling task completion:', insertError);
       return false;
     }
 
+    // Verify the insert actually created the record
+    if (!insertedData) {
+      console.error('Insert returned no data - record may not have been created');
+      // Double check if it exists
+      const { data: verifyInsert } = await supabase
+        .from('habit_logs')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('routine_template_id', routineTemplateId)
+        .eq('task_name', taskName)
+        .eq('date', today)
+        .maybeSingle();
+      
+      console.log('Verify insert result:', verifyInsert);
+      return !!verifyInsert;
+    }
+
+    console.log('Task completion inserted successfully:', insertedData.id);
     return true;
   }
 }
