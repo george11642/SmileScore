@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
+import { useResponsive } from '../utils/useResponsive';
+import { responsiveBorderRadius } from '../utils/responsiveStyles';
 import {
   FileText,
   Calendar,
@@ -53,6 +55,7 @@ type ChecklistItem = {
 
 export default function DentistScreen() {
   const { user } = useAuth();
+  const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const [activeTab, setActiveTab] = useState<Tab>('reports');
@@ -215,7 +218,7 @@ export default function DentistScreen() {
                 (analysis) => `
               <div class="analysis">
                 <div class="score">Score: ${analysis.score}</div>
-                <div class="date">Date: ${new Date(analysis.created_at).toLocaleDateString()}</div>
+                <div class="date">Date: ${analysis.created_at ? new Date(analysis.created_at).toLocaleDateString() : 'Date not available'}</div>
                 ${(analysis.summary as any)?.what_looks_good ? `
                   <div class="section">
                     <div class="section-title">What Looks Good:</div>
@@ -287,7 +290,7 @@ export default function DentistScreen() {
 
       const summary = `SmileScore Analysis Summary:\n\n` +
         analyses.map((a, i) => 
-          `${i + 1}. Score: ${a.score} (${new Date(a.created_at).toLocaleDateString()})`
+          `${i + 1}. Score: ${a.score} (${a.created_at ? new Date(a.created_at).toLocaleDateString() : 'Date N/A'})`
         ).join('\n') +
         `\n\nThis is not medical advice. Please consult with a dentist.`;
 
@@ -360,7 +363,7 @@ export default function DentistScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background, paddingTop: insets.top }]}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: theme.colors.text }]}>Dentist Integration</Text>
         <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
@@ -417,7 +420,10 @@ export default function DentistScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.content}>
+      <ScrollView 
+        style={styles.content}
+        contentContainerStyle={{ paddingTop: insets.top + scaling.verticalScale(20), paddingBottom: insets.bottom + scaling.verticalScale(20) }}
+      >
         {activeTab === 'reports' && (
           <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
             <Text style={[styles.cardTitle, { color: theme.colors.text }]}>Generate Report</Text>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -6,17 +6,17 @@ import {
   ScrollView,
   ActivityIndicator,
   TouchableOpacity,
-  Dimensions,
   Platform,
   Image,
   FlatList,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Circle, Line, G, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
+import { useResponsive } from '../utils/useResponsive';
+import { responsiveBorderRadius } from '../utils/responsiveStyles';
 import {
   TrendingUp,
   TrendingDown,
@@ -26,10 +26,12 @@ import {
   Target,
   ImageIcon,
   ArrowRight,
+  Sparkles,
 } from 'lucide-react-native';
+import { Card } from '../components/ui/Card';
+import { Badge } from '../components/ui/Badge';
+import { Skeleton } from '../components/ui/Skeleton';
 import { getTodayCompletionPercentage, getOverallStreak } from '../lib/routines/habits';
-
-const { width } = Dimensions.get('window');
 
 type AnalysisData = {
   id: string;
@@ -54,9 +56,9 @@ type Insight = {
 
 export default function ProgressScreen({ navigation }: any) {
   const { user } = useAuth();
+  const { scaling, insets, dimensions } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
-  const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
   const [analyses, setAnalyses] = useState<AnalysisData[]>([]);
   const [routines, setRoutines] = useState<any[]>([]);
@@ -66,6 +68,299 @@ export default function ProgressScreen({ navigation }: any) {
   const [insights, setInsights] = useState<Insight[]>([]);
   const [selectedComparison, setSelectedComparison] = useState<'month' | 'all' | null>(null);
   const [photoComparisonMode, setPhotoComparisonMode] = useState<'side-by-side' | 'timeline'>('side-by-side');
+
+  // Define styles early so they can be used in render functions
+  const styles = useMemo(() => {
+    const rs = scaling.scale;
+    const rvs = scaling.verticalScale;
+    const rms = scaling.moderateScale;
+    
+    return StyleSheet.create({
+      container: {
+        flex: 1,
+      },
+      scrollView: {
+        flex: 1,
+      },
+      centerContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+      },
+      content: {
+        padding: rs(20),
+        paddingBottom: rvs(40),
+      },
+      title: {
+        fontSize: rms(28),
+        fontWeight: '700',
+        marginBottom: rvs(24),
+        letterSpacing: -0.5,
+      },
+      chartContainer: {
+        borderRadius: responsiveBorderRadius(20),
+        padding: rs(24),
+        marginBottom: rvs(20),
+        overflow: 'hidden',
+        borderWidth: 1,
+        ...(Platform.OS === 'web'
+          ? { boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)' }
+          : {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: rvs(4) },
+              shadowOpacity: 0.08,
+              shadowRadius: rvs(12),
+              elevation: 5,
+            }),
+      },
+      chartTitle: {
+        fontSize: rms(18),
+        fontWeight: '700',
+        marginBottom: rvs(16),
+      },
+      emptyChartText: {
+        textAlign: 'center',
+        padding: rvs(40),
+        fontSize: rms(14),
+      },
+      chartWrapper: {
+        flexDirection: 'row',
+        marginBottom: rvs(8),
+      },
+      yAxis: {
+        justifyContent: 'space-between',
+        paddingRight: rs(8),
+        alignItems: 'flex-end',
+      },
+      svgChartContainer: {
+        position: 'relative',
+      },
+      svg: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+      },
+      xAxis: {
+        flexDirection: 'row',
+        position: 'relative',
+        height: rvs(30),
+        marginTop: rvs(4),
+      },
+      xAxisLabelContainer: {
+        position: 'absolute',
+        width: rs(60),
+        alignItems: 'center',
+      },
+      axisLabel: {
+        fontSize: rms(12),
+      },
+      barChartContainer: {
+        flexDirection: 'row',
+        justifyContent: 'space-around',
+        alignItems: 'flex-end',
+        height: rvs(180),
+        marginTop: rvs(20),
+      },
+      barChartItem: {
+        alignItems: 'center',
+        flex: 1,
+      },
+      bar: {
+        width: rs(30),
+        borderRadius: rvs(4),
+        marginBottom: rvs(8),
+      },
+      barLabel: {
+        fontSize: rms(10),
+        marginBottom: rvs(4),
+      },
+      barValue: {
+        fontSize: rms(12),
+        fontWeight: '600',
+      },
+      comparisonCard: {
+        borderRadius: responsiveBorderRadius(20),
+        padding: rs(24),
+        marginBottom: rvs(20),
+        borderWidth: 1,
+        ...(Platform.OS === 'web'
+          ? { boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)' }
+          : {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: rvs(4) },
+              shadowOpacity: 0.08,
+              shadowRadius: rvs(12),
+              elevation: 5,
+            }),
+      },
+      sectionTitle: {
+        fontSize: rms(18),
+        fontWeight: '700',
+        marginBottom: rvs(12),
+      },
+      comparisonButtons: {
+        flexDirection: 'row',
+        gap: rs(8),
+        marginBottom: rvs(16),
+      },
+      comparisonButton: {
+        flex: 1,
+        paddingVertical: rvs(12),
+        paddingHorizontal: rs(20),
+        borderRadius: responsiveBorderRadius(12),
+        alignItems: 'center',
+        borderWidth: 1.5,
+      },
+      comparisonButtonActive: {
+        borderWidth: 2.5,
+      },
+      comparisonButtonText: {
+        fontSize: rms(14),
+        fontWeight: '500',
+      },
+      comparisonResult: {
+        marginTop: rvs(8),
+      },
+      comparisonText: {
+        fontSize: rms(14),
+        marginBottom: rvs(4),
+      },
+      comparisonChange: {
+        fontSize: rms(16),
+        fontWeight: '600',
+        marginTop: rvs(8),
+        flexDirection: 'row',
+        alignItems: 'center',
+      },
+      sectionHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: rvs(16),
+        gap: rs(8),
+      },
+      correlationItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: rvs(16),
+        paddingBottom: rvs(16),
+        borderBottomWidth: 1,
+      },
+      correlationIcon: {
+        width: rs(40),
+        height: rvs(40),
+        borderRadius: rs(20),
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: rs(12),
+      },
+      correlationContent: {
+        flex: 1,
+      },
+      correlationHabit: {
+        fontSize: rms(16),
+        fontWeight: '600',
+        marginBottom: rvs(4),
+      },
+      correlationDesc: {
+        fontSize: rms(14),
+      },
+      correlationImpact: {
+        fontSize: rms(18),
+        fontWeight: '700',
+      },
+      insightItem: {
+        marginBottom: rvs(16),
+        paddingBottom: rvs(16),
+        borderBottomWidth: 1,
+      },
+      insightTitle: {
+        fontSize: rms(16),
+        fontWeight: '600',
+        marginBottom: rvs(4),
+      },
+      insightDesc: {
+        fontSize: rms(14),
+        lineHeight: rms(20),
+      },
+      insightValue: {
+        fontSize: rms(16),
+        fontWeight: '600',
+        marginTop: rvs(8),
+      },
+      photoComparisonHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: rvs(16),
+      },
+      photoModeToggle: {
+        flexDirection: 'row',
+        gap: rs(8),
+      },
+      modeButton: {
+        paddingVertical: rvs(8),
+        paddingHorizontal: rs(16),
+        borderRadius: responsiveBorderRadius(8),
+        borderWidth: 1,
+      },
+      modeButtonActive: {
+        borderWidth: 2,
+      },
+      modeButtonText: {
+        fontSize: rms(12),
+        fontWeight: '500',
+      },
+      sideBySideContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-around',
+        marginTop: rvs(20),
+      },
+      comparisonPhoto: {
+        alignItems: 'center',
+        flex: 1,
+      },
+      comparisonImage: {
+        width: rs(120),
+        height: rs(120),
+        borderRadius: responsiveBorderRadius(12),
+        marginBottom: rvs(8),
+      },
+      comparisonLabel: {
+        fontSize: rms(12),
+        marginBottom: rvs(4),
+      },
+      comparisonScore: {
+        fontSize: rms(14),
+        fontWeight: '600',
+      },
+      arrowIcon: {
+        marginHorizontal: rs(16),
+      },
+      timelineContainer: {
+        flexDirection: 'row',
+        paddingVertical: rvs(8),
+      },
+      timelineItem: {
+        marginRight: rs(16),
+        alignItems: 'center',
+      },
+      timelineImage: {
+        width: rs(100),
+        height: rs(100),
+        borderRadius: responsiveBorderRadius(12),
+        marginBottom: rvs(8),
+      },
+      timelineDate: {
+        fontSize: rms(11),
+        marginBottom: rvs(4),
+      },
+      timelineScore: {
+        fontSize: rms(16),
+        fontWeight: '700',
+      },
+    });
+  }, [scaling, theme]);
 
   useEffect(() => {
     if (user) {
@@ -264,19 +559,21 @@ export default function ProgressScreen({ navigation }: any) {
       );
     }
 
-    const chartData = analyses.map((a) => ({
-      date: new Date(a.created_at),
-      score: a.score,
-    }));
+    const chartData = analyses
+      .filter((a) => a.created_at) // Filter out analyses without dates
+      .map((a) => ({
+        date: new Date(a.created_at),
+        score: a.score,
+      }));
 
     const maxScore = Math.max(...chartData.map((d) => d.score), 100);
     const minScore = Math.min(...chartData.map((d) => d.score), 0);
     const range = maxScore - minScore || 100;
-    const chartHeight = 220;
-    const chartPadding = 20;
-    const yAxisWidth = 50;
-    const xAxisHeight = 30;
-    const chartContentWidth = Math.max(width - 40 - yAxisWidth - chartPadding * 2, 200);
+    const chartHeight = scaling.verticalScale(220);
+    const chartPadding = scaling.scale(20);
+    const yAxisWidth = scaling.scale(50);
+    const xAxisHeight = scaling.verticalScale(30);
+    const chartContentWidth = Math.max(dimensions.width - scaling.scale(40) - yAxisWidth - chartPadding * 2, scaling.scale(200));
     const svgWidth = chartContentWidth;
     const svgHeight = chartHeight;
 
@@ -338,8 +635,11 @@ export default function ProgressScreen({ navigation }: any) {
     const lineSegments = buildGradientSegments();
 
     return (
-      <View style={[styles.chartContainer, { backgroundColor: theme.colors.card }]}>
-        <Text style={[styles.chartTitle, { color: theme.colors.text }]}>Score Over Time</Text>
+      <Card variant="elevated" padding="lg" style={{ marginBottom: scaling.verticalScale(20) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: scaling.verticalScale(16), gap: scaling.scale(8) }}>
+          <TrendingUp size={24} color={theme.colors.primary} />
+          <Text style={[styles.chartTitle, { color: theme.colors.text }]}>Score Over Time</Text>
+        </View>
         
         <View style={styles.chartWrapper}>
           {/* Y-axis labels */}
@@ -480,7 +780,7 @@ export default function ProgressScreen({ navigation }: any) {
               );
             })}
         </View>
-      </View>
+      </Card>
     );
   };
 
@@ -493,8 +793,11 @@ export default function ProgressScreen({ navigation }: any) {
     });
 
     return (
-      <View style={[styles.chartContainer, { backgroundColor: theme.colors.card }]}>
-        <Text style={[styles.chartTitle, { color: theme.colors.text }]}>Completion Rate (Last 7 Days)</Text>
+      <Card variant="elevated" padding="lg" style={{ marginBottom: scaling.verticalScale(20) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: scaling.verticalScale(16), gap: scaling.scale(8) }}>
+          <Calendar size={24} color={theme.colors.primary} />
+          <Text style={[styles.chartTitle, { color: theme.colors.text }]}>Completion Rate (Last 7 Days)</Text>
+        </View>
         <View style={styles.barChartContainer}>
           {last7Days.map((date, index) => {
             // In a real implementation, calculate actual completion for each day
@@ -516,9 +819,9 @@ export default function ProgressScreen({ navigation }: any) {
                 <Text style={[styles.barValue, { color: theme.colors.text }]}>{completion}%</Text>
               </View>
             );
-          })}
+            })}
         </View>
-      </View>
+      </Card>
     );
   };
 
@@ -536,12 +839,15 @@ export default function ProgressScreen({ navigation }: any) {
 
     if (photosWithAnalyses.length < 2) {
       return (
-        <View style={[styles.chartContainer, { backgroundColor: theme.colors.card }]}>
-          <Text style={[styles.chartTitle, { color: theme.colors.text }]}>Photo Comparison</Text>
+        <Card variant="elevated" padding="lg">
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: scaling.verticalScale(16), gap: scaling.scale(8) }}>
+            <ImageIcon size={24} color={theme.colors.primary} />
+            <Text style={[styles.chartTitle, { color: theme.colors.text }]}>Photo Comparison</Text>
+          </View>
           <Text style={[styles.emptyChartText, { color: theme.colors.textSecondary }]}>
             Complete at least 2 analyses with photos to compare progress
           </Text>
-        </View>
+        </Card>
       );
     }
 
@@ -549,9 +855,12 @@ export default function ProgressScreen({ navigation }: any) {
     const older = photosWithAnalyses[0];
 
     return (
-      <View style={[styles.chartContainer, { backgroundColor: theme.colors.card }]}>
+      <Card variant="elevated" padding="lg">
         <View style={styles.photoComparisonHeader}>
-          <Text style={[styles.chartTitle, { color: theme.colors.text }]}>Photo Comparison</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaling.scale(8) }}>
+            <ImageIcon size={24} color={theme.colors.primary} />
+            <Text style={[styles.chartTitle, { color: theme.colors.text }]}>Photo Comparison</Text>
+          </View>
           <View style={styles.photoModeToggle}>
             <TouchableOpacity
               style={[
@@ -599,7 +908,7 @@ export default function ProgressScreen({ navigation }: any) {
                 resizeMode="cover"
               />
               <Text style={[styles.comparisonLabel, { color: theme.colors.textSecondary }]}>
-                {new Date(older.analysis.created_at).toLocaleDateString()}
+                {older.analysis.created_at ? new Date(older.analysis.created_at).toLocaleDateString() : 'Date N/A'}
               </Text>
               <Text style={[styles.comparisonScore, { color: theme.colors.text }]}>
                 Score: {older.analysis.score}
@@ -613,7 +922,7 @@ export default function ProgressScreen({ navigation }: any) {
                 resizeMode="cover"
               />
               <Text style={[styles.comparisonLabel, { color: theme.colors.textSecondary }]}>
-                {new Date(recent.analysis.created_at).toLocaleDateString()}
+                {recent.analysis.created_at ? new Date(recent.analysis.created_at).toLocaleDateString() : 'Date N/A'}
               </Text>
               <Text style={[styles.comparisonScore, { color: theme.colors.text }]}>
                 Score: {recent.analysis.score}
@@ -635,7 +944,7 @@ export default function ProgressScreen({ navigation }: any) {
                     resizeMode="cover"
                   />
                   <Text style={[styles.timelineDate, { color: theme.colors.textSecondary }]}>
-                    {new Date(item.analysis.created_at).toLocaleDateString()}
+                    {item.analysis.created_at ? new Date(item.analysis.created_at).toLocaleDateString() : 'Date N/A'}
                   </Text>
                   <Text style={[styles.timelineScore, { color: theme.colors.primary }]}>
                     {item.analysis.score}
@@ -645,14 +954,24 @@ export default function ProgressScreen({ navigation }: any) {
             </View>
           </ScrollView>
         )}
-      </View>
+      </Card>
     );
   };
 
   if (loading) {
     return (
-      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        <ScrollView 
+          style={styles.scrollView}
+          contentContainerStyle={{ paddingTop: insets.top + scaling.verticalScale(20), paddingBottom: insets.bottom + scaling.verticalScale(40) }}
+        >
+          <View style={styles.content}>
+            <Skeleton width="100%" height={32} style={{ marginBottom: 24 }} />
+            <Skeleton width="100%" height={200} borderRadius={responsiveBorderRadius(16)} style={{ marginBottom: 20 }} />
+            <Skeleton width="100%" height={200} borderRadius={responsiveBorderRadius(16)} style={{ marginBottom: 20 }} />
+            <Skeleton width="100%" height={150} borderRadius={responsiveBorderRadius(16)} />
+          </View>
+        </ScrollView>
       </View>
     );
   }
@@ -660,23 +979,30 @@ export default function ProgressScreen({ navigation }: any) {
   return (
     <ScrollView 
       style={[styles.container, { backgroundColor: theme.colors.background }]}
-      contentContainerStyle={{ paddingTop: insets.top }}
+      contentContainerStyle={{ paddingTop: insets.top + scaling.verticalScale(20), paddingBottom: insets.bottom + scaling.verticalScale(40) }}
     >
       <View style={styles.content}>
         <Text style={[styles.title, { color: theme.colors.text }]}>Progress & Analytics</Text>
 
         {/* Score Comparison */}
         {analyses.length >= 2 && (
-          <View style={[styles.comparisonCard, { backgroundColor: theme.colors.card }]}>
-            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Score Comparison</Text>
+          <Card variant="elevated" padding="lg" style={{ marginBottom: scaling.verticalScale(20) }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: scaling.verticalScale(16), gap: scaling.scale(8) }}>
+              <BarChart3 size={24} color={theme.colors.primary} />
+              <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Score Comparison</Text>
+            </View>
             <View style={styles.comparisonButtons}>
               <TouchableOpacity
                 style={[
                   styles.comparisonButton,
                   selectedComparison === 'month' && styles.comparisonButtonActive,
-                  { backgroundColor: theme.colors.background },
+                  { 
+                    backgroundColor: selectedComparison === 'month' ? theme.colors.primaryLight + '15' : theme.colors.background,
+                    borderColor: selectedComparison === 'month' ? theme.colors.primary : theme.colors.border,
+                  },
                 ]}
                 onPress={() => setSelectedComparison('month')}
+                activeOpacity={0.7}
               >
                 <Text
                   style={[
@@ -694,9 +1020,13 @@ export default function ProgressScreen({ navigation }: any) {
                 style={[
                   styles.comparisonButton,
                   selectedComparison === 'all' && styles.comparisonButtonActive,
-                  { backgroundColor: theme.colors.background },
+                  { 
+                    backgroundColor: selectedComparison === 'all' ? theme.colors.primaryLight + '15' : theme.colors.background,
+                    borderColor: selectedComparison === 'all' ? theme.colors.primary : theme.colors.border,
+                  },
                 ]}
                 onPress={() => setSelectedComparison('all')}
+                activeOpacity={0.7}
               >
                 <Text
                   style={[
@@ -752,7 +1082,7 @@ export default function ProgressScreen({ navigation }: any) {
                 )}
               </View>
             )}
-          </View>
+          </Card>
         )}
 
         {/* Charts */}
@@ -761,7 +1091,7 @@ export default function ProgressScreen({ navigation }: any) {
 
         {/* Habit Correlations */}
         {habitCorrelations.length > 0 && (
-          <View style={[styles.chartContainer, { backgroundColor: theme.colors.card }]}>
+          <Card variant="elevated" padding="lg" style={{ marginBottom: scaling.verticalScale(20) }}>
             <View style={styles.sectionHeader}>
               <Target size={24} color={theme.colors.primary} />
               <Text style={[styles.chartTitle, { color: theme.colors.text }]}>Habit Impact Analysis</Text>
@@ -784,12 +1114,12 @@ export default function ProgressScreen({ navigation }: any) {
                 </Text>
               </View>
             ))}
-          </View>
+          </Card>
         )}
 
         {/* Personalized Insights */}
         {insights.length > 0 && (
-          <View style={[styles.chartContainer, { backgroundColor: theme.colors.card }]}>
+          <Card variant="elevated" padding="lg" style={{ marginBottom: scaling.verticalScale(20) }}>
             <View style={styles.sectionHeader}>
               <Award size={24} color={theme.colors.primary} />
               <Text style={[styles.chartTitle, { color: theme.colors.text }]}>Personalized Insights</Text>
@@ -805,7 +1135,7 @@ export default function ProgressScreen({ navigation }: any) {
                 )}
               </View>
             ))}
-          </View>
+          </Card>
         )}
 
         {/* Photo Comparison */}
@@ -814,282 +1144,4 @@ export default function ProgressScreen({ navigation }: any) {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  content: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    marginBottom: 24,
-  },
-  chartContainer: {
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
-    overflow: 'hidden',
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-      : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.1,
-          shadowRadius: 4,
-          elevation: 3,
-        }),
-  },
-  chartTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 16,
-  },
-  emptyChartText: {
-    textAlign: 'center',
-    padding: 40,
-    fontSize: 14,
-  },
-  chartWrapper: {
-    flexDirection: 'row',
-    marginBottom: 8,
-  },
-  yAxis: {
-    justifyContent: 'space-between',
-    paddingRight: 8,
-    alignItems: 'flex-end',
-  },
-  svgChartContainer: {
-    position: 'relative',
-  },
-  svg: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-  },
-  xAxis: {
-    flexDirection: 'row',
-    position: 'relative',
-    height: 30,
-    marginTop: 4,
-  },
-  xAxisLabelContainer: {
-    position: 'absolute',
-    width: 60,
-    alignItems: 'center',
-  },
-  axisLabel: {
-    fontSize: 12,
-  },
-  barChartContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'flex-end',
-    height: 180,
-    marginTop: 20,
-  },
-  barChartItem: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  bar: {
-    width: 30,
-    borderRadius: 4,
-    marginBottom: 8,
-  },
-  barLabel: {
-    fontSize: 10,
-    marginBottom: 4,
-  },
-  barValue: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  comparisonCard: {
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-      : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.1,
-          shadowRadius: 4,
-          elevation: 3,
-        }),
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  comparisonButtons: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 16,
-  },
-  comparisonButton: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  comparisonButtonActive: {
-    borderWidth: 2,
-  },
-  comparisonButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  comparisonResult: {
-    marginTop: 8,
-  },
-  comparisonText: {
-    fontSize: 14,
-    marginBottom: 4,
-  },
-  comparisonChange: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginTop: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-    gap: 8,
-  },
-  correlationItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
-  correlationIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  correlationContent: {
-    flex: 1,
-  },
-  correlationHabit: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  correlationDesc: {
-    fontSize: 14,
-  },
-  correlationImpact: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  insightItem: {
-    marginBottom: 16,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
-  insightTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  insightDesc: {
-    fontSize: 14,
-    marginBottom: 8,
-  },
-  insightValue: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  photoComparisonHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  photoModeToggle: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  modeButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-  },
-  modeButtonActive: {
-    borderWidth: 2,
-  },
-  modeButtonText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  sideBySideContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-  },
-  comparisonPhoto: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  comparisonImage: {
-    width: 120,
-    height: 120,
-    borderRadius: 12,
-    marginBottom: 8,
-  },
-  comparisonLabel: {
-    fontSize: 12,
-    marginBottom: 4,
-  },
-  comparisonScore: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  arrowIcon: {
-    marginHorizontal: 16,
-  },
-  timelineContainer: {
-    flexDirection: 'row',
-    paddingVertical: 8,
-  },
-  timelineItem: {
-    marginRight: 16,
-    alignItems: 'center',
-  },
-  timelineImage: {
-    width: 100,
-    height: 100,
-    borderRadius: 12,
-    marginBottom: 8,
-  },
-  timelineDate: {
-    fontSize: 11,
-    marginBottom: 4,
-  },
-  timelineScore: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-});
 

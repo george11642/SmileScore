@@ -488,7 +488,7 @@ export default function HomePage() {
           },
           {
             question: "What if I need more analyses than my plan allows?",
-            answer: "If you're on the Essential plan and need more analyses, you can upgrade to the Pro plan at any time, which offers unlimited analyses within fair use limits. Pro subscribers get priority processing and no rate limits. You can upgrade directly from your subscription dashboard."
+            answer: "All subscribers get unlimited analyses within fair use limits. If you need more analyses, please contact support to discuss your usage needs."
           }
         ]}
       />

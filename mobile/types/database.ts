@@ -15,6 +15,7 @@ export type Profile = {
   sensitivity_concerns: string[] | null;
   goals: string[] | null;
   onboarding_completed: boolean;
+  first_analysis_completed: boolean;
   is_admin: boolean;
   created_at: string;
   updated_at: string;

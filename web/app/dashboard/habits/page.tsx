@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
+import { SubscriptionGate } from '@/components/auth/SubscriptionGate';
 import { useAuth } from '@/lib/auth/context';
 import { createClient } from '@/lib/supabase/client';
 import { calculateStreaks, getOverallStreak } from '@/lib/habits/streaks';
@@ -195,7 +196,8 @@ export default function HabitsPage() {
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+      <SubscriptionGate>
+        <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-4xl mx-auto">
           <div className="mb-6">
             <h1 className="text-3xl font-bold">Today's Habits</h1>
@@ -283,6 +285,7 @@ export default function HabitsPage() {
           </div>
         </div>
       </div>
+      </SubscriptionGate>
     </ProtectedRoute>
   );
 }

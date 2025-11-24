@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,8 @@ import { supabase } from '../lib/supabase/client';
 import { Trophy, Award, Target, Flame, CheckCircle2 } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
+import { useResponsive } from '../utils/useResponsive';
+import { responsiveBorderRadius } from '../utils/responsiveStyles';
 
 type Achievement = {
   id: string;
@@ -39,6 +41,7 @@ type Challenge = {
 
 export default function AchievementsScreen() {
   const { user } = useAuth();
+  const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const [achievements, setAchievements] = useState<Achievement[]>([]);
@@ -275,6 +278,251 @@ export default function AchievementsScreen() {
     }
   };
 
+  const styles = useMemo(() => {
+    const rs = scaling.scale;
+    const rvs = scaling.verticalScale;
+    const rms = scaling.moderateScale;
+    
+    return StyleSheet.create({
+      container: {
+        flex: 1,
+      },
+      centerContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+      },
+      content: {
+        padding: rs(20),
+      },
+      pointsCard: {
+        borderRadius: responsiveBorderRadius(16, scaling),
+        padding: rs(20),
+        marginBottom: rvs(24),
+        ...(Platform.OS === 'web'
+          ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
+          : {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: rvs(2) },
+              shadowOpacity: 0.1,
+              shadowRadius: rvs(4),
+              elevation: 3,
+            }),
+      },
+      pointsHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-around',
+      },
+      pointsInfo: {
+        alignItems: 'center',
+      },
+      pointsValue: {
+        fontSize: rms(36),
+        fontWeight: '700',
+      },
+      pointsLabel: {
+        fontSize: rms(14),
+        marginTop: rvs(4),
+      },
+      levelInfo: {
+        alignItems: 'center',
+      },
+      levelValue: {
+        fontSize: rms(24),
+        fontWeight: '700',
+      },
+      levelLabel: {
+        fontSize: rms(12),
+        marginTop: rvs(4),
+      },
+      section: {
+        marginBottom: rvs(24),
+      },
+      sectionHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: rvs(16),
+        gap: rs(8),
+      },
+      sectionTitle: {
+        fontSize: rms(20),
+        fontWeight: '700',
+        flex: 1,
+      },
+      badge: {
+        paddingHorizontal: rs(12),
+        paddingVertical: rvs(4),
+        borderRadius: responsiveBorderRadius(12, scaling),
+      },
+      badgeText: {
+        fontSize: rms(12),
+        fontWeight: '600',
+      },
+      achievementsGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: rs(12),
+      },
+      achievementCard: {
+        width: '48%',
+        borderRadius: responsiveBorderRadius(12, scaling),
+        padding: rs(16),
+        alignItems: 'center',
+        position: 'relative',
+        ...(Platform.OS === 'web'
+          ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
+          : {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: rvs(1) },
+              shadowOpacity: 0.1,
+              shadowRadius: rvs(2),
+              elevation: 2,
+            }),
+      },
+      achievementCardLocked: {
+        opacity: 0.6,
+      },
+      achievementIcon: {
+        fontSize: rms(48),
+        marginBottom: rvs(8),
+      },
+      achievementName: {
+        fontSize: rms(14),
+        fontWeight: '600',
+        textAlign: 'center',
+        marginBottom: rvs(4),
+      },
+      achievementDesc: {
+        fontSize: rms(11),
+        textAlign: 'center',
+        marginBottom: rvs(8),
+      },
+      achievementPoints: {
+        marginTop: rvs(4),
+      },
+      achievementPointsText: {
+        fontSize: rms(12),
+        fontWeight: '600',
+      },
+      earnedBadge: {
+        position: 'absolute',
+        top: rvs(8),
+        right: rs(8),
+        backgroundColor: '#10b981',
+        paddingHorizontal: rs(8),
+        paddingVertical: rvs(4),
+        borderRadius: responsiveBorderRadius(8, scaling),
+      },
+      earnedBadgeText: {
+        color: '#fff',
+        fontSize: rms(10),
+        fontWeight: '600',
+      },
+      challengeCard: {
+        borderRadius: responsiveBorderRadius(12, scaling),
+        padding: rs(16),
+        marginBottom: rvs(12),
+        ...(Platform.OS === 'web'
+          ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
+          : {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: rvs(1) },
+              shadowOpacity: 0.1,
+              shadowRadius: rvs(2),
+              elevation: 2,
+            }),
+      },
+      challengeCardCompleted: {
+        opacity: 0.8,
+        borderWidth: 1,
+        borderColor: '#10b981',
+      },
+      challengeHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        marginBottom: rvs(8),
+      },
+      challengeHeaderLeft: {
+        flex: 1,
+      },
+      challengeName: {
+        fontSize: rms(16),
+        fontWeight: '600',
+        marginBottom: rvs(4),
+      },
+      challengeType: {
+        fontSize: rms(12),
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+      },
+      challengeDesc: {
+        fontSize: rms(14),
+        marginBottom: rvs(12),
+        lineHeight: rms(20),
+      },
+      challengeDates: {
+        fontSize: rms(12),
+        marginTop: rvs(8),
+      },
+      progressContainer: {
+        marginTop: rvs(8),
+        marginBottom: rvs(8),
+      },
+      progressHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: rvs(6),
+      },
+      progressText: {
+        fontSize: rms(12),
+        fontWeight: '500',
+      },
+      progressPercentage: {
+        fontSize: rms(12),
+        fontWeight: '600',
+      },
+      progressBar: {
+        height: rvs(8),
+        borderRadius: responsiveBorderRadius(4, scaling),
+        overflow: 'hidden',
+      },
+      progressFill: {
+        height: '100%',
+        borderRadius: responsiveBorderRadius(4, scaling),
+        transition: 'width 0.3s ease',
+      },
+      completedBadge: {
+        backgroundColor: '#10b981',
+        paddingHorizontal: rs(10),
+        paddingVertical: rvs(4),
+        borderRadius: responsiveBorderRadius(8, scaling),
+      },
+      completedBadgeText: {
+        color: '#fff',
+        fontSize: rms(11),
+        fontWeight: '600',
+      },
+      joinBadge: {
+        paddingHorizontal: rs(12),
+        paddingVertical: rvs(6),
+        borderRadius: responsiveBorderRadius(8, scaling),
+      },
+      joinBadgeText: {
+        color: '#fff',
+        fontSize: rms(12),
+        fontWeight: '600',
+      },
+      emptyText: {
+        textAlign: 'center',
+        padding: rs(20),
+        fontSize: rms(14),
+      },
+    });
+  }, [scaling, insets.top, insets.bottom]);
+
   if (loading) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
@@ -287,8 +535,11 @@ export default function AchievementsScreen() {
   const totalAchievements = achievements.length;
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <View style={styles.content}>
+    <ScrollView 
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+      contentContainerStyle={{ paddingBottom: insets.bottom + scaling.verticalScale(20) }}
+    >
+        <View style={[styles.content, { paddingTop: insets.top + scaling.verticalScale(20) }]}>
         {/* Points Display */}
         <View style={[styles.pointsCard, { backgroundColor: theme.colors.card }]}>
           <View style={styles.pointsHeader}>
@@ -442,243 +693,4 @@ export default function AchievementsScreen() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  content: {
-    padding: 20,
-  },
-  pointsCard: {
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 24,
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-      : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.1,
-          shadowRadius: 4,
-          elevation: 3,
-        }),
-  },
-  pointsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-  },
-  pointsInfo: {
-    alignItems: 'center',
-  },
-  pointsValue: {
-    fontSize: 36,
-    fontWeight: '700',
-  },
-  pointsLabel: {
-    fontSize: 14,
-    marginTop: 4,
-  },
-  levelInfo: {
-    alignItems: 'center',
-  },
-  levelValue: {
-    fontSize: 24,
-    fontWeight: '700',
-  },
-  levelLabel: {
-    fontSize: 12,
-    marginTop: 4,
-  },
-  section: {
-    marginBottom: 24,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    flex: 1,
-  },
-  badge: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  badgeText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  achievementsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  achievementCard: {
-    width: '48%',
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-    position: 'relative',
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-      : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 1 },
-          shadowOpacity: 0.1,
-          shadowRadius: 2,
-          elevation: 2,
-        }),
-  },
-  achievementCardLocked: {
-    opacity: 0.6,
-  },
-  achievementIcon: {
-    fontSize: 48,
-    marginBottom: 8,
-  },
-  achievementName: {
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginBottom: 4,
-  },
-  achievementDesc: {
-    fontSize: 11,
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  achievementPoints: {
-    marginTop: 4,
-  },
-  achievementPointsText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  earnedBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: '#10b981',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  earnedBadgeText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  challengeCard: {
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-      : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 1 },
-          shadowOpacity: 0.1,
-          shadowRadius: 2,
-          elevation: 2,
-        }),
-  },
-  challengeCardCompleted: {
-    opacity: 0.8,
-    borderWidth: 1,
-    borderColor: '#10b981',
-  },
-  challengeHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
-  },
-  challengeHeaderLeft: {
-    flex: 1,
-  },
-  challengeName: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  challengeType: {
-    fontSize: 12,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  challengeDesc: {
-    fontSize: 14,
-    marginBottom: 12,
-    lineHeight: 20,
-  },
-  challengeDates: {
-    fontSize: 12,
-    marginTop: 8,
-  },
-  progressContainer: {
-    marginTop: 8,
-    marginBottom: 8,
-  },
-  progressHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  progressText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  progressPercentage: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  progressBar: {
-    height: 8,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 4,
-    transition: 'width 0.3s ease',
-  },
-  completedBadge: {
-    backgroundColor: '#10b981',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  completedBadgeText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  joinBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  joinBadgeText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  emptyText: {
-    textAlign: 'center',
-    padding: 20,
-    fontSize: 14,
-  },
-});
 

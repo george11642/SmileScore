@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,8 @@ import { Bell } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { useResponsive } from '../utils/useResponsive';
+import { responsiveBorderRadius } from '../utils/responsiveStyles';
 
 /**
  * Convert 24-hour format (HH:MM) to 12-hour format (h:MM AM/PM)
@@ -69,6 +71,7 @@ function dateToTimeString(date: Date): string {
 
 export default function NotificationSettingsScreen() {
   const { user } = useAuth();
+  const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const [loading, setLoading] = useState(true);
@@ -149,6 +152,108 @@ export default function NotificationSettingsScreen() {
       Alert.alert('Error', error.message || 'Failed to save preferences');
     }
   };
+
+  const styles = useMemo(() => {
+    const rs = scaling.scale;
+    const rvs = scaling.verticalScale;
+    const rms = scaling.moderateScale;
+    
+    return StyleSheet.create({
+      container: {
+        flex: 1,
+      },
+      centerContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+      },
+      content: {
+        padding: rs(20),
+        paddingTop: insets.top + rvs(20),
+        paddingBottom: insets.bottom + rvs(20),
+      },
+      header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: rvs(24),
+        gap: rs(12),
+      },
+      title: {
+        fontSize: rms(28),
+        fontWeight: '700',
+      },
+      section: {
+        borderRadius: responsiveBorderRadius(16),
+        padding: rs(20),
+        marginBottom: rvs(20),
+        ...(Platform.OS === 'web'
+          ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
+          : {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: rvs(2) },
+              shadowOpacity: 0.1,
+              shadowRadius: rvs(4),
+              elevation: 3,
+            }),
+      },
+      sectionTitle: {
+        fontSize: rms(18),
+        fontWeight: '600',
+        marginBottom: rvs(16),
+      },
+      settingRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: rvs(12),
+        borderBottomWidth: 1,
+        borderBottomColor: '#e2e8f0',
+      },
+      settingInfo: {
+        flex: 1,
+        marginRight: rs(16),
+      },
+      settingLabel: {
+        fontSize: rms(16),
+        fontWeight: '500',
+        marginBottom: rvs(4),
+      },
+      settingDesc: {
+        fontSize: rms(13),
+      },
+      timeRow: {
+        flexDirection: 'row',
+        gap: rs(16),
+      },
+      timeInput: {
+        flex: 1,
+        padding: rs(16),
+        borderRadius: responsiveBorderRadius(12),
+        alignItems: 'center',
+      },
+      timeLabel: {
+        fontSize: rms(12),
+        marginBottom: rvs(8),
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+      },
+      timeValue: {
+        fontSize: rms(24),
+        fontWeight: '700',
+      },
+      saveButton: {
+        borderRadius: responsiveBorderRadius(12),
+        padding: rs(16),
+        alignItems: 'center',
+        marginTop: rvs(8),
+      },
+      saveButtonText: {
+        color: '#fff',
+        fontSize: rms(16),
+        fontWeight: '600',
+      },
+    });
+  }, [scaling, insets.top, insets.bottom]);
 
   if (loading) {
     return (
@@ -320,98 +425,4 @@ export default function NotificationSettingsScreen() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  content: {
-    padding: 20,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 24,
-    gap: 12,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-  },
-  section: {
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-      : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.1,
-          shadowRadius: 4,
-          elevation: 3,
-        }),
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 16,
-  },
-  settingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
-  settingInfo: {
-    flex: 1,
-    marginRight: 16,
-  },
-  settingLabel: {
-    fontSize: 16,
-    fontWeight: '500',
-    marginBottom: 4,
-  },
-  settingDesc: {
-    fontSize: 13,
-  },
-  timeRow: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  timeInput: {
-    flex: 1,
-    padding: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  timeLabel: {
-    fontSize: 12,
-    marginBottom: 8,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  timeValue: {
-    fontSize: 24,
-    fontWeight: '700',
-  },
-  saveButton: {
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  saveButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-});
 

@@ -2,10 +2,14 @@
   "expo": {
     "name": "SmileScore",
     "slug": "smilescore",
+    "owner": "smilescore",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "description": "Track your oral health with AI-powered smile analysis. Get personalized dental care recommendations, monitor your progress with photo tracking, and maintain healthy habits with custom routines and reminders.",
+    "privacy": "https://smile-score.com/privacy",
+    "sdkVersion": "52.0.0",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
@@ -13,11 +17,13 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
+      "buildNumber": "2",
       "supportsTablet": true,
       "bundleIdentifier": "com.smilescore.smilescore",
       "infoPlist": {
         "NSCameraUsageDescription": "SmileScore needs access to your camera to take photos of your teeth for AI analysis.",
-        "NSPhotoLibraryUsageDescription": "SmileScore needs access to your photo library to select photos for analysis."
+        "NSPhotoLibraryUsageDescription": "SmileScore needs access to your photo library to select photos for analysis.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -27,9 +33,9 @@
         "backgroundColor": "#ffffff"
       },
       "permissions": [
-        "CAMERA",
-        "READ_EXTERNAL_STORAGE",
-        "WRITE_EXTERNAL_STORAGE"
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false

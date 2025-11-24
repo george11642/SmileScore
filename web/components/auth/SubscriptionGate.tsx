@@ -10,17 +10,14 @@ import { motion } from 'framer-motion';
 import { Lock, Sparkles } from 'lucide-react';
 
 export function SubscriptionGate({ 
-  children, 
-  requiredTier 
+  children
 }: { 
   children: React.ReactNode;
-  requiredTier?: 'essential' | 'pro';
 }) {
   const { user } = useAuth();
   const supabase = createClient();
   const router = useRouter();
   const [hasSubscription, setHasSubscription] = useState<boolean | null>(null);
-  const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -36,25 +33,13 @@ export function SubscriptionGate({
 
     const { data } = await supabase
       .from('subscriptions')
-      .select('tier')
+      .select('id')
       .eq('user_id', user.id)
       .eq('status', 'active')
       .single();
 
     setHasSubscription(!!data);
-    if (data) {
-      setSubscriptionTier(data.tier);
-    }
     setLoading(false);
-  };
-
-  const hasRequiredTier = () => {
-    if (!requiredTier) return hasSubscription;
-    if (!subscriptionTier) return false;
-    if (requiredTier === 'pro') {
-      return subscriptionTier === 'pro';
-    }
-    return subscriptionTier === 'essential' || subscriptionTier === 'pro';
   };
 
   if (loading) {
@@ -68,10 +53,7 @@ export function SubscriptionGate({
     );
   }
 
-  if (!hasRequiredTier()) {
-    const isProRequired = requiredTier === 'pro';
-    const currentTier = subscriptionTier;
-    
+  if (!hasSubscription) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-purple-50 p-4">
         <motion.div
@@ -86,14 +68,10 @@ export function SubscriptionGate({
               </div>
             </div>
             <h2 className="text-3xl font-bold text-gray-900 mb-4">
-              {isProRequired && currentTier === 'essential' 
-                ? 'Pro Tier Required' 
-                : 'Subscription Required'}
+              Subscription Required
             </h2>
             <p className="text-gray-600 mb-6">
-              {isProRequired && currentTier === 'essential' 
-                ? 'This feature is available exclusively for Pro tier subscribers. Upgrade to unlock advanced analytics, personalized routines, and enhanced share cards.'
-                : 'SmileScore is a subscription-only service. Subscribe to access all features including AI analysis, routines, and progress tracking.'}
+              SmileScore is a subscription-only service. Subscribe to access all features including AI analysis, routines, and progress tracking.
             </p>
             <div className="space-y-3">
               <Button
@@ -102,7 +80,7 @@ export function SubscriptionGate({
                 className="w-full"
               >
                 <Sparkles className="w-5 h-5 mr-2 inline" />
-                {isProRequired && currentTier === 'essential' ? 'Upgrade to Pro' : 'View Plans'}
+                View Plans
               </Button>
               <Button
                 variant="outline"

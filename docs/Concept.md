@@ -5,7 +5,7 @@ SmileScore is a mobile and web product focused on improving everyday oral hygien
 
 
 
-The product is subscription only with two paid tiers and a built in affiliate program for subscribers. Admin tools support manual payouts to affiliates and management of affiliate accounts.
+The product is subscription only with a single subscription tier and a built in affiliate program for subscribers. Admin tools support manual payouts to affiliates and management of affiliate accounts.
 
 Core concept
 
@@ -370,7 +370,7 @@ Both Stripe (web) and RevenueCat (mobile) update the same subscription status fi
 
 The affiliate system and commission tracking work with subscriptions from both payment methods.
 
-Pricing tiers must be configured in both Stripe (for web) and RevenueCat (for mobile) with matching tier names and features.
+Pricing must be configured in both Stripe (for web) and RevenueCat (for mobile) with matching prices to ensure consistent subscription options across platforms.
 
 Affiliate system
 

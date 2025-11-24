@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,8 @@ import { supabase } from '../lib/supabase/client';
 import { ShoppingBag, Sparkles } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
+import { useResponsive } from '../utils/useResponsive';
+import { responsiveBorderRadius } from '../utils/responsiveStyles';
 
 type Product = {
   id: string;
@@ -25,8 +27,9 @@ type Product = {
   image_url: string | null;
 };
 
-export default function ProductsScreen() {
+export default function ProductsScreen({ navigation }: any) {
   const { user } = useAuth();
+  const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const [products, setProducts] = useState<Product[]>([]);
@@ -165,6 +168,176 @@ export default function ProductsScreen() {
     }
   };
 
+  const styles = useMemo(() => {
+    const rs = scaling.scale;
+    const rvs = scaling.verticalScale;
+    const rms = scaling.moderateScale;
+    
+    return StyleSheet.create({
+      container: {
+        flex: 1,
+      },
+      centerContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+      },
+      content: {
+        padding: rs(20),
+      },
+      title: {
+        fontSize: rms(28),
+        fontWeight: '700',
+        marginBottom: rvs(8),
+      },
+      subtitle: {
+        fontSize: rms(16),
+        marginBottom: rvs(24),
+      },
+      recommendedSection: {
+        borderRadius: responsiveBorderRadius(16),
+        padding: rs(16),
+        marginBottom: rvs(24),
+      },
+      recommendedHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: rvs(12),
+        gap: rs(8),
+      },
+      recommendedTitle: {
+        fontSize: rms(18),
+        fontWeight: '600',
+      },
+      categoryScroll: {
+        marginBottom: rvs(24),
+      },
+      categoryButton: {
+        paddingHorizontal: rs(16),
+        paddingVertical: rvs(8),
+        borderRadius: responsiveBorderRadius(20),
+        marginRight: rs(8),
+      },
+      categoryButtonActive: {
+        backgroundColor: '#667eea',
+      },
+      categoryButtonText: {
+        fontSize: rms(14),
+        fontWeight: '500',
+      },
+      productsList: {
+        gap: rvs(16),
+      },
+      productCard: {
+        width: rs(140),
+        borderRadius: responsiveBorderRadius(12),
+        padding: rvs(12),
+        marginRight: rs(12),
+      },
+      productCardLarge: {
+        flexDirection: 'row',
+        borderRadius: responsiveBorderRadius(16),
+        padding: rs(16),
+        marginBottom: rvs(16),
+        ...(Platform.OS === 'web'
+          ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
+          : {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: rvs(2) },
+              shadowOpacity: 0.1,
+              shadowRadius: rvs(4),
+              elevation: 3,
+            }),
+      },
+      productImage: {
+        width: rs(120),
+        height: rvs(120),
+        borderRadius: responsiveBorderRadius(8),
+        marginBottom: rvs(8),
+        backgroundColor: '#f0f0f0',
+      },
+      productImageLarge: {
+        width: rs(80),
+        height: rvs(80),
+        borderRadius: responsiveBorderRadius(8),
+        marginRight: rs(16),
+        backgroundColor: '#f0f0f0',
+      },
+      productImagePlaceholder: {
+        width: rs(80),
+        height: rvs(80),
+        borderRadius: responsiveBorderRadius(8),
+        justifyContent: 'center',
+        alignItems: 'center',
+      },
+      productInfo: {
+        flex: 1,
+      },
+      productName: {
+        fontSize: rms(14),
+        fontWeight: '600',
+        marginBottom: rvs(4),
+      },
+      productNameLarge: {
+        fontSize: rms(16),
+        fontWeight: '600',
+        marginBottom: rvs(4),
+      },
+      productDesc: {
+        fontSize: rms(13),
+        marginBottom: rvs(8),
+      },
+      productCategory: {
+        fontSize: rms(12),
+        fontWeight: '500',
+      },
+      emptyText: {
+        textAlign: 'center',
+        padding: rs(40),
+        fontSize: rms(16),
+      },
+      disclaimer: {
+        borderRadius: responsiveBorderRadius(12),
+        padding: rs(16),
+        marginTop: rvs(24),
+      },
+      disclaimerText: {
+        fontSize: rms(12),
+        lineHeight: rms(18),
+      },
+      disclaimerBold: {
+        fontWeight: '600',
+      },
+      recommendedBadge: {
+        position: 'absolute',
+        top: rvs(8),
+        right: rs(8),
+        backgroundColor: '#764ba2',
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: rs(8),
+        paddingVertical: rvs(4),
+        borderRadius: responsiveBorderRadius(12),
+        zIndex: 10,
+        ...(Platform.OS === 'web'
+          ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)' }
+          : {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: rvs(2) },
+              shadowOpacity: 0.3,
+              shadowRadius: rvs(4),
+              elevation: 5,
+            }),
+      },
+      recommendedBadgeText: {
+        color: '#fff',
+        fontSize: rms(10),
+        fontWeight: '600',
+        marginLeft: rs(4),
+      },
+    });
+  }, [scaling, insets.top, insets.bottom]);
+
   if (loading) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
@@ -174,8 +347,11 @@ export default function ProductsScreen() {
   }
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <View style={styles.content}>
+    <ScrollView 
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+      contentContainerStyle={{ paddingBottom: insets.bottom + scaling.verticalScale(20) }}
+    >
+        <View style={[styles.content, { paddingTop: insets.top + scaling.verticalScale(20) }]}>
         <Text style={[styles.title, { color: theme.colors.text }]}>Product Recommendations</Text>
         <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
           Discover products to improve your oral hygiene
@@ -307,168 +483,3 @@ export default function ProductsScreen() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  content: {
-    padding: 20,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    marginBottom: 24,
-  },
-  recommendedSection: {
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 24,
-  },
-  recommendedHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-    gap: 8,
-  },
-  recommendedTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  categoryScroll: {
-    marginBottom: 24,
-  },
-  categoryButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    marginRight: 8,
-  },
-  categoryButtonActive: {
-    backgroundColor: '#667eea',
-  },
-  categoryButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  productsList: {
-    gap: 16,
-  },
-  productCard: {
-    width: 140,
-    borderRadius: 12,
-    padding: 12,
-    marginRight: 12,
-  },
-  productCardLarge: {
-    flexDirection: 'row',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-      : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.1,
-          shadowRadius: 4,
-          elevation: 3,
-        }),
-  },
-  productImage: {
-    width: 120,
-    height: 120,
-    borderRadius: 8,
-    marginBottom: 8,
-    backgroundColor: '#f0f0f0',
-  },
-  productImageLarge: {
-    width: 80,
-    height: 80,
-    borderRadius: 8,
-    marginRight: 16,
-    backgroundColor: '#f0f0f0',
-  },
-  productImagePlaceholder: {
-    width: 80,
-    height: 80,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  productInfo: {
-    flex: 1,
-  },
-  productName: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  productNameLarge: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  productDesc: {
-    fontSize: 13,
-    marginBottom: 8,
-  },
-  productCategory: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  emptyText: {
-    textAlign: 'center',
-    padding: 40,
-    fontSize: 16,
-  },
-  disclaimer: {
-    borderRadius: 12,
-    padding: 16,
-    marginTop: 24,
-  },
-  disclaimerText: {
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  disclaimerBold: {
-    fontWeight: '600',
-  },
-  recommendedBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: '#764ba2',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    zIndex: 10,
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)' }
-      : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.3,
-          shadowRadius: 4,
-          elevation: 5,
-        }),
-  },
-  recommendedBadgeText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '600',
-    marginLeft: 4,
-  },
-});
-

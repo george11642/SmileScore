@@ -33,17 +33,31 @@ export default function SubscriptionPage() {
   const loadSubscription = async () => {
     if (!user) return;
 
-    const { data } = await supabase
-      .from('subscriptions')
-      .select('*, payment_provider, revenuecat_customer_id, stripe_customer_id')
-      .eq('user_id', user.id)
-      .eq('status', 'active')
-      .single();
+    try {
+      const { data, error } = await supabase
+        .from('subscriptions')
+        .select('id, tier, status, current_period_end, cancel_at_period_end, payment_provider, revenuecat_customer_id, stripe_customer_id')
+        .eq('user_id', user.id)
+        .eq('status', 'active')
+        .single();
 
-    if (data) {
-      setSubscription(data);
+      if (error) {
+        // Handle 406 and other errors gracefully
+        if (error.code === 'PGRST116' || error.message?.includes('406')) {
+          // No subscription found or header issue - treat as no subscription
+          console.warn('Subscription query issue:', error.message);
+          setSubscription(null);
+        } else {
+          console.error('Error loading subscription:', error);
+        }
+      } else if (data) {
+        setSubscription(data);
+      }
+    } catch (err: any) {
+      console.error('Unexpected error loading subscription:', err);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const handleManageSubscription = async () => {
@@ -79,6 +93,13 @@ export default function SubscriptionPage() {
     }
   };
 
+  // If no subscription, immediately redirect to pricing
+  useEffect(() => {
+    if (!loading && !subscription && user) {
+      window.location.href = '/pricing';
+    }
+  }, [loading, subscription, user]);
+
   if (loading) {
     return (
       <ProtectedRoute>
@@ -92,11 +113,36 @@ export default function SubscriptionPage() {
     );
   }
 
+  // If no subscription, show paywall immediately (redirect will happen via useEffect)
+  if (!subscription) {
+    return (
+      <ProtectedRoute>
+        <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 p-4">
+          <div className="max-w-md w-full bg-white dark:bg-gray-800 shadow-lg rounded-lg p-6 text-center">
+            <XCircle className="w-12 h-12 text-gray-400 dark:text-gray-500 mx-auto mb-4" />
+            <h1 className="text-2xl font-bold mb-2 text-gray-900 dark:text-gray-100">
+              Subscription Required
+            </h1>
+            <p className="text-gray-600 dark:text-gray-400 mb-6">
+              SmileScore is a subscription-only service. Subscribe to access all features including AI analysis, routines, and progress tracking.
+            </p>
+            <Link
+              href="/pricing"
+              className="inline-block w-full px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white text-sm font-medium rounded-md hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors"
+            >
+              View Plans
+            </Link>
+          </div>
+        </div>
+      </ProtectedRoute>
+    );
+  }
+
   return (
     <ProtectedRoute>
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-4 px-4 sm:px-6 lg:px-8">
         <div className="max-w-xl mx-auto">
-          {subscription ? (
+          {subscription && (
             <div className="bg-white dark:bg-gray-800 shadow-lg rounded-lg p-4 sm:p-5">
               <h1 className="text-xl sm:text-2xl font-bold mb-4 text-gray-900 dark:text-gray-100">
                 Your Subscription
@@ -159,22 +205,6 @@ export default function SubscriptionPage() {
                   Manage Subscription
                 </button>
               )}
-            </div>
-          ) : (
-            <div className="bg-white dark:bg-gray-800 shadow-lg rounded-lg p-4 sm:p-5 text-center">
-              <XCircle className="w-10 h-10 text-gray-400 dark:text-gray-500 mx-auto mb-3" />
-              <h1 className="text-xl sm:text-2xl font-bold mb-2 text-gray-900 dark:text-gray-100">
-                No Active Subscription
-              </h1>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                Subscribe to access all SmileScore features
-              </p>
-              <Link
-                href="/pricing"
-                className="inline-block px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white text-sm font-medium rounded-md hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors"
-              >
-                View Plans
-              </Link>
             </div>
           )}
         </div>

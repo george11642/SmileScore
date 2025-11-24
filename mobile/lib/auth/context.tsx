@@ -27,19 +27,57 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
+    supabase.auth.getSession()
+      .then(({ data: { session }, error }) => {
+        if (error) {
+          console.error('Error getting session:', error);
+          // Clear invalid session data and sign out to remove bad tokens
+          // This handles cases like "refresh_token_not_found"
+          supabase.auth.signOut().catch(() => {
+            // Ignore sign out errors - token might already be cleared
+          });
+          setSession(null);
+          setUser(null);
+        } else {
+          setSession(session);
+          setUser(session?.user ?? null);
+        }
+        setLoading(false);
+      })
+      .catch((error) => {
+        console.error('Error getting session:', error);
+        // Clear invalid session data on error and sign out to remove bad tokens
+        supabase.auth.signOut().catch(() => {
+          // Ignore sign out errors - token might already be cleared
+        });
+        setSession(null);
+        setUser(null);
+        setLoading(false);
+      });
 
     // Listen for auth changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      // Handle token refresh errors - if session becomes null due to refresh failure, clear state
+      if (event === 'TOKEN_REFRESHED' && !session) {
+        // Token refresh failed, clear invalid tokens
+        supabase.auth.signOut().catch(() => {
+          // Ignore sign out errors
+        });
+        setSession(null);
+        setUser(null);
+        setLoading(false);
+      } else if (event === 'SIGNED_OUT') {
+        setSession(null);
+        setUser(null);
+        setLoading(false);
+      } else {
+        // For all other events (SIGNED_IN, TOKEN_REFRESHED with session, etc.), update state
+        setSession(session);
+        setUser(session?.user ?? null);
+        setLoading(false);
+      }
     });
 
     return () => subscription.unsubscribe();

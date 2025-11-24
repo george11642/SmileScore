@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
+import { SubscriptionGate } from '@/components/auth/SubscriptionGate';
 import { createClient } from '@/lib/supabase/client';
 import { MedicalDisclaimer } from '@/components/auth/MedicalDisclaimer';
 import { Card } from '@/components/ui/Card';
@@ -218,7 +219,8 @@ export default function AnalysisDetailPage() {
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-purple-50 py-8">
+      <SubscriptionGate>
+        <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-purple-50 py-8">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           {/* Blurred content overlay when locked */}
           <div className={isLocked ? 'blur-sm pointer-events-none select-none' : ''}>
@@ -573,6 +575,7 @@ export default function AnalysisDetailPage() {
           )}
         </div>
       </div>
+      </SubscriptionGate>
     </ProtectedRoute>
   );
 }

@@ -112,20 +112,15 @@ export const hasActiveSubscription = (customerInfo: CustomerInfo | null): boolea
   return Object.keys(activeEntitlements).length > 0;
 };
 
-// Get subscription tier from entitlements
-export const getSubscriptionTier = (customerInfo: CustomerInfo | null): 'essential' | 'pro' | null => {
+// Get subscription tier from entitlements (pro tier only)
+export const getSubscriptionTier = (customerInfo: CustomerInfo | null): 'pro' | null => {
   if (!customerInfo) return null;
   
   const activeEntitlements = customerInfo.entitlements.active;
   
-  // Check for pro entitlement first
+  // Check for pro entitlement
   if (activeEntitlements['pro']) {
     return 'pro';
-  }
-  
-  // Check for essential entitlement
-  if (activeEntitlements['essential']) {
-    return 'essential';
   }
   
   return null;
