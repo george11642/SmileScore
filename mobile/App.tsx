@@ -350,8 +350,19 @@ function RootNavigator() {
     console.log('📡 [RootNavigator] Realtime: Setting up subscription for user:', user.id);
     console.log('✅ [RootNavigator] Realtime: Realtime is ENABLED on profiles table');
 
+    // Use a unique channel name per user to avoid conflicts
+    const channelName = `profile-changes-${user.id}`;
+    
+    // Remove any existing channel with the same name first
+    supabase.removeChannel(supabase.channel(channelName));
+
     const channel = supabase
-      .channel('profile-changes')
+      .channel(channelName, {
+        config: {
+          broadcast: { self: false },
+          presence: { key: user.id },
+        },
+      })
       .on(
         'postgres_changes',
         {
@@ -384,17 +395,27 @@ function RootNavigator() {
         console.log('📡 [RootNavigator] Realtime: Subscription status:', status);
         if (err) {
           console.error('❌ [RootNavigator] Realtime: Subscription error:', err);
+          // Don't show error to user - polling will handle it as fallback
         }
         if (status === 'SUBSCRIBED') {
-          console.log('✅ [RootNavigator] Realtime: Successfully subscribed to profile-changes');
+          console.log('✅ [RootNavigator] Realtime: Successfully subscribed to', channelName);
         } else if (status === 'CHANNEL_ERROR') {
-          console.error('❌ [RootNavigator] Realtime: Channel error - realtime may not be enabled');
+          console.warn('⚠️ [RootNavigator] Realtime: Channel error - will use polling fallback. Error:', err);
+          // Realtime failed, but polling will handle updates as fallback
+        } else if (status === 'TIMED_OUT') {
+          console.warn('⚠️ [RootNavigator] Realtime: Connection timed out - will use polling fallback');
+        } else if (status === 'CLOSED') {
+          console.warn('⚠️ [RootNavigator] Realtime: Connection closed - will use polling fallback');
         }
       });
 
     return () => {
-      console.log('🔌 [RootNavigator] Realtime: Unsubscribing from profile-changes');
-      supabase.removeChannel(channel);
+      console.log('🔌 [RootNavigator] Realtime: Unsubscribing from', channelName);
+      try {
+        supabase.removeChannel(channel);
+      } catch (error) {
+        console.warn('⚠️ [RootNavigator] Realtime: Error removing channel:', error);
+      }
     };
   }, [user]);
 

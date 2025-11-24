@@ -38,6 +38,13 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     // Handle refresh token errors gracefully
     flowType: 'pkce',
   },
+  realtime: {
+    params: {
+      eventsPerSecond: 10,
+    },
+    // Enable realtime connection
+    transport: Platform.OS === 'web' ? 'websocket' : 'websocket',
+  },
   global: {
     // Handle network errors and token refresh failures
     fetch: async (url, options = {}) => {

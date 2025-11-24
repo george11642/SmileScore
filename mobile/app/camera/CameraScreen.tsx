@@ -800,70 +800,70 @@ export default function CameraScreen({ navigation, route }: any) {
         facing={facing}
         mode="picture"
         enableTorch={flashMode === 'on'}
-      >
-        <View style={styles.overlay}>
-          {/* Header Controls */}
-          <View style={styles.headerControls}>
-            <TouchableOpacity
-              style={styles.iconButton}
-              onPress={() => setFlashMode(flashMode === 'off' ? 'on' : 'off')}
-            >
-              <Flashlight size={24} color={flashMode === 'on' ? '#FFD700' : '#fff'} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.iconButton}
-              onPress={() => navigation.goBack()}
-            >
-              <X size={24} color="#fff" />
-            </TouchableOpacity>
+      />
+      {/* Overlay positioned absolutely to avoid CameraView children warning */}
+      <View style={styles.overlay}>
+        {/* Header Controls */}
+        <View style={styles.headerControls}>
+          <TouchableOpacity
+            style={styles.iconButton}
+            onPress={() => setFlashMode(flashMode === 'off' ? 'on' : 'off')}
+          >
+            <Flashlight size={24} color={flashMode === 'on' ? '#FFD700' : '#fff'} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.iconButton}
+            onPress={() => navigation.goBack()}
+          >
+            <X size={24} color="#fff" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Countdown Display */}
+        {countdown > 0 && (
+          <Animated.View style={[styles.countdownContainer, {
+            transform: [{ scale: scaleAnim }]
+          }]}>
+            <Text style={styles.countdownText}>{countdown}</Text>
+          </Animated.View>
+        )}
+
+        {/* Progress Indicator */}
+        <View style={styles.progressContainer}>
+          <Text style={styles.progressText}>
+            Photo {currentAngleIndex + 1} of {photoSequence.length}
+          </Text>
+          <View style={styles.progressBar}>
+            {photoSequence.map((angle, index) => (
+              <View
+                key={angle}
+                style={[
+                  styles.progressDot,
+                  index <= currentAngleIndex && styles.progressDotActive,
+                  capturedPhotos.some(p => p.angle === angle) && styles.progressDotCompleted,
+                ]}
+              />
+            ))}
           </View>
+        </View>
 
-          {/* Countdown Display */}
-          {countdown > 0 && (
-            <Animated.View style={[styles.countdownContainer, {
-              transform: [{ scale: scaleAnim }]
-            }]}>
-              <Text style={styles.countdownText}>{countdown}</Text>
-            </Animated.View>
-          )}
-
-          {/* Progress Indicator */}
-          <View style={styles.progressContainer}>
-            <Text style={styles.progressText}>
-              Photo {currentAngleIndex + 1} of {photoSequence.length}
-            </Text>
-            <View style={styles.progressBar}>
-              {photoSequence.map((angle, index) => (
-                <View
-                  key={angle}
-                  style={[
-                    styles.progressDot,
-                    index <= currentAngleIndex && styles.progressDotActive,
-                    capturedPhotos.some(p => p.angle === angle) && styles.progressDotCompleted,
-                  ]}
-                />
-              ))}
-            </View>
+        {/* Camera Guide */}
+        <View style={styles.guideContainer}>
+          <View style={styles.frameGuide}>
+            <View style={styles.cornerTL} />
+            <View style={styles.cornerTR} />
+            <View style={styles.cornerBL} />
+            <View style={styles.cornerBR} />
           </View>
-
-          {/* Camera Guide */}
-          <View style={styles.guideContainer}>
-            <View style={styles.frameGuide}>
-              <View style={styles.cornerTL} />
-              <View style={styles.cornerTR} />
-              <View style={styles.cornerBL} />
-              <View style={styles.cornerBR} />
-            </View>
-            <View style={styles.tipsContainer}>
-              <Camera size={20} color="#fff" style={styles.tipsIcon} />
-              <View>
-                <Text style={styles.guideText}>{getAngleInstructions(currentAngle).main}</Text>
-                <Text style={styles.subGuideText}>{getAngleInstructions(currentAngle).sub}</Text>
-              </View>
+          <View style={styles.tipsContainer}>
+            <Camera size={20} color="#fff" style={styles.tipsIcon} />
+            <View>
+              <Text style={styles.guideText}>{getAngleInstructions(currentAngle).main}</Text>
+              <Text style={styles.subGuideText}>{getAngleInstructions(currentAngle).sub}</Text>
             </View>
           </View>
         </View>
-      </CameraView>
+      </View>
 
       {/* Bottom Controls */}
       <View style={styles.bottomControls}>
@@ -901,9 +901,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   overlay: {
-    flex: 1,
+    ...StyleSheet.absoluteFillObject,
     justifyContent: 'space-between',
     padding: 20,
+    pointerEvents: 'box-none',
   },
   headerControls: {
     flexDirection: 'row',
