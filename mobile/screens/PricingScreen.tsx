@@ -221,7 +221,7 @@ export default function PricingScreen({ navigation }: any) {
 
   // Get package identifier based on billing period (pro tier only)
   const getPackageIdentifier = (period: 'monthly' | 'yearly'): string => {
-    return `pro_${period}`;
+    return `smilescore_${period}`;
   };
 
   // Get package from offerings (pro tier only)
@@ -285,6 +285,14 @@ export default function PricingScreen({ navigation }: any) {
       const packageToPurchase = getPackage();
       
       if (!packageToPurchase) {
+        // Debug: Log available packages to help diagnose the issue
+        const availablePackages = offerings?.availablePackages || [];
+        console.error('Available packages:', availablePackages.map(pkg => ({
+          identifier: pkg.identifier,
+          productId: pkg.product.identifier,
+          platform: pkg.product.productType,
+        })));
+        console.error('Looking for package with identifier:', getPackageIdentifier(billingPeriod));
         throw new Error(`Subscription package not found for pro ${billingPeriod}`);
       }
 
