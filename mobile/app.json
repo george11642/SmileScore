@@ -1,0 +1,77 @@
+{
+  "expo": {
+    "name": "SmileScore",
+    "slug": "smilescore",
+    "owner": "smilescore",
+    "version": "1.0.6",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "description": "Track your oral health with AI-powered smile analysis. Get personalized dental care recommendations, monitor your progress with photo tracking, and maintain healthy habits with custom routines and reminders.",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.smilescore.smilescore",
+      "infoPlist": {
+        "NSCameraUsageDescription": "SmileScore needs access to your camera to take photos of your teeth for AI analysis.",
+        "NSPhotoLibraryUsageDescription": "SmileScore needs access to your photo library to select photos for analysis.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.smilescore.smilescore",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "notification": {
+        "vapidPublicKey": "BE4h8q16Flj0pvwT6MEKhZQ1XdAT3dfVB36szN-U5jAQPh9FkvN_-HkmDkaswXd25ODhiNZgMCcz71AsAnJ6NYc"
+      },
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow SmileScore to access your camera to take photos of your teeth."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow SmileScore to access your photos to select images for analysis."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#667eea",
+          "sounds": []
+        }
+      ],
+      "expo-dev-client",
+      "expo-secure-store",
+      "expo-web-browser"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "3be10a48-4c85-4d9e-be3a-5d596a7848a0"
+      }
+    }
+  }
+}

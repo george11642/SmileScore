@@ -1,0 +1,258 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useAuth } from '@/lib/auth/context';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { motion } from 'framer-motion';
+import Link from 'next/link';
+import { FAQ } from '@/components/homepage/FAQ';
+import { Navigation } from '@/components/layout/Navigation';
+import {
+  Camera,
+  Sparkles,
+  TrendingUp,
+  BarChart3,
+  Share2,
+  HeadphonesIcon,
+  Check,
+  Zap,
+  Crown,
+  Star,
+  ArrowRight,
+  Smile
+} from 'lucide-react';
+
+// Stripe Price IDs (from Stripe Dashboard)
+// Trim whitespace and newlines from environment variables
+const PRICING = {
+  monthly: { 
+    priceId: (process.env.NEXT_PUBLIC_PRICE_MONTHLY || 'price_1SUxZzGTPAW6nCkWIUFyB3Mh').trim().replace(/\s+/g, ''), 
+    price: '$11.99' 
+  },
+  yearly: { 
+    priceId: (process.env.NEXT_PUBLIC_PRICE_YEARLY || 'price_1SUxa0GTPAW6nCkWnhZ7Z8bS').trim().replace(/\s+/g, ''), 
+    price: '$119.99' 
+  },
+};
+
+const features = [
+  { icon: Camera, text: 'AI-powered oral hygiene analysis', description: 'Get comprehensive assessments from multiple photo angles' },
+  { icon: Sparkles, text: 'Personalized routines and habit tracking', description: 'AI-optimized routines based on your progress and goals' },
+  { icon: BarChart3, text: 'Detailed analytics and progress tracking', description: 'View your improvement trends, scores, and habit correlations over time' },
+  { icon: TrendingUp, text: 'Smart routine suggestions', description: 'Get recommendations when your routine needs adjustment' },
+  { icon: Share2, text: 'Shareable progress cards', description: 'Create and share your improvement journey' },
+  { icon: HeadphonesIcon, text: 'Priority support', description: 'Get help when you need it' },
+];
+
+export default function PricingPage() {
+  const { user } = useAuth();
+  const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>('monthly');
+  const [loading, setLoading] = useState<string | null>(null);
+
+  // Track referral clicks (once per visitor) - client-side only
+  useEffect(() => {
+    // Guard for SSR - only run on client
+    if (typeof window === 'undefined') return;
+    
+    try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const referralCode = urlParams.get('ref');
+
+      if (referralCode) {
+        import('@/lib/utils/referral-tracking').then(({ trackReferralClick }) => {
+          trackReferralClick(referralCode).catch((error) => {
+            // Silently fail - don't show errors to users
+            console.debug('Referral tracking failed:', error);
+          });
+        }).catch((error) => {
+          // Silently fail if module import fails
+          console.debug('Referral tracking module load failed:', error);
+        });
+      }
+    } catch (error) {
+      // Silently fail on any errors
+      console.debug('Referral tracking error:', error);
+    }
+  }, []);
+
+  const handleSubscribe = async () => {
+    setLoading('subscribe');
+    try {
+      const priceId = PRICING[billingPeriod].priceId;
+      const url = user ? '/api/stripe/create-checkout' : '/signup';
+
+      if (!user) {
+        window.location.href = url;
+        return;
+      }
+
+      const response = await fetch('/api/stripe/create-checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          tier: 'pro', // Default tier for single pricing
+          priceId,
+          referralCode: new URLSearchParams(window.location.search).get('ref'),
+        }),
+      });
+
+      const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.error || `Failed to create checkout session: ${response.status}`);
+      }
+      
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        throw new Error('Failed to create checkout session: No URL returned');
+      }
+    } catch (error: any) {
+      console.error('Subscription error:', error);
+      const errorMessage = error.message || 'Failed to start checkout. Please try again.';
+      alert(errorMessage);
+    } finally {
+      setLoading(null);
+    }
+  };
+
+  return (
+    <main className="min-h-screen" role="main">
+      {/* Navigation Header */}
+      <Navigation />
+
+      <div className="max-w-6xl mx-auto pt-8 pb-6 px-2 sm:pt-10">
+        <h1 className="text-xl sm:text-2xl font-bold mb-2 text-center text-gray-900 dark:text-gray-100">
+          Simple, Transparent Pricing
+        </h1>
+        <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-3 text-center max-w-2xl mx-auto">
+          Start free, upgrade anytime. Cancel anytime with no hidden fees.
+        </p>
+        
+        {/* Monthly/Annual Toggle */}
+        <div className="flex justify-center items-center gap-1.5 mb-3">
+          <span className={`text-sm font-semibold ${billingPeriod === 'monthly' ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}`}>
+            Monthly
+          </span>
+          <button
+            onClick={() => setBillingPeriod(billingPeriod === 'monthly' ? 'yearly' : 'monthly')}
+            className={`relative inline-flex h-2.5 w-5 items-center rounded-full transition-colors ${
+              billingPeriod === 'yearly'
+                ? 'bg-teal-600 dark:bg-teal-500'
+                : 'bg-gray-300 dark:bg-gray-600'
+            }`}
+          >
+            <span
+              className={`inline-block h-1.5 w-1.5 transform rounded-full bg-white transition-transform ${
+                billingPeriod === 'yearly' ? 'translate-x-2.5' : 'translate-x-0.5'
+              }`}
+            />
+          </button>
+          <span className={`text-sm font-semibold ${billingPeriod === 'yearly' ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}`}>
+            Annual
+          </span>
+          {billingPeriod === 'yearly' && (
+            <span className="ml-0.5 px-1.5 py-0.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-sm font-semibold rounded-full">
+              Save 17%
+            </span>
+          )}
+        </div>
+
+        <div className="flex justify-center mb-4">
+          {/* Single Pricing Tier */}
+          <div
+            className="border-2 rounded-lg p-6 relative bg-white dark:bg-slate-900/85 border-teal-500 dark:border-teal-400 shadow-xl max-w-md w-full"
+            itemScope
+            itemType="https://schema.org/Offer"
+          >
+            <div className="text-center mb-4">
+              <div className="text-3xl mb-2" aria-hidden="true">
+                🚀
+              </div>
+              <h3 className="text-2xl font-semibold mb-2 text-gray-900 dark:text-gray-100" itemProp="name">
+                SmileScore
+              </h3>
+              <div className="mb-4">
+                <span className="text-4xl font-bold text-gray-900 dark:text-gray-100" itemProp="price">
+                  {billingPeriod === 'yearly' ? PRICING.yearly.price : PRICING.monthly.price}
+                </span>
+                <span className="text-sm text-gray-600 dark:text-gray-400 ml-2" itemProp="priceCurrency" content="USD">
+                  {billingPeriod === 'yearly' ? '/year' : '/month'}
+                </span>
+              </div>
+            </div>
+            <ul className="space-y-3 mb-6">
+              {features.map((feature, idx) => (
+                <li key={idx} className="flex items-start">
+                  <span className="text-green-500 dark:text-green-400 mr-2 text-lg flex-shrink-0 mt-0.5">✓</span>
+                  <div>
+                    <span className="text-sm text-gray-700 dark:text-gray-300 font-medium block">{feature.text}</span>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">{feature.description}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <button
+              onClick={handleSubscribe}
+              disabled={loading !== null}
+              className="w-full text-center px-6 py-3 rounded-lg text-base font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-teal-600 dark:bg-teal-500 text-white hover:bg-teal-700 dark:hover:bg-teal-600"
+            >
+              {loading === 'subscribe' ? 'Processing...' : 'Get Started'}
+            </button>
+          </div>
+        </div>
+
+        {/* Pricing FAQ Section */}
+        <FAQ
+          title="Pricing Questions?"
+          description="Find answers to common questions about our plans and billing"
+          items={[
+            {
+              question: "How many AI analyses do I get?",
+              answer: "You get unlimited AI analyses within fair use limits, so you can track your progress as often as you need without worrying about running out."
+            },
+            {
+              question: "Can I cancel my subscription anytime?",
+              answer: "Yes, absolutely! You can cancel your subscription at any time with no penalties or fees. Your subscription will remain active until the end of your current billing period, and you'll continue to have access to all features until then."
+            },
+            {
+              question: "Do you offer discounts for annual plans?",
+              answer: "Yes! We offer annual plans that save you 17% compared to monthly billing. When you select the yearly option, you'll see the discounted rate automatically applied. Annual plans are perfect for committed users who want to save money long-term."
+            },
+            {
+              question: "What payment methods do you accept?",
+              answer: "We accept all major credit cards, debit cards, and other payment methods through Stripe Checkout. This includes Visa, Mastercard, American Express, and more. All payments are processed securely through Stripe's encrypted payment system."
+            },
+            {
+              question: "Is there a free trial?",
+              answer: "SmileScore is a subscription-only service with no freemium model. However, you can cancel anytime with no penalties, so you can try the service risk-free. If you're not satisfied, simply cancel before your next billing cycle."
+            },
+            {
+              question: "What features are included?",
+              answer: "Your subscription includes AI-powered oral hygiene analysis, personalized routines and habit tracking, detailed analytics and progress tracking, smart routine suggestions, shareable progress cards, and priority support."
+            }
+          ]}
+        />
+
+        {/* Bottom CTA */}
+        <div className="text-center">
+          {!user && (
+            <div className="bg-white dark:bg-slate-900/80 rounded-lg p-2 shadow-md max-w-md mx-auto border border-teal-100 dark:border-slate-800">
+              <p className="text-xs text-gray-600 dark:text-gray-400 mb-2">
+                Already have an account?
+              </p>
+              <Link href="/login">
+                <Button variant="outline" className="w-full sm:w-auto text-xs px-3 py-1.5">
+                  Sign in
+                </Button>
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
