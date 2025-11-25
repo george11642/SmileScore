@@ -14,14 +14,18 @@ const corsHeaders = {
 };
 
 export async function OPTIONS() {
+  console.log('[Analysis API] OPTIONS preflight request received');
   return NextResponse.json({}, { headers: corsHeaders });
 }
 
 export async function POST(request: Request) {
+  // Log immediately - this should appear even if there's an error
+  console.log('[Analysis API] ========== POST REQUEST START ==========');
+  console.log('[Analysis API] Request received at:', new Date().toISOString());
+  console.log('[Analysis API] Request URL:', request.url);
+  console.log('[Analysis API] Request method:', request.method);
+  
   try {
-    console.log('[Analysis API] Request received');
-    console.log('[Analysis API] Request URL:', request.url);
-    console.log('[Analysis API] Request method:', request.method);
     
     // Debug: Log all headers to see what's being received
     // Use multiple methods to ensure we catch the header
@@ -292,6 +296,14 @@ export async function POST(request: Request) {
       photosToProcess = [{ photo_data, angle: 'front', photo_data_type }];
     }
 
+    // Validate number of photos (accept 1-3 photos)
+    if (photosToProcess.length === 0) {
+      return NextResponse.json({ error: 'At least one photo is required.' }, { status: 400, headers: corsHeaders });
+    }
+    if (photosToProcess.length > 3) {
+      return NextResponse.json({ error: 'Maximum of 3 photos allowed per analysis.' }, { status: 400, headers: corsHeaders });
+    }
+
     // Validate angles
     const validAngles = ['front', 'left', 'right', 'top', 'bottom'];
     for (const photo of photosToProcess) {
@@ -299,6 +311,8 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: `Invalid angle: ${photo.angle}. Must be one of: ${validAngles.join(', ')}` }, { status: 400, headers: corsHeaders });
       }
     }
+    
+    console.log('[Analysis API] Processing', photosToProcess.length, 'photo(s) with angles:', photosToProcess.map(p => p.angle).join(', '));
 
     // Upload all images to Supabase Storage
     console.log('[Analysis API] Uploading', photosToProcess.length, 'photos to Supabase Storage');
@@ -377,30 +391,35 @@ export async function POST(request: Request) {
       messages: [
         {
           role: 'system',
-          content: `You are an oral hygiene assistant. Analyze the provided images of teeth from different angles (front, left, right, and optionally top/bottom views) and provide a comprehensive assessment.
+          content: `You are an oral hygiene assistant. Analyze the provided images of teeth and provide a comprehensive assessment.
 
-Analyze all images together to get a complete picture of the user's oral hygiene. Different angles may reveal different aspects:
-- Front view shows overall smile, central teeth alignment, and general appearance
-- Side views (left/right) show back teeth, gum health on the sides, and areas that may be harder to see from the front
-- Top/bottom views show upper and lower teeth surfaces and gum lines
+The user may provide 1, 2, or 3 images from different angles. Analyze whatever images are provided:
+- If only 1 image: Analyze what you can see from that single angle (usually front view)
+- If 2 images: Analyze both angles together (often front + one side view)
+- If 3 images: Analyze all three angles together (often front + left + right views)
+
+Different angles reveal different aspects:
+- Front view: Overall smile, central teeth alignment, general appearance
+- Side views (left/right): Back teeth, gum health on the sides, areas harder to see from front
+- Top/bottom views: Upper and lower teeth surfaces and gum lines
 
 Provide:
-1. A numeric score from 0-100 based on visible oral hygiene across ALL angles (tooth coloration, plaque, gum redness, surface staining, alignment, cleanliness)
+1. A numeric score from 0-100 based on visible oral hygiene from the provided angle(s) (tooth coloration, plaque, gum redness, surface staining, alignment, cleanliness)
 2. A structured JSON response with:
-   - score: number (0-100) - comprehensive score considering all angles
-   - what_looks_good: array of positive observations (mention which angles showed these if relevant)
-   - needs_attention: array of areas that need improvement (note which angles revealed these concerns if applicable)
+   - score: number (0-100) - comprehensive score based on all provided images
+   - what_looks_good: array of positive observations (mention which angle(s) showed these if multiple images)
+   - needs_attention: array of areas that need improvement (note which angle(s) revealed these if multiple images)
    - concerns: array of any visible concerns that should be discussed with a dentist
    - recommendations: object with daily_routines (array) and weekly_routines (array) of non-medical suggestions
 
-Remember: This is NOT medical advice. Be friendly, encouraging, and always recommend seeing a dentist for any concerns.`,
+Remember: This is NOT medical advice. Be friendly, encouraging, and always recommend seeing a dentist for any concerns. Work with whatever images are provided - even a single front view can provide valuable insights.`,
         },
         {
           role: 'user',
           content: [
             {
               type: 'text',
-              text: `Analyze these ${uploadedPhotos.length} images from different angles (${uploadedPhotos.map(p => p.angle).join(', ')}) and provide a comprehensive oral hygiene assessment in the requested JSON format. Consider all angles together for the most accurate assessment.`,
+              text: `Analyze the provided ${uploadedPhotos.length} image${uploadedPhotos.length > 1 ? 's' : ''} from ${uploadedPhotos.length === 1 ? 'the' : 'the following'} angle${uploadedPhotos.length > 1 ? 's' : ''}: ${uploadedPhotos.map(p => p.angle).join(', ')}. Provide a comprehensive oral hygiene assessment in the requested JSON format. ${uploadedPhotos.length > 1 ? 'Consider all angles together for the most accurate assessment.' : 'Analyze what you can see from this single angle.'}`,
             },
             ...imageContents,
           ],
