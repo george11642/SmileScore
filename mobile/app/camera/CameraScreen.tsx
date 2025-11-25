@@ -548,6 +548,15 @@ export default function CameraScreen({ navigation, route }: any) {
     }
   };
 
+  const handleSkipToAnalysis = () => {
+    // Skip remaining photos (left and right) and proceed directly to analysis
+    // Remove any captured photos for 'left' and 'right' angles
+    const filteredPhotos = capturedPhotos.filter(p => p.angle !== 'left' && p.angle !== 'right');
+    setCapturedPhotos(filteredPhotos);
+    // Proceed directly to analysis
+    uploadAndAnalyze();
+  };
+
   const handleSkipLastTwo = () => {
     // Skip the last 2 photos and proceed directly to analysis
     const remainingPhotos = photoSequence.length - currentAngleIndex - 1;
@@ -608,6 +617,16 @@ export default function CameraScreen({ navigation, route }: any) {
               </Text>
             </TouchableOpacity>
           </View>
+          {/* Skip remaining photos button (only on front photo) */}
+          {currentAngleIndex === 0 && photoSequence.length > 1 && (
+            <TouchableOpacity
+              style={styles.skipButton}
+              onPress={handleSkipToAnalysis}
+              disabled={uploading}
+            >
+              <Text style={styles.skipButtonText}>Skip remaining photos</Text>
+            </TouchableOpacity>
+          )}
           {isOptionalAngle && (
             <>
               {canSkipLastTwo() ? (
@@ -790,6 +809,16 @@ export default function CameraScreen({ navigation, route }: any) {
           </TouchableOpacity>
         </View>
 
+        {/* Skip remaining photos button (only on front photo) */}
+        {currentAngleIndex === 0 && photoSequence.length > 1 && (
+          <TouchableOpacity
+            style={styles.skipButton}
+            onPress={handleSkipToAnalysis}
+            disabled={uploading}
+          >
+            <Text style={styles.skipButtonText}>Skip remaining photos</Text>
+          </TouchableOpacity>
+        )}
         {/* Skip last 2 photos button */}
         {canSkipLastTwo() && (
           <TouchableOpacity
@@ -801,7 +830,7 @@ export default function CameraScreen({ navigation, route }: any) {
           </TouchableOpacity>
         )}
         {/* Skip optional angles button (only show if we're on an optional angle and can't skip last 2) */}
-        {optionalAngles.includes(currentAngle) && !isLastPhoto && !canSkipLastTwo() && (
+        {optionalAngles.includes(currentAngle) && !isLastPhoto && !canSkipLastTwo() && currentAngleIndex !== 0 && (
           <TouchableOpacity
             style={styles.skipButton}
             onPress={handleSkipOptional}
