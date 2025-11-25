@@ -1,8 +1,6 @@
 -- Storage RLS Policies for user-photos bucket
 -- This ensures the bucket is private and users can only access their own photos
-
--- Enable RLS on storage.objects (if not already enabled)
-ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+-- Note: RLS is already enabled on storage.objects by default in Supabase
 
 -- Policy: Allow authenticated users to upload to their own folder
 -- Users can only upload files to folders matching their user ID
