@@ -251,13 +251,28 @@ export default function PricingScreen({ navigation }: any) {
 
   // Get package from offerings by product identifier (pro tier only)
   // RevenueCat uses package identifiers like $rc_monthly/$rc_annual, but products are smilescore_monthly/smilescore_yearly
+  // iOS products use simple format: smilescore_monthly
+  // Android products use Google Play format: smilescore_monthly:basePlanId
   const getPackage = (): PurchasesPackage | null => {
     if (!offerings) return null;
     
     const productId = getProductIdentifier(billingPeriod);
-    // Try to find by product identifier first (more reliable)
+    
+    // Try to find by exact product identifier match (iOS format)
     const byProduct = offerings.availablePackages.find(pkg => pkg.product.identifier === productId);
     if (byProduct) return byProduct;
+    
+    // Try to find by product identifier with :base suffix (Android format)
+    const byProductAndroid = offerings.availablePackages.find(
+      pkg => pkg.product.identifier === `${productId}:base` || pkg.product.identifier.startsWith(`${productId}:`)
+    );
+    if (byProductAndroid) return byProductAndroid;
+    
+    // Try to find by stripping basePlanId from Android products (e.g., "smilescore_monthly:base" -> "smilescore_monthly")
+    const byProductStripped = offerings.availablePackages.find(
+      pkg => pkg.product.identifier.split(':')[0] === productId
+    );
+    if (byProductStripped) return byProductStripped;
     
     // Fallback: try package identifier (for backwards compatibility)
     const byPackage = offerings.availablePackages.find(pkg => pkg.identifier === productId);
@@ -268,9 +283,22 @@ export default function PricingScreen({ navigation }: any) {
   const getPackageForPeriod = (period: 'monthly' | 'yearly'): PurchasesPackage | null => {
     if (!offerings) return null;
     const productId = getProductIdentifier(period);
-    // Try to find by product identifier first (more reliable)
+    
+    // Try to find by exact product identifier match (iOS format)
     const byProduct = offerings.availablePackages.find(pkg => pkg.product.identifier === productId);
     if (byProduct) return byProduct;
+    
+    // Try to find by product identifier with :base suffix (Android format)
+    const byProductAndroid = offerings.availablePackages.find(
+      pkg => pkg.product.identifier === `${productId}:base` || pkg.product.identifier.startsWith(`${productId}:`)
+    );
+    if (byProductAndroid) return byProductAndroid;
+    
+    // Try to find by stripping basePlanId from Android products
+    const byProductStripped = offerings.availablePackages.find(
+      pkg => pkg.product.identifier.split(':')[0] === productId
+    );
+    if (byProductStripped) return byProductStripped;
     
     // Fallback: try package identifier (for backwards compatibility)
     const byPackage = offerings.availablePackages.find(pkg => pkg.identifier === productId);
