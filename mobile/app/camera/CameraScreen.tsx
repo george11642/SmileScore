@@ -368,6 +368,9 @@ export default function CameraScreen({ navigation, route }: any) {
       if (!session) {
         throw new Error('Not authenticated. Please log in again.');
       }
+      if (!session.access_token) {
+        throw new Error('Session token missing. Please log in again.');
+      }
       console.log('✅ [CameraScreen] Session token obtained');
 
       // Convert all photos to base64

@@ -92,12 +92,20 @@ export default function AnalysisPage() {
         data: { publicUrl },
       } = supabase.storage.from('user-photos').getPublicUrl(filePath);
 
-      // Call analysis API
+      // Get session to extract access token for authentication
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        throw new Error('Not authenticated. Please log in again.');
+      }
+
+      // Call analysis API with Bearer token authentication
       const response = await fetch('/api/analyses/create', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
         },
+        credentials: 'include', // Backup to ensure cookies are sent if needed
         body: JSON.stringify({
           photo_url: publicUrl,
           photo_storage_path: filePath,
