@@ -23,27 +23,21 @@ export async function POST(request: Request) {
     let user;
 
     if (authHeader && authHeader.startsWith('Bearer ')) {
-      // Mobile app authentication - create client with token
+      // Mobile app authentication - verify token using service role key
       const token = authHeader.substring(7);
       const { createClient: createSupabaseClient } = await import('@supabase/supabase-js');
-      const supabaseWithToken = createSupabaseClient(
+      const supabaseForAuth = createSupabaseClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        {
-          global: {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          },
-        }
+        process.env.SUPABASE_SERVICE_ROLE_KEY!
       );
       
-      const { data: { user: tokenUser }, error: tokenError } = await supabaseWithToken.auth.getUser(token);
+      const { data: { user: tokenUser }, error: tokenError } = await supabaseForAuth.auth.getUser(token);
       if (tokenError || !tokenUser) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
       }
       user = tokenUser;
-      supabase = supabaseWithToken;
+      // Use service role client for database operations (same pattern as other API routes)
+      supabase = supabaseForAuth;
     } else {
       // Web authentication - use server client with cookies
       supabase = await createClient();

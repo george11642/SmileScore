@@ -1,0 +1,73 @@
+module.exports = {
+  bumpFiles: [
+    {
+      filename: 'package.json',
+    },
+    {
+      filename: 'app.json',
+      updater: require.resolve('standard-version-expo'),
+    },
+    // Note: EAS manages build numbers remotely (appVersionSource: "remote"),
+    // but we'll update them here for local builds and consistency
+    {
+      filename: 'app.json',
+      updater: require.resolve('standard-version-expo/android'),
+    },
+    {
+      filename: 'app.json',
+      updater: require.resolve('standard-version-expo/ios'),
+    },
+  ],
+  types: [
+    {
+      type: 'feat',
+      section: 'Features',
+    },
+    {
+      type: 'fix',
+      section: 'Bug Fixes',
+    },
+    {
+      type: 'perf',
+      section: 'Performance Improvements',
+    },
+    {
+      type: 'refactor',
+      section: 'Code Refactoring',
+    },
+    {
+      type: 'docs',
+      section: 'Documentation',
+    },
+    {
+      type: 'style',
+      section: 'Styles',
+      hidden: true,
+    },
+    {
+      type: 'chore',
+      section: 'Miscellaneous Chores',
+      hidden: true,
+    },
+    {
+      type: 'test',
+      section: 'Tests',
+      hidden: true,
+    },
+    {
+      type: 'build',
+      section: 'Build System',
+      hidden: true,
+    },
+    {
+      type: 'ci',
+      section: 'Continuous Integration',
+      hidden: true,
+    },
+  ],
+  skip: {
+    tag: false,
+  },
+  releaseCommitMessageFormat: 'chore(release): {{currentTag}}',
+};
+

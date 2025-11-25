@@ -285,7 +285,7 @@ export default function OnboardingScreen() {
         .from('profiles')
         .update(baseProfilePayload)
         .eq('id', user.id)
-        .select('id');
+        .select('id, onboarding_completed');
 
       if (coreError) {
         console.error('❌ [OnboardingScreen] Core profile UPDATE failed:', {
@@ -294,10 +294,20 @@ export default function OnboardingScreen() {
           details: coreError.details,
           hint: coreError.hint,
         });
-        throw coreError;
+        throw new Error(`Failed to save your profile. Error: ${coreError.message} (Code: ${coreError.code || 'unknown'})`);
       }
 
-      console.log('📊 [OnboardingScreen] UPDATE result:', { rowsUpdated: coreData?.length || 0 });
+      console.log('📊 [OnboardingScreen] UPDATE result:', { 
+        rowsUpdated: coreData?.length || 0,
+        onboarding_completed: coreData?.[0]?.onboarding_completed 
+      });
+
+      // Primary verification: Check UPDATE response immediately
+      let onboardingVerified = false;
+      if (coreData && coreData.length > 0 && coreData[0]?.onboarding_completed === true) {
+        onboardingVerified = true;
+        console.log('✅ [OnboardingScreen] Primary verification successful: onboarding_completed = true (from UPDATE response)');
+      }
 
       // If no rows were updated (profile missing), upsert the core fields
       if (!coreData || coreData.length === 0) {
@@ -318,7 +328,7 @@ export default function OnboardingScreen() {
         const { data: upsertData, error: upsertError } = await supabase
           .from('profiles')
           .upsert(upsertPayload, { onConflict: 'id' })
-          .select('id');
+          .select('id, onboarding_completed');
 
         if (upsertError) {
           console.error('❌ [OnboardingScreen] UPSERT failed:', {
@@ -327,33 +337,96 @@ export default function OnboardingScreen() {
             details: upsertError.details,
             hint: upsertError.hint,
           });
-          throw upsertError;
+          throw new Error(`Failed to save your profile. Error: ${upsertError.message} (Code: ${upsertError.code || 'unknown'})`);
         }
         
-        console.log('✅ [OnboardingScreen] UPSERT successful:', { rowsAffected: upsertData?.length || 0 });
+        console.log('✅ [OnboardingScreen] UPSERT successful:', { 
+          rowsAffected: upsertData?.length || 0,
+          onboarding_completed: upsertData?.[0]?.onboarding_completed 
+        });
+
+        // Primary verification: Check UPSERT response
+        if (upsertData && upsertData.length > 0 && upsertData[0]?.onboarding_completed === true) {
+          onboardingVerified = true;
+          console.log('✅ [OnboardingScreen] Primary verification successful: onboarding_completed = true (from UPSERT response)');
+        }
       } else {
         console.log('✅ [OnboardingScreen] Core profile UPDATE successful');
       }
 
-      // 1.5) CRITICAL: Verify the database was actually updated
-      console.log('🔍 [OnboardingScreen] Verifying onboarding_completed was saved...');
-      const { data: verifyData, error: verifyError } = await supabase
-        .from('profiles')
-        .select('onboarding_completed')
-        .eq('id', user.id)
-        .single();
-
-      if (verifyError) {
-        console.error('❌ [OnboardingScreen] Failed to verify onboarding status:', verifyError);
-        throw new Error('Failed to verify your progress was saved. Please try again.');
+      // Secondary verification: If primary verification failed, retry with SELECT query
+      if (!onboardingVerified) {
+        console.log('⚠️ [OnboardingScreen] Primary verification failed, attempting secondary verification with retry logic...');
+        
+        // Add small delay to ensure transaction commit
+        await new Promise(resolve => setTimeout(resolve, 150));
+        
+        // Retry logic with exponential backoff
+        let verifyData = null;
+        let verifyError = null;
+        const maxRetries = 3;
+        const baseDelay = 100;
+        
+        for (let attempt = 1; attempt <= maxRetries; attempt++) {
+          console.log(`🔍 [OnboardingScreen] Verification attempt ${attempt}/${maxRetries}...`);
+          
+          const delay = baseDelay * Math.pow(2, attempt - 1);
+          if (attempt > 1) {
+            console.log(`⏳ [OnboardingScreen] Waiting ${delay}ms before retry...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+          }
+          
+          const { data, error } = await supabase
+            .from('profiles')
+            .select('onboarding_completed')
+            .eq('id', user.id)
+            .single();
+          
+          verifyData = data;
+          verifyError = error;
+          
+          if (!verifyError && verifyData?.onboarding_completed === true) {
+            onboardingVerified = true;
+            console.log(`✅ [OnboardingScreen] Verification successful on attempt ${attempt}: onboarding_completed = true`);
+            break;
+          } else {
+            console.warn(`⚠️ [OnboardingScreen] Verification attempt ${attempt} failed:`, {
+              error: verifyError,
+              data: verifyData,
+              onboarding_completed_value: verifyData?.onboarding_completed,
+              onboarding_completed_type: typeof verifyData?.onboarding_completed,
+            });
+          }
+        }
+        
+        if (!onboardingVerified) {
+          const errorDetails = {
+            verifyError: verifyError ? {
+              code: verifyError.code,
+              message: verifyError.message,
+              details: verifyError.details,
+              hint: verifyError.hint,
+            } : null,
+            verifyData: verifyData,
+            onboarding_completed_value: verifyData?.onboarding_completed,
+            onboarding_completed_type: typeof verifyData?.onboarding_completed,
+            attempts: maxRetries,
+          };
+          
+          console.error('❌ [OnboardingScreen] All verification attempts failed:', errorDetails);
+          
+          let errorMessage = 'Your progress was not saved correctly. Please try again.';
+          if (verifyError) {
+            errorMessage = `Failed to verify your progress was saved. Error: ${verifyError.message} (Code: ${verifyError.code || 'unknown'})`;
+          } else if (verifyData) {
+            errorMessage = `Your progress was not saved correctly. Received value: ${verifyData.onboarding_completed} (type: ${typeof verifyData.onboarding_completed}). Please try again.`;
+          }
+          
+          throw new Error(errorMessage);
+        }
       }
 
-      if (!verifyData?.onboarding_completed) {
-        console.error('❌ [OnboardingScreen] Verification failed: onboarding_completed is not true:', verifyData);
-        throw new Error('Your progress was not saved correctly. Please try again.');
-      }
-
-      console.log('✅ [OnboardingScreen] Verification successful: onboarding_completed = true');
+      console.log('✅ [OnboardingScreen] Final verification successful: onboarding_completed = true');
 
       // 2) Best-effort update for the richer habit/equipment fields.
       // If the backend schema doesn't have these columns yet, don't block the flow.

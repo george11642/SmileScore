@@ -52,6 +52,7 @@ export async function POST(request: Request) {
 
   const event = body as RevenueCatEvent;
   const isTestEvent = event.event?.type === 'TEST';
+  const isProductChangeEvent = event.event?.type === 'PRODUCT_CHANGE';
 
   // Check authorization - try multiple methods
   const headersList = await headers();
@@ -81,12 +82,13 @@ export async function POST(request: Request) {
     token = queryToken;
   }
 
-  // For TEST events, RevenueCat doesn't send Authorization headers (known limitation)
-  // Allow test events through but log a warning
-  if (isTestEvent && !token) {
-    console.warn('[RevenueCat Webhook] TEST event received without Authorization header. This is expected for RevenueCat test events.');
+  // For TEST and PRODUCT_CHANGE events, RevenueCat may not send Authorization headers
+  // (known limitation for test/sandbox events)
+  // Allow these events through but log a warning
+  if ((isTestEvent || isProductChangeEvent) && !token) {
+    console.warn(`[RevenueCat Webhook] ${event.event?.type} event received without Authorization header. This is expected for RevenueCat test/sandbox events.`);
     console.warn('[RevenueCat Webhook] Available headers:', Object.fromEntries(headersList.entries()));
-    // Continue processing test event without auth check
+    // Continue processing test/sandbox event without auth check
   } else if (!token) {
     // For non-test events, require authentication
     console.error('[RevenueCat Webhook] Missing Authorization header');
@@ -116,12 +118,13 @@ export async function POST(request: Request) {
   try {
     const eventType = event.event.type;
     
-    // For TEST events, just acknowledge receipt
-    if (isTestEvent) {
-      console.log('[RevenueCat Webhook] TEST event acknowledged');
+    // For TEST and PRODUCT_CHANGE events, just acknowledge receipt
+    // These are typically test/sandbox events that don't require processing
+    if (isTestEvent || isProductChangeEvent) {
+      console.log(`[RevenueCat Webhook] ${eventType} event acknowledged`);
       return NextResponse.json({ 
         received: true, 
-        message: 'Test event received successfully. Note: Test events do not include Authorization headers.' 
+        message: `${eventType} event received successfully. Note: Test/sandbox events may not include Authorization headers.` 
       });
     }
 

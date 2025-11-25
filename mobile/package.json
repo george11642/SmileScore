@@ -43,6 +43,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.1.0",
+    "standard-version-expo": "^1.0.3",
     "typescript": "~5.9.2"
   },
   "private": true
