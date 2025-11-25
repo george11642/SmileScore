@@ -8,7 +8,6 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "description": "Track your oral health with AI-powered smile analysis. Get personalized dental care recommendations, monitor your progress with photo tracking, and maintain healthy habits with custom routines and reminders.",
-    "privacy": "https://smile-score.com/privacy",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
