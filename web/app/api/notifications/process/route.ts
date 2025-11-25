@@ -148,11 +148,27 @@ function generateNotificationContent(
 }
 
 /**
+ * GET /api/notifications/process
+ * Process pending notifications and send them
+ * This endpoint supports both GET (for Vercel cron) and POST
+ * This should be called by a cron job or scheduled task
+ */
+export async function GET(request: NextRequest) {
+  // Vercel cron jobs send GET requests, so handle them the same as POST
+  return handleProcessRequest(request);
+}
+
+/**
  * POST /api/notifications/process
  * Process pending notifications and send them
+ * This endpoint supports both GET (for Vercel cron) and POST
  * This should be called by a cron job or scheduled task
  */
 export async function POST(request: NextRequest) {
+  return handleProcessRequest(request);
+}
+
+async function handleProcessRequest(request: NextRequest) {
   try {
     // Verify this is called from a trusted source (e.g., cron job with secret)
     const authHeader = request.headers.get('authorization');

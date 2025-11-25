@@ -22,9 +22,10 @@ export async function checkAnalysisLimit(
     .eq('status', 'active')
     .single();
 
+  // If no subscription, still allow but with 0 limit (will be locked)
   if (!subscription) {
     return {
-      allowed: false,
+      allowed: false, // Will be locked, but creation is still allowed via enforceAnalysisLimit
       remaining: 0,
       limit: 0,
       tier: null,
@@ -37,11 +38,23 @@ export async function checkAnalysisLimit(
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
-  const { count } = await supabase
+  const { count, error } = await supabase
     .from('analyses')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', userId)
     .gte('created_at', startOfMonth.toISOString());
+
+  // If query fails, log but don't block - allow the analysis
+  if (error) {
+    console.error('[checkAnalysisLimit] Error counting analyses:', error);
+    // Return permissive values on error
+    return {
+      allowed: true,
+      remaining: limit,
+      limit,
+      tier: subscription.tier,
+    };
+  }
 
   const used = count || 0;
   const remaining = Math.max(0, limit - used);
