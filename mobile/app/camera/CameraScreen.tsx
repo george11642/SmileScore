@@ -573,6 +573,28 @@ export default function CameraScreen({ navigation, route }: any) {
                 : `Photo ${currentAngleIndex + 1} of ${photoSequence.length}`}
             </Text>
           </View>
+          {/* Skip button: Show "Skip remaining photos" after 1st photo, or "Skip this photo" for 2nd/3rd photos */}
+          {currentAngleIndex === 0 && photoSequence.length > 1 && (
+            <TouchableOpacity
+              style={styles.skipButton}
+              onPress={handleSkipToAnalysis}
+              disabled={uploading}
+            >
+              <Text style={styles.skipButtonText}>Skip remaining photos</Text>
+            </TouchableOpacity>
+          )}
+          {/* Skip this photo button for 2nd and 3rd photos (left and right) */}
+          {isOptionalAngle && currentAngleIndex > 0 && (
+            <TouchableOpacity
+              style={styles.skipButton}
+              onPress={handleSkipOptional}
+              disabled={uploading}
+            >
+              <Text style={styles.skipButtonText}>
+                {isLastPhoto ? 'Skip & Analyze' : 'Skip this photo'}
+              </Text>
+            </TouchableOpacity>
+          )}
           <View style={styles.previewActions}>
             <TouchableOpacity
               style={[styles.previewButton, { backgroundColor: theme.colors.textSecondary }]}
@@ -599,28 +621,6 @@ export default function CameraScreen({ navigation, route }: any) {
               </Text>
             </TouchableOpacity>
           </View>
-          {/* Skip button: Show "Skip remaining photos" after 1st photo, or "Skip this photo" for 2nd/3rd photos */}
-          {currentAngleIndex === 0 && photoSequence.length > 1 && (
-            <TouchableOpacity
-              style={styles.skipButton}
-              onPress={handleSkipToAnalysis}
-              disabled={uploading}
-            >
-              <Text style={styles.skipButtonText}>Skip remaining photos</Text>
-            </TouchableOpacity>
-          )}
-          {/* Skip this photo button for 2nd and 3rd photos (left and right) */}
-          {isOptionalAngle && currentAngleIndex > 0 && (
-            <TouchableOpacity
-              style={styles.skipButton}
-              onPress={handleSkipOptional}
-              disabled={uploading}
-            >
-              <Text style={styles.skipButtonText}>
-                {isLastPhoto ? 'Skip & Analyze' : 'Skip this photo'}
-              </Text>
-            </TouchableOpacity>
-          )}
         </View>
       );
     }
@@ -745,6 +745,29 @@ export default function CameraScreen({ navigation, route }: any) {
           )}
         </Animated.View>
 
+        {/* Skip button: Show "Skip remaining photos" after 1st photo, or "Skip this photo" for 2nd/3rd photos */}
+        {currentAngleIndex === 0 && photoSequence.length > 1 && (
+          <TouchableOpacity
+            style={styles.skipButton}
+            onPress={handleSkipToAnalysis}
+            disabled={uploading}
+          >
+            <Text style={styles.skipButtonText}>Skip remaining photos</Text>
+          </TouchableOpacity>
+        )}
+        {/* Skip this photo button for 2nd and 3rd photos (left and right) */}
+        {isOptionalAngle && currentAngleIndex > 0 && (
+          <TouchableOpacity
+            style={styles.skipButton}
+            onPress={handleSkipOptional}
+            disabled={uploading}
+          >
+            <Text style={styles.skipButtonText}>
+              {isLastPhoto ? 'Skip & Analyze' : 'Skip this photo'}
+            </Text>
+          </TouchableOpacity>
+        )}
+
         <View style={styles.actionButtonsContainer}>
           <TouchableOpacity
             style={[styles.actionButton, styles.retakeButton, { backgroundColor: theme.colors.textSecondary }]}
@@ -779,29 +802,6 @@ export default function CameraScreen({ navigation, route }: any) {
             )}
           </TouchableOpacity>
         </View>
-
-        {/* Skip button: Show "Skip remaining photos" after 1st photo, or "Skip this photo" for 2nd/3rd photos */}
-        {currentAngleIndex === 0 && photoSequence.length > 1 && (
-          <TouchableOpacity
-            style={styles.skipButton}
-            onPress={handleSkipToAnalysis}
-            disabled={uploading}
-          >
-            <Text style={styles.skipButtonText}>Skip remaining photos</Text>
-          </TouchableOpacity>
-        )}
-        {/* Skip this photo button for 2nd and 3rd photos (left and right) */}
-        {isOptionalAngle && currentAngleIndex > 0 && (
-          <TouchableOpacity
-            style={styles.skipButton}
-            onPress={handleSkipOptional}
-            disabled={uploading}
-          >
-            <Text style={styles.skipButtonText}>
-              {isLastPhoto ? 'Skip & Analyze' : 'Skip this photo'}
-            </Text>
-          </TouchableOpacity>
-        )}
       </View>
     );
   }
@@ -1331,14 +1331,20 @@ const styles = StyleSheet.create({
   },
   skipButton: {
     alignSelf: 'center',
-    marginTop: 16,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
+    marginTop: 20,
+    marginBottom: 20,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
   },
   skipButtonText: {
-    color: '#94a3b8',
-    fontSize: 14,
-    textDecorationLine: 'underline',
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'center',
   },
 });
 

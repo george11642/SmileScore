@@ -17,6 +17,8 @@ export async function OPTIONS() {
 
 export async function POST(request: Request) {
   try {
+    console.log('[Analysis API] Request received');
+    
     // Check for Bearer token in Authorization header (for mobile app)
     const authHeader = request.headers.get('authorization');
     let supabase;
@@ -25,36 +27,83 @@ export async function POST(request: Request) {
     if (authHeader && authHeader.startsWith('Bearer ')) {
       // Mobile app authentication - verify token using service role key
       const token = authHeader.substring(7);
+      console.log('[Analysis API] Mobile app authentication - token length:', token.length);
+      
       const { createClient: createSupabaseClient } = await import('@supabase/supabase-js');
+      
+      if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+        console.error('[Analysis API] SUPABASE_SERVICE_ROLE_KEY is not set');
+        return NextResponse.json({ error: 'Server configuration error' }, { status: 500, headers: corsHeaders });
+      }
+      
       const supabaseForAuth = createSupabaseClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
         process.env.SUPABASE_SERVICE_ROLE_KEY!
       );
       
+      console.log('[Analysis API] Verifying token with service role key...');
       const { data: { user: tokenUser }, error: tokenError } = await supabaseForAuth.auth.getUser(token);
-      if (tokenError || !tokenUser) {
+      
+      if (tokenError) {
+        console.error('[Analysis API] Token verification error:', {
+          error: tokenError.message,
+          code: tokenError.status,
+          name: tokenError.name,
+        });
+        return NextResponse.json({ 
+          error: 'Unauthorized',
+          details: tokenError.message 
+        }, { status: 401, headers: corsHeaders });
+      }
+      
+      if (!tokenUser) {
+        console.error('[Analysis API] Token verification returned no user');
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
       }
+      
+      console.log('[Analysis API] Token verified successfully - user ID:', tokenUser.id);
       user = tokenUser;
       // Use service role client for database operations (same pattern as other API routes)
       supabase = supabaseForAuth;
     } else {
       // Web authentication - use server client with cookies
+      console.log('[Analysis API] Web authentication - using cookie-based session');
       supabase = await createClient();
       const {
         data: { user: cookieUser },
+        error: cookieError,
       } = await supabase.auth.getUser();
 
+      if (cookieError) {
+        console.error('[Analysis API] Cookie authentication error:', {
+          error: cookieError.message,
+          code: cookieError.status,
+        });
+        return NextResponse.json({ 
+          error: 'Unauthorized',
+          details: cookieError.message 
+        }, { status: 401, headers: corsHeaders });
+      }
+
       if (!cookieUser) {
+        console.error('[Analysis API] No user found in cookie session');
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
       }
+      
+      console.log('[Analysis API] Cookie authentication successful - user ID:', cookieUser.id);
       user = cookieUser;
     }
 
     // Check analysis limit (use the authenticated supabase client)
     // Allow creating analysis even if limit is reached, but mark it as locked
+    console.log('[Analysis API] Checking analysis limit for user:', user.id);
     const limitCheck = await enforceAnalysisLimit(user.id, supabase);
-    const isLocked = !limitCheck.allowed;
+    console.log('[Analysis API] Limit check result:', {
+      allowed: limitCheck.allowed,
+      shouldLock: limitCheck.shouldLock,
+      message: limitCheck.message,
+    });
+    const isLocked = limitCheck.shouldLock;
 
     const body = await request.json();
     
@@ -88,6 +137,7 @@ export async function POST(request: Request) {
     }
 
     // Upload all images to Supabase Storage
+    console.log('[Analysis API] Uploading', photosToProcess.length, 'photos to Supabase Storage');
     const adminSupabase = createAdminClient();
     const fileExt = 'jpg';
     const timestamp = Date.now();
@@ -157,6 +207,7 @@ export async function POST(request: Request) {
       .filter((item): item is { type: 'image_url'; image_url: { url: string } } => item !== null);
 
     // Call OpenAI Vision API with all photos
+    console.log('[Analysis API] Calling OpenAI Vision API with', imageContents.length, 'images');
     const completion = await openai.chat.completions.create({
       model: 'gpt-5-mini',
       messages: [
@@ -194,12 +245,15 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
       response_format: { type: 'json_object' },
     });
 
+    console.log('[Analysis API] OpenAI analysis completed');
     const analysisResult = JSON.parse(completion.choices[0].message.content || '{}');
+    console.log('[Analysis API] Analysis score:', analysisResult.score);
 
     // Primary photo is the first one (usually front)
     const primaryPhoto = uploadedPhotos[0];
 
     // Store analysis in database
+    console.log('[Analysis API] Storing analysis in database for user:', user.id);
     const { data: analysis, error: dbError } = await supabase
       .from('analyses')
       .insert({
@@ -226,12 +280,23 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
       .single();
 
     if (dbError) {
+      console.error('[Analysis API] Database error:', {
+        error: dbError.message,
+        code: dbError.code,
+        details: dbError.details,
+        hint: dbError.hint,
+      });
       return NextResponse.json({ error: dbError.message }, { status: 500, headers: corsHeaders });
     }
 
+    console.log('[Analysis API] Analysis created successfully - ID:', analysis.id);
     return NextResponse.json(analysis, { headers: corsHeaders });
   } catch (error: any) {
-    console.error('Analysis error:', error);
+    console.error('[Analysis API] Unexpected error:', {
+      message: error.message,
+      stack: error.stack,
+      name: error.name,
+    });
     return NextResponse.json({ error: error.message || 'Analysis failed' }, { status: 500, headers: corsHeaders });
   }
 }
