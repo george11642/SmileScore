@@ -373,14 +373,18 @@ export default function CameraScreen({ navigation, route }: any) {
       }
       console.log('✅ [CameraScreen] Session token obtained');
 
-      // Convert all photos to base64
-      console.log('📸 [CameraScreen] Converting photos to base64...');
-      const photosData = await Promise.all(
+      // Upload photos directly to Supabase Storage
+      console.log('📤 [CameraScreen] Uploading photos to Supabase Storage...');
+      const timestamp = Date.now();
+      const uploadedPhotos = await Promise.all(
         capturedPhotos.map(async (photo, index) => {
-          console.log(`📷 [CameraScreen] Converting photo ${index + 1}/${capturedPhotos.length} (${photo.angle})...`);
+          console.log(`📷 [CameraScreen] Uploading photo ${index + 1}/${capturedPhotos.length} (${photo.angle})...`);
+          
+          // Read photo as blob
           const response = await fetch(photo.uri);
           const blob = await response.blob();
           
+          // Convert blob to base64 for upload
           const base64Data = await new Promise<string>((resolve, reject) => {
             const reader = new FileReader();
             reader.onloadend = () => {
@@ -392,19 +396,60 @@ export default function CameraScreen({ navigation, route }: any) {
             reader.readAsDataURL(blob);
           });
 
-          console.log(`✅ [CameraScreen] Photo ${index + 1} converted (${Math.round(base64Data.length / 1024)}KB)`);
+          // Decode base64 to Uint8Array for Supabase upload
+          const decode = (base64: string): Uint8Array => {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+            let bufferLength = base64.length * 0.75;
+            if (base64[base64.length - 1] === '=') {
+              bufferLength--;
+              if (base64[base64.length - 2] === '=') {
+                bufferLength--;
+              }
+            }
+
+            const bytes = new Uint8Array(bufferLength);
+            let p = 0;
+
+            for (let i = 0; i < base64.length; i += 4) {
+              const encoded1 = chars.indexOf(base64[i]);
+              const encoded2 = chars.indexOf(base64[i + 1]);
+              const encoded3 = chars.indexOf(base64[i + 2]);
+              const encoded4 = chars.indexOf(base64[i + 3]);
+
+              bytes[p++] = (encoded1 << 2) | (encoded2 >> 4);
+              bytes[p++] = ((encoded2 & 15) << 4) | (encoded3 >> 2);
+              bytes[p++] = ((encoded3 & 3) << 6) | (encoded4 & 63);
+            }
+
+            return bytes;
+          };
+
+          const fileName = `${user.id}/${timestamp}-${index}-${photo.angle}.jpg`;
+          const fileData = decode(base64Data);
+
+          const { data: uploadData, error: uploadError } = await supabase.storage
+            .from('user-photos')
+            .upload(fileName, fileData, {
+              contentType: 'image/jpeg',
+              upsert: false,
+            });
+
+          if (uploadError) {
+            throw new Error(`Upload failed for ${photo.angle} photo: ${uploadError.message}`);
+          }
+
+          console.log(`✅ [CameraScreen] Photo ${index + 1} uploaded to ${fileName}`);
           return {
-            photo_data: base64Data,
+            storage_path: `user-photos/${fileName}`,
             angle: photo.angle,
-            photo_data_type: 'base64' as const,
           };
         })
       );
 
-      const conversionTime = Date.now() - startTime;
-      console.log(`✅ [CameraScreen] Converted ${photosData.length} photos to base64 in ${conversionTime}ms`);
+      const uploadTime = Date.now() - startTime;
+      console.log(`✅ [CameraScreen] Uploaded ${uploadedPhotos.length} photos to storage in ${uploadTime}ms`);
 
-      // Call analysis API with photos data
+      // Call analysis API with storage paths
       const apiUrl = getApiUrl().replace(/\/$/, ''); // Remove trailing slash if present
       const analysisEndpoint = `${apiUrl}/api/analyses/create`;
       console.log('Calling analysis API at:', analysisEndpoint);
@@ -432,7 +477,7 @@ export default function CameraScreen({ navigation, route }: any) {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          photos_data: photosData,
+          photos_data: uploadedPhotos, // Now sending storage paths instead of base64
         }),
       });
 

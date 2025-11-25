@@ -4,6 +4,10 @@ import { openai } from '@/lib/openai/client';
 import { enforceAnalysisLimit } from '@/lib/analysis/limits';
 import { NextResponse } from 'next/server';
 
+// Configure runtime and max duration for Vercel
+export const runtime = 'nodejs';
+export const maxDuration = 60; // 60 seconds for OpenAI processing
+
 // CORS headers for development
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -24,6 +28,9 @@ export async function POST(request: Request) {
   console.log('[Analysis API] Request received at:', new Date().toISOString());
   console.log('[Analysis API] Request URL:', request.url);
   console.log('[Analysis API] Request method:', request.method);
+  console.log('[Analysis API] Request body used:', request.bodyUsed);
+  console.log('[Analysis API] Content-Type:', request.headers.get('content-type'));
+  console.log('[Analysis API] Content-Length:', request.headers.get('content-length'));
   
   try {
     
@@ -273,9 +280,40 @@ export async function POST(request: Request) {
     });
     const isLocked = limitCheck.shouldLock;
 
-    const body = await request.json();
+    // Log request body size before parsing (if available)
+    const contentLength = request.headers.get('content-length');
+    if (contentLength) {
+      const sizeMB = parseInt(contentLength) / (1024 * 1024);
+      console.log('[Analysis API] Request body size:', sizeMB.toFixed(2), 'MB');
+      if (sizeMB > 4.5) {
+        console.warn('[Analysis API] WARNING: Request body exceeds Vercel 4.5MB limit!');
+      }
+    }
+
+    // Parse request body with error handling
+    let body: any;
+    try {
+      body = await request.json();
+      console.log('[Analysis API] Request body parsed successfully');
+    } catch (parseError: any) {
+      console.error('[Analysis API] Failed to parse request body:', {
+        error: parseError.message,
+        name: parseError.name,
+      });
+      // Check if it's a body size issue
+      if (parseError.message?.includes('too large') || parseError.message?.includes('size')) {
+        return NextResponse.json({ 
+          error: 'Request body too large. Please reduce image size or send fewer photos.',
+          details: 'Maximum request size is 4.5MB. Consider compressing images before sending.'
+        }, { status: 413, headers: corsHeaders });
+      }
+      return NextResponse.json({ 
+        error: 'Invalid request body',
+        details: parseError.message 
+      }, { status: 400, headers: corsHeaders });
+    }
     
-    // Support both new multi-photo format and legacy single-photo format for backward compatibility
+    // Support both new storage_path format and legacy base64 format for backward compatibility
     const { photos_data, photo_data, photo_data_type = 'base64' } = body;
     
     // Determine if we're using new multi-photo format or legacy single-photo format
@@ -286,103 +324,150 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing photo data. Provide either photos_data array or photo_data.' }, { status: 400, headers: corsHeaders });
     }
 
-    // Normalize to array format for processing
-    let photosToProcess: Array<{photo_data: string, angle: string, photo_data_type: string}>;
+    // Check if new format (storage_path) or legacy format (base64)
+    const isStoragePathFormat = isMultiPhoto && photos_data[0]?.storage_path;
     
-    if (isMultiPhoto) {
-      photosToProcess = photos_data;
-    } else {
-      // Legacy format: convert single photo to array format
-      photosToProcess = [{ photo_data, angle: 'front', photo_data_type }];
-    }
-
-    // Validate number of photos (accept 1-3 photos)
-    if (photosToProcess.length === 0) {
-      return NextResponse.json({ error: 'At least one photo is required.' }, { status: 400, headers: corsHeaders });
-    }
-    if (photosToProcess.length > 3) {
-      return NextResponse.json({ error: 'Maximum of 3 photos allowed per analysis.' }, { status: 400, headers: corsHeaders });
-    }
-
-    // Validate angles
-    const validAngles = ['front', 'left', 'right', 'top', 'bottom'];
-    for (const photo of photosToProcess) {
-      if (!validAngles.includes(photo.angle)) {
-        return NextResponse.json({ error: `Invalid angle: ${photo.angle}. Must be one of: ${validAngles.join(', ')}` }, { status: 400, headers: corsHeaders });
-      }
-    }
-    
-    console.log('[Analysis API] Processing', photosToProcess.length, 'photo(s) with angles:', photosToProcess.map(p => p.angle).join(', '));
-
-    // Upload all images to Supabase Storage
-    console.log('[Analysis API] Uploading', photosToProcess.length, 'photos to Supabase Storage');
     const adminSupabase = createAdminClient();
-    const fileExt = 'jpg';
-    const timestamp = Date.now();
-    const uploadedPhotos: Array<{url: string, storage_path: string, angle: string}> = [];
+    let uploadedPhotos: Array<{url: string, storage_path: string, angle: string, base64Data: string}> = [];
 
-    for (let i = 0; i < photosToProcess.length; i++) {
-      const photo = photosToProcess[i];
-      let base64Image: string;
-
-      if (photo.photo_data_type === 'base64') {
-        base64Image = photo.photo_data;
-      } else {
-        const buffer = Buffer.from(photo.photo_data, 'binary');
-        base64Image = buffer.toString('base64');
+    if (isStoragePathFormat) {
+      // NEW FORMAT: Photos already uploaded to storage, just download and process
+      console.log('[Analysis API] Processing', photos_data.length, 'photo(s) from storage paths');
+      
+      // Validate number of photos (accept 1-3 photos)
+      if (photos_data.length === 0) {
+        return NextResponse.json({ error: 'At least one photo is required.' }, { status: 400, headers: corsHeaders });
+      }
+      if (photos_data.length > 3) {
+        return NextResponse.json({ error: 'Maximum of 3 photos allowed per analysis.' }, { status: 400, headers: corsHeaders });
       }
 
-      const fileName = `${user.id}/${timestamp}-${i}-${photo.angle}.${fileExt}`;
-      // Don't include bucket name in path - it's already specified in .from('user-photos')
-      const filePath = fileName;
-      const imageBuffer = Buffer.from(base64Image, 'base64');
-
-      const { data: uploadData, error: uploadError } = await adminSupabase.storage
-        .from('user-photos')
-        .upload(filePath, imageBuffer, {
-          cacheControl: '3600',
-          upsert: false,
-          contentType: 'image/jpeg',
-        });
-
-      if (uploadError) {
-        return NextResponse.json({ error: `Upload failed for ${photo.angle} photo: ${uploadError.message}` }, { status: 500, headers: corsHeaders });
+      // Validate angles
+      const validAngles = ['front', 'left', 'right', 'top', 'bottom'];
+      for (const photo of photos_data) {
+        if (!photo.storage_path || !photo.angle) {
+          return NextResponse.json({ error: 'Each photo must have storage_path and angle.' }, { status: 400, headers: corsHeaders });
+        }
+        if (!validAngles.includes(photo.angle)) {
+          return NextResponse.json({ error: `Invalid angle: ${photo.angle}. Must be one of: ${validAngles.join(', ')}` }, { status: 400, headers: corsHeaders });
+        }
       }
 
-      const { data: { publicUrl } } = adminSupabase.storage
-        .from('user-photos')
-        .getPublicUrl(filePath);
-
-      // Store the full path for reference (with bucket name for storage operations)
-      uploadedPhotos.push({
-        url: publicUrl,
-        storage_path: `user-photos/${filePath}`, // Full path for storage reference
-        angle: photo.angle,
-      });
-    }
-
-    // Prepare images for OpenAI Vision API
-    const imageContents = uploadedPhotos
-      .map(photo => {
-        const photoData = photosToProcess.find(p => p.angle === photo.angle);
-        if (!photoData) return null;
+      // Download images from storage and convert to base64 for OpenAI
+      for (const photo of photos_data) {
+        // Remove 'user-photos/' prefix if present
+        const cleanPath = photo.storage_path.replace(/^user-photos\//, '');
         
+        console.log(`[Analysis API] Downloading ${photo.angle} photo from storage: ${cleanPath}`);
+        
+        const { data: fileData, error: downloadError } = await adminSupabase.storage
+          .from('user-photos')
+          .download(cleanPath);
+
+        if (downloadError) {
+          return NextResponse.json({ error: `Failed to download ${photo.angle} photo: ${downloadError.message}` }, { status: 500, headers: corsHeaders });
+        }
+
+        // Convert blob to base64
+        const arrayBuffer = await fileData.arrayBuffer();
+        const buffer = Buffer.from(arrayBuffer);
+        const base64Image = buffer.toString('base64');
+
+        // Get public URL
+        const { data: { publicUrl } } = adminSupabase.storage
+          .from('user-photos')
+          .getPublicUrl(cleanPath);
+
+        uploadedPhotos.push({
+          url: publicUrl,
+          storage_path: photo.storage_path,
+          angle: photo.angle,
+          base64Data: base64Image,
+        });
+      }
+    } else {
+      // LEGACY FORMAT: Base64 data, upload to storage first
+      console.log('[Analysis API] Processing legacy base64 format, uploading to storage');
+      
+      // Normalize to array format for processing
+      let photosToProcess: Array<{photo_data: string, angle: string, photo_data_type: string}>;
+      
+      if (isMultiPhoto) {
+        photosToProcess = photos_data;
+      } else {
+        // Legacy format: convert single photo to array format
+        photosToProcess = [{ photo_data, angle: 'front', photo_data_type }];
+      }
+
+      // Validate number of photos (accept 1-3 photos)
+      if (photosToProcess.length === 0) {
+        return NextResponse.json({ error: 'At least one photo is required.' }, { status: 400, headers: corsHeaders });
+      }
+      if (photosToProcess.length > 3) {
+        return NextResponse.json({ error: 'Maximum of 3 photos allowed per analysis.' }, { status: 400, headers: corsHeaders });
+      }
+
+      // Validate angles
+      const validAngles = ['front', 'left', 'right', 'top', 'bottom'];
+      for (const photo of photosToProcess) {
+        if (!validAngles.includes(photo.angle)) {
+          return NextResponse.json({ error: `Invalid angle: ${photo.angle}. Must be one of: ${validAngles.join(', ')}` }, { status: 400, headers: corsHeaders });
+        }
+      }
+
+      // Upload all images to Supabase Storage
+      const fileExt = 'jpg';
+      const timestamp = Date.now();
+
+      for (let i = 0; i < photosToProcess.length; i++) {
+        const photo = photosToProcess[i];
         let base64Image: string;
-        if (photoData.photo_data_type === 'base64') {
-          base64Image = photoData.photo_data;
+
+        if (photo.photo_data_type === 'base64') {
+          base64Image = photo.photo_data;
         } else {
-          const buffer = Buffer.from(photoData.photo_data, 'binary');
+          const buffer = Buffer.from(photo.photo_data, 'binary');
           base64Image = buffer.toString('base64');
         }
-        
-        return {
-          type: 'image_url' as const,
-          image_url: {
-            url: `data:image/jpeg;base64,${base64Image}`,
-          },
-        };
-      })
-      .filter((item): item is { type: 'image_url'; image_url: { url: string } } => item !== null);
+
+        const fileName = `${user.id}/${timestamp}-${i}-${photo.angle}.${fileExt}`;
+        const filePath = fileName;
+        const imageBuffer = Buffer.from(base64Image, 'base64');
+
+        const { data: uploadData, error: uploadError } = await adminSupabase.storage
+          .from('user-photos')
+          .upload(filePath, imageBuffer, {
+            cacheControl: '3600',
+            upsert: false,
+            contentType: 'image/jpeg',
+          });
+
+        if (uploadError) {
+          return NextResponse.json({ error: `Upload failed for ${photo.angle} photo: ${uploadError.message}` }, { status: 500, headers: corsHeaders });
+        }
+
+        const { data: { publicUrl } } = adminSupabase.storage
+          .from('user-photos')
+          .getPublicUrl(filePath);
+
+        uploadedPhotos.push({
+          url: publicUrl,
+          storage_path: `user-photos/${filePath}`,
+          angle: photo.angle,
+          base64Data: base64Image,
+        });
+      }
+    }
+
+    console.log('[Analysis API] Processing', uploadedPhotos.length, 'photo(s) with angles:', uploadedPhotos.map(p => p.angle).join(', '));
+
+    // Prepare images for OpenAI Vision API
+    const imageContents = uploadedPhotos.map(photo => ({
+      type: 'image_url' as const,
+      image_url: {
+        url: `data:image/jpeg;base64,${photo.base64Data}`,
+      },
+    }));
 
     // Call OpenAI Vision API with all photos
     console.log('[Analysis API] Calling OpenAI Vision API with', imageContents.length, 'images');
@@ -437,6 +522,9 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
 
     // Store analysis in database
     console.log('[Analysis API] Storing analysis in database for user:', user.id);
+    // Remove base64Data before storing (only needed for OpenAI processing)
+    const photosForDb = uploadedPhotos.map(({ base64Data, ...photo }) => photo);
+    
     const { data: analysis, error: dbError } = await supabase
       .from('analyses')
       .insert({
@@ -444,8 +532,8 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
         // Keep photo_url and photo_storage_path for backward compatibility (use first photo)
         photo_url: primaryPhoto.url,
         photo_storage_path: primaryPhoto.storage_path,
-        // Store all photos in new photos array
-        photos: uploadedPhotos,
+        // Store all photos in new photos array (without base64Data)
+        photos: photosForDb,
         score: analysisResult.score || 0,
         summary: {
           what_looks_good: analysisResult.what_looks_good || [],
