@@ -66,16 +66,66 @@ export async function POST(request: Request) {
       // Use service role client for database operations (same pattern as other API routes)
       supabase = supabaseForAuth;
     } else {
-      // Web authentication - use server client with cookies
-      console.log('[Analysis API] Web authentication - using cookie-based session');
-      supabase = await createClient();
-      const {
-        data: { user: cookieUser },
-        error: cookieError,
-      } = await supabase.auth.getUser();
+      // Web authentication - extract token directly from Cookie header
+      // This bypasses Next.js 15 + Vercel serverless compatibility issues with cookies() function
+      console.log('[Analysis API] Web authentication - extracting token from Cookie header');
+      
+      const cookieHeader = request.headers.get('cookie');
+      if (!cookieHeader) {
+        console.error('[Analysis API] No cookie header found');
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
+      }
+
+      // Parse cookies to find Supabase auth token
+      // Supabase uses cookie name pattern: sb-<project-ref>-auth-token
+      const cookies = cookieHeader.split(';').reduce((acc, cookie) => {
+        const [name, ...valueParts] = cookie.trim().split('=');
+        acc[name] = decodeURIComponent(valueParts.join('='));
+        return acc;
+      }, {} as Record<string, string>);
+
+      // Find the Supabase auth token cookie
+      const authCookieName = Object.keys(cookies).find(key => key.includes('sb-') && key.includes('-auth-token'));
+      if (!authCookieName) {
+        console.error('[Analysis API] No Supabase auth token cookie found');
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
+      }
+
+      // Parse the auth token cookie (it's a JSON string)
+      let authToken: string | null = null;
+      try {
+        const authCookieValue = cookies[authCookieName];
+        const authData = JSON.parse(authCookieValue);
+        authToken = authData.access_token || null;
+      } catch (parseError) {
+        console.error('[Analysis API] Failed to parse auth token cookie:', parseError);
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
+      }
+
+      if (!authToken) {
+        console.error('[Analysis API] No access token found in auth cookie');
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
+      }
+
+      // Create Supabase client with the extracted token
+      const { createClient: createSupabaseClient } = await import('@supabase/supabase-js');
+      const supabaseWithToken = createSupabaseClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+          global: {
+            headers: {
+              Authorization: `Bearer ${authToken}`,
+            },
+          },
+        }
+      );
+
+      // Verify the token and get user
+      const { data: { user: cookieUser }, error: cookieError } = await supabaseWithToken.auth.getUser(authToken);
 
       if (cookieError) {
-        console.error('[Analysis API] Cookie authentication error:', {
+        console.error('[Analysis API] Token verification error:', {
           error: cookieError.message,
           code: cookieError.status,
         });
@@ -86,12 +136,23 @@ export async function POST(request: Request) {
       }
 
       if (!cookieUser) {
-        console.error('[Analysis API] No user found in cookie session');
+        console.error('[Analysis API] No user found for token');
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
       }
       
       console.log('[Analysis API] Cookie authentication successful - user ID:', cookieUser.id);
       user = cookieUser;
+      
+      // Use service role client for database operations (same pattern as mobile auth)
+      if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+        console.error('[Analysis API] SUPABASE_SERVICE_ROLE_KEY is not set');
+        return NextResponse.json({ error: 'Server configuration error' }, { status: 500, headers: corsHeaders });
+      }
+      
+      supabase = createSupabaseClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!
+      );
     }
 
     // Check analysis limit (use the authenticated supabase client)
