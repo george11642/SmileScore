@@ -31,10 +31,6 @@ type RevenueCatEvent = {
 };
 
 export async function POST(request: Request) {
-  // Check authorization BEFORE parsing body to avoid unnecessary processing
-  const headersList = await headers();
-  const authHeader = headersList.get('authorization') || headersList.get('Authorization');
-
   // Verify webhook authorization
   const expectedToken = process.env.REVENUECAT_WEBHOOK_SECRET;
   if (!expectedToken) {
@@ -45,36 +41,7 @@ export async function POST(request: Request) {
     }, { status: 500 });
   }
 
-  if (!authHeader) {
-    console.error('[RevenueCat Webhook] Missing Authorization header');
-    console.error('[RevenueCat Webhook] Available headers:', Object.fromEntries(headersList.entries()));
-    return NextResponse.json({ 
-      error: 'Unauthorized',
-      message: 'Missing Authorization header. Please configure the Authorization Token in RevenueCat webhook settings.'
-    }, { status: 401 });
-  }
-
-  // Extract token - handle both "Bearer <token>" and just "<token>" formats
-  let token: string;
-  if (authHeader.startsWith('Bearer ')) {
-    token = authHeader.substring(7); // Remove "Bearer " prefix
-  } else {
-    // RevenueCat might send the token directly without "Bearer " prefix
-    token = authHeader;
-  }
-
-  if (token !== expectedToken) {
-    console.error('[RevenueCat Webhook] Token mismatch.');
-    console.error('[RevenueCat Webhook] Expected token length:', expectedToken.length);
-    console.error('[RevenueCat Webhook] Received token length:', token.length);
-    console.error('[RevenueCat Webhook] Received header (first 30 chars):', authHeader.substring(0, 30));
-    return NextResponse.json({ 
-      error: 'Unauthorized',
-      message: 'Invalid authorization token. Please verify the REVENUECAT_WEBHOOK_SECRET matches the token configured in RevenueCat.'
-    }, { status: 401 });
-  }
-
-  // Parse body after authorization is verified
+  // Parse body first to check if it's a test event
   let body;
   try {
     body = await request.json();
@@ -83,13 +50,81 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
   }
 
-  const supabase = createAdminClient();
   const event = body as RevenueCatEvent;
+  const isTestEvent = event.event?.type === 'TEST';
+
+  // Check authorization - try multiple methods
+  const headersList = await headers();
+  
+  // Try multiple header name variations (case-insensitive)
+  // Note: headers() in Next.js App Router returns lowercase keys
+  const authHeader = 
+    headersList.get('authorization') || 
+    headersList.get('Authorization') ||
+    headersList.get('AUTHORIZATION');
+
+  // Also check for token in query parameters as fallback
+  const url = new URL(request.url);
+  const queryToken = url.searchParams.get('token');
+
+  // Extract token from header if present
+  let token: string | null = null;
+  if (authHeader) {
+    if (authHeader.startsWith('Bearer ')) {
+      token = authHeader.substring(7); // Remove "Bearer " prefix
+    } else {
+      // RevenueCat might send the token directly without "Bearer " prefix
+      token = authHeader;
+    }
+  } else if (queryToken) {
+    // Fallback to query parameter
+    token = queryToken;
+  }
+
+  // For TEST events, RevenueCat doesn't send Authorization headers (known limitation)
+  // Allow test events through but log a warning
+  if (isTestEvent && !token) {
+    console.warn('[RevenueCat Webhook] TEST event received without Authorization header. This is expected for RevenueCat test events.');
+    console.warn('[RevenueCat Webhook] Available headers:', Object.fromEntries(headersList.entries()));
+    // Continue processing test event without auth check
+  } else if (!token) {
+    // For non-test events, require authentication
+    console.error('[RevenueCat Webhook] Missing Authorization header');
+    console.error('[RevenueCat Webhook] Event type:', event.event?.type);
+    console.error('[RevenueCat Webhook] Available headers:', Object.fromEntries(headersList.entries()));
+    console.error('[RevenueCat Webhook] Request URL:', request.url);
+    return NextResponse.json({ 
+      error: 'Unauthorized',
+      message: 'Missing Authorization header. Please configure the Authorization Token in RevenueCat webhook settings.'
+    }, { status: 401 });
+  } else if (token !== expectedToken) {
+    console.error('[RevenueCat Webhook] Token mismatch.');
+    console.error('[RevenueCat Webhook] Expected token length:', expectedToken.length);
+    console.error('[RevenueCat Webhook] Received token length:', token.length);
+    console.error('[RevenueCat Webhook] Received token (first 10 chars):', token.substring(0, 10));
+    console.error('[RevenueCat Webhook] Event type:', event.event?.type);
+    return NextResponse.json({ 
+      error: 'Unauthorized',
+      message: 'Invalid authorization token. Please verify the REVENUECAT_WEBHOOK_SECRET matches the token configured in RevenueCat.'
+    }, { status: 401 });
+  }
+
+  const supabase = createAdminClient();
 
   console.log('[RevenueCat Webhook] Received event:', event.event.type, 'for user:', event.event.app_user_id);
 
   try {
     const eventType = event.event.type;
+    
+    // For TEST events, just acknowledge receipt
+    if (isTestEvent) {
+      console.log('[RevenueCat Webhook] TEST event acknowledged');
+      return NextResponse.json({ 
+        received: true, 
+        message: 'Test event received successfully. Note: Test events do not include Authorization headers.' 
+      });
+    }
+
     const appUserId = event.event.app_user_id;
     const entitlementIds = event.event.entitlement_ids || [];
     
