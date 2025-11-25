@@ -327,12 +327,19 @@ export async function POST(request: Request) {
     // Check if new format (storage_path) or legacy format (base64)
     const isStoragePathFormat = isMultiPhoto && photos_data[0]?.storage_path;
     
+    console.log('[Analysis API] Format detection:', {
+      isMultiPhoto,
+      isStoragePathFormat,
+      firstPhoto: photos_data[0] ? { hasStoragePath: !!photos_data[0].storage_path, keys: Object.keys(photos_data[0]) } : null,
+    });
+    
     const adminSupabase = createAdminClient();
     let uploadedPhotos: Array<{url: string, storage_path: string, angle: string, base64Data: string}> = [];
 
     if (isStoragePathFormat) {
       // NEW FORMAT: Photos already uploaded to storage, just download and process
       console.log('[Analysis API] Processing', photos_data.length, 'photo(s) from storage paths');
+      console.log('[Analysis API] Storage paths:', photos_data.map(p => ({ path: p.storage_path, angle: p.angle })));
       
       // Validate number of photos (accept 1-3 photos)
       if (photos_data.length === 0) {
@@ -358,14 +365,29 @@ export async function POST(request: Request) {
         // Remove 'user-photos/' prefix if present
         const cleanPath = photo.storage_path.replace(/^user-photos\//, '');
         
-        console.log(`[Analysis API] Downloading ${photo.angle} photo from storage: ${cleanPath}`);
+        console.log(`[Analysis API] Downloading ${photo.angle} photo from storage:`, {
+          originalPath: photo.storage_path,
+          cleanPath,
+          userId: user.id,
+        });
         
         const { data: fileData, error: downloadError } = await adminSupabase.storage
           .from('user-photos')
           .download(cleanPath);
 
         if (downloadError) {
-          return NextResponse.json({ error: `Failed to download ${photo.angle} photo: ${downloadError.message}` }, { status: 500, headers: corsHeaders });
+          console.error(`[Analysis API] Download error for ${photo.angle}:`, {
+            error: downloadError.message,
+            statusCode: downloadError.statusCode,
+            errorCode: downloadError.error,
+            path: cleanPath,
+            originalPath: photo.storage_path,
+          });
+          return NextResponse.json({ 
+            error: `Failed to download ${photo.angle} photo: ${downloadError.message}`,
+            details: downloadError.error,
+            path: cleanPath,
+          }, { status: 500, headers: corsHeaders });
         }
 
         // Convert blob to base64
