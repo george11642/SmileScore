@@ -208,11 +208,36 @@ export default function PricingScreen({ navigation }: any) {
         }
         
         const currentOfferings = await getOfferings();
+        console.log('RevenueCat offerings loaded:', {
+          hasOfferings: !!currentOfferings,
+          availablePackages: currentOfferings?.availablePackages?.map(pkg => ({
+            identifier: pkg.identifier,
+            productId: pkg.product.identifier,
+            platform: pkg.product.productType,
+          })) || [],
+        });
+        
+        // Check if we're in Preview API mode (Expo Go)
+        const isPreviewMode = currentOfferings?.availablePackages?.some(
+          pkg => pkg.identifier === 'preview-package-id' || pkg.product.identifier === 'preview-product-id'
+        );
+        
+        if (isPreviewMode) {
+          console.warn('⚠️ RevenueCat is in Preview API mode (Expo Go). Real subscriptions require a development build.');
+        }
+        
         setOfferings(currentOfferings);
         setInitialized(true);
       } catch (error: any) {
         console.error('Failed to initialize RevenueCat:', error);
-        Alert.alert('Error', 'Failed to load subscription options. Please try again later.');
+        // Don't show alert for configuration errors - they're expected if products aren't set up
+        if (error?.code !== 'ConfigurationError' && error?.code !== 'StoreProblemError') {
+          Alert.alert('Error', 'Failed to load subscription options. Please try again later.');
+        } else {
+          console.warn('RevenueCat not fully configured - subscription options may be limited');
+        }
+        // Still set initialized to true so UI can render
+        setInitialized(true);
       }
     };
 
@@ -287,13 +312,34 @@ export default function PricingScreen({ navigation }: any) {
       if (!packageToPurchase) {
         // Debug: Log available packages to help diagnose the issue
         const availablePackages = offerings?.availablePackages || [];
+        const lookingFor = getPackageIdentifier(billingPeriod);
+        
+        // Check if we're in Preview API mode (Expo Go)
+        const isPreviewMode = availablePackages.some(
+          pkg => pkg.identifier === 'preview-package-id' || pkg.product.identifier === 'preview-product-id'
+        );
+        
+        if (isPreviewMode) {
+          Alert.alert(
+            'Development Build Required',
+            'RevenueCat subscriptions are not available in Expo Go. To test subscriptions, you need to create a development build.\n\nFor now, please use the web app at http://10.0.0.36:3000 to subscribe via Stripe.',
+            [{ text: 'OK' }]
+          );
+          setLoading(null);
+          return;
+        }
+        
+        console.error('=== SUBSCRIPTION PACKAGE ERROR ===');
+        console.error('Looking for package identifier:', lookingFor);
         console.error('Available packages:', availablePackages.map(pkg => ({
           identifier: pkg.identifier,
           productId: pkg.product.identifier,
           platform: pkg.product.productType,
         })));
-        console.error('Looking for package with identifier:', getPackageIdentifier(billingPeriod));
-        throw new Error(`Subscription package not found for pro ${billingPeriod}`);
+        console.error('Billing period:', billingPeriod);
+        console.error('Offerings object:', offerings ? 'exists' : 'null');
+        console.error('==================================');
+        throw new Error(`Subscription package not found for pro ${billingPeriod}. Looking for: ${lookingFor}`);
       }
 
       // Check for referral code in navigation params or URL

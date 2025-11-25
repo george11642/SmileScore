@@ -28,12 +28,17 @@ export async function POST(request: Request) {
     const activeEntitlements = customerInfo.entitlements?.active || {};
     const entitlementKeys = Object.keys(activeEntitlements);
 
+    console.log('[RevenueCat Sync] Active entitlement keys:', entitlementKeys);
+
     // Determine tier from entitlements
+    // RevenueCat entitlement identifier: "Smile Score Pro"
     let tier: 'essential' | 'pro' | null = null;
-    if (entitlementKeys.includes('pro')) {
+    if (entitlementKeys.includes('Smile Score Pro') || entitlementKeys.includes('pro')) {
       tier = 'pro';
+      console.log('[RevenueCat Sync] Matched pro tier from entitlements');
     } else if (entitlementKeys.includes('essential')) {
       tier = 'essential';
+      console.log('[RevenueCat Sync] Matched essential tier from entitlements');
     }
 
     if (!tier) {

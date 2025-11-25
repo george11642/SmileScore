@@ -14,8 +14,9 @@ export default function ProfileScreen({ navigation }: any) {
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const { scaling, insets } = useResponsive();
-  const [hasSubscription, setHasSubscription] = useState(false);
+  const [hasSubscription, setHasSubscription] = useState<boolean | null>(null);
   const [managingSubscription, setManagingSubscription] = useState(false);
+  const [checkingSubscription, setCheckingSubscription] = useState(true);
 
   useEffect(() => {
     if (user) {
@@ -24,20 +25,44 @@ export default function ProfileScreen({ navigation }: any) {
   }, [user]);
 
   const checkSubscription = async () => {
-    if (!user) return;
+    if (!user) {
+      setHasSubscription(false);
+      setCheckingSubscription(false);
+      return;
+    }
 
+    setCheckingSubscription(true);
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('subscriptions')
-        .select('id')
+        .select('id, status')
         .eq('user_id', user.id)
         .eq('status', 'active')
-        .single();
+        .maybeSingle();
 
-      setHasSubscription(!!data);
+      // Handle 406 or other HTTP errors gracefully
+      if (error && error.code !== 'PGRST116') {
+        console.warn('ProfileScreen subscription check error:', error);
+        setHasSubscription(false);
+        setCheckingSubscription(false);
+        return;
+      }
+
+      // Only set to true if we actually have data with active status
+      const hasSub = !!data && data.status === 'active';
+      console.log('ProfileScreen subscription check:', { 
+        hasSub, 
+        hasData: !!data, 
+        status: data?.status,
+        userId: user.id 
+      });
+      setHasSubscription(hasSub);
     } catch (error) {
-      // No subscription found
+      // No subscription found or other error
+      console.log('ProfileScreen subscription check failed:', error);
       setHasSubscription(false);
+    } finally {
+      setCheckingSubscription(false);
     }
   };
 
@@ -298,17 +323,21 @@ export default function ProfileScreen({ navigation }: any) {
           <TouchableOpacity
             style={[styles.menuItem, { backgroundColor: theme.colors.card }]}
             onPress={handleSubscriptionPress}
-            disabled={managingSubscription}
+            disabled={managingSubscription || checkingSubscription}
           >
             <View style={[styles.menuIconContainer, { backgroundColor: '#64748b20' }]}>
-              {managingSubscription ? (
+              {(managingSubscription || checkingSubscription) ? (
                 <ActivityIndicator size="small" color="#64748b" />
               ) : (
                 <Settings size={24} color="#64748b" />
               )}
             </View>
             <Text style={[styles.menuLabel, { color: theme.colors.text }]}>
-              {hasSubscription ? 'Manage Subscription' : 'Subscription'}
+              {checkingSubscription 
+                ? 'Checking...' 
+                : hasSubscription 
+                  ? 'Manage Subscription' 
+                  : 'Subscription'}
             </Text>
           </TouchableOpacity>
           {additionalMenuItems.map((item) => {

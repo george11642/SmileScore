@@ -34,26 +34,33 @@ import { LightTheme, DarkTheme } from './lib/theme';
 import { initializePushNotifications } from './lib/notifications/pushToken';
 import { scheduleTaskNotifications } from './lib/notifications/scheduleNotifications';
 import { supabase } from './lib/supabase/client';
-import * as Sentry from '@sentry/react-native';
 
-Sentry.init({
-  dsn: 'https://55a9153e7ec454a732af40b879665c60@o4510410685612032.ingest.us.sentry.io/4510410687184896',
+// Sentry is completely disabled in development builds to avoid constructor errors
+// Only initialize in production builds (not dev builds or Expo Go)
+// We use a function to prevent the require from being evaluated at module load time
+const initSentry = () => {
+  if (process.env.NODE_ENV === 'production' && !__DEV__) {
+    try {
+      // Use dynamic import to prevent bundling in development
+      const Sentry = require('@sentry/react-native');
+      Sentry.init({
+        dsn: 'https://55a9153e7ec454a732af40b879665c60@o4510410685612032.ingest.us.sentry.io/4510410687184896',
+        sendDefaultPii: true,
+        enableLogs: true,
+      });
+      console.log('Sentry initialized in production mode');
+    } catch (error) {
+      console.error('Failed to initialize Sentry:', error);
+    }
+  } else {
+    console.log('Sentry disabled in development mode');
+  }
+};
 
-  // Adds more context data to events (IP address, cookies, user, etc.)
-  // For more information, visit: https://docs.sentry.io/platforms/react-native/data-management/data-collected/
-  sendDefaultPii: true,
-
-  // Enable Logs
-  enableLogs: true,
-
-  // Configure Session Replay
-  replaysSessionSampleRate: 0.1,
-  replaysOnErrorSampleRate: 1,
-  integrations: [Sentry.mobileReplayIntegration(), Sentry.feedbackIntegration()],
-
-  // uncomment the line below to enable Spotlight (https://spotlightjs.com)
-  // spotlight: __DEV__,
-});
+// Only call in production
+if (process.env.NODE_ENV === 'production' && !__DEV__) {
+  initSentry();
+}
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -435,7 +442,28 @@ function RootNavigator() {
       return;
     }
 
-    console.log('⏰ [RootNavigator] Polling: Starting periodic checks every 1 second');
+    // Stop polling if user is on FirstAnalysisGuide (they're actively doing the analysis)
+    // Only poll if we're waiting for onboarding to complete
+    if (onboardingCompleted && !firstAnalysisCompleted) {
+      console.log('⏸️ [RootNavigator] Polling: User is on FirstAnalysisGuide, reducing polling frequency');
+      // Use a longer interval when user is on FirstAnalysisGuide (they're actively working)
+      const interval = setInterval(() => {
+        if (realtimeValuesSet.current.onboarding && realtimeValuesSet.current.firstAnalysis) {
+          console.log('✅ [RootNavigator] Polling: Realtime has set values during polling, stopping');
+          clearInterval(interval);
+          return;
+        }
+        // Only check occasionally while user is doing analysis
+        checkOnboarding();
+      }, 5000); // Check every 5 seconds when user is on FirstAnalysisGuide
+
+      return () => {
+        console.log('🔌 [RootNavigator] Polling: Stopping FirstAnalysisGuide polling');
+        clearInterval(interval);
+      };
+    }
+
+    console.log('⏰ [RootNavigator] Polling: Starting periodic checks every 3 seconds');
     console.log('📊 [RootNavigator] Polling: Current state:', { onboardingCompleted, firstAnalysisCompleted });
     console.log('📊 [RootNavigator] Polling: Realtime flags:', realtimeValuesSet.current);
     
@@ -446,9 +474,9 @@ function RootNavigator() {
         clearInterval(interval);
         return;
       }
-      console.log('🔄 [RootNavigator] Polling: Periodic check triggered');
+      // Only log occasionally to reduce console spam
       checkOnboarding();
-    }, 1000); // Check every 1 second while onboarding is not completed (faster for better UX)
+    }, 3000); // Check every 3 seconds (reduced from 1 second for better performance)
 
     return () => {
       console.log('🔌 [RootNavigator] Polling: Stopping periodic checks');
@@ -532,18 +560,23 @@ function RootNavigator() {
   );
 }
 
-export default Sentry.wrap(function App() {
+function App() {
   return (
     <ErrorBoundary>
       <SafeAreaProvider>
-      <AuthProvider>
+        <AuthProvider>
           <StatusBar style={Platform.OS === 'ios' ? 'dark' : 'auto'} />
-        <RootNavigator />
-      </AuthProvider>
+          <RootNavigator />
+        </AuthProvider>
       </SafeAreaProvider>
     </ErrorBoundary>
   );
-});
+}
+
+// Only wrap with Sentry in production builds (not development/Expo Go)
+// Sentry.wrap causes "constructor is not callable" errors in Expo Go
+// because Sentry's native modules aren't available
+export default App;
 
 const styles = StyleSheet.create({
   loadingContainer: {
