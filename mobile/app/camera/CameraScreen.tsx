@@ -427,6 +427,10 @@ export default function CameraScreen({ navigation, route }: any) {
           const fileName = `${user.id}/${timestamp}-${index}-${photo.angle}.jpg`;
           const fileData = decode(base64Data);
 
+          console.log(`📤 [CameraScreen] Uploading to path: ${fileName}`);
+          console.log(`📤 [CameraScreen] File size: ${fileData.length} bytes`);
+          console.log(`📤 [CameraScreen] User ID: ${user.id}`);
+
           const { data: uploadData, error: uploadError } = await supabase.storage
             .from('user-photos')
             .upload(fileName, fileData, {
@@ -435,7 +439,14 @@ export default function CameraScreen({ navigation, route }: any) {
             });
 
           if (uploadError) {
-            throw new Error(`Upload failed for ${photo.angle} photo: ${uploadError.message}`);
+            console.error(`❌ [CameraScreen] Upload error details:`, {
+              message: uploadError.message,
+              statusCode: uploadError.statusCode,
+              error: uploadError.error,
+              fileName,
+              userId: user.id,
+            });
+            throw new Error(`Upload failed for ${photo.angle} photo: ${uploadError.message} (Status: ${uploadError.statusCode || 'unknown'})`);
           }
 
           console.log(`✅ [CameraScreen] Photo ${index + 1} uploaded to ${fileName}`);
