@@ -9,6 +9,8 @@ const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Expose-Headers': 'Authorization',
+  'Access-Control-Allow-Credentials': 'true',
 };
 
 export async function OPTIONS() {
@@ -18,24 +20,61 @@ export async function OPTIONS() {
 export async function POST(request: Request) {
   try {
     console.log('[Analysis API] Request received');
+    console.log('[Analysis API] Request URL:', request.url);
+    console.log('[Analysis API] Request method:', request.method);
     
     // Debug: Log all headers to see what's being received
-    const allHeaders: Record<string, string> = {};
+    // Use multiple methods to ensure we catch the header
     let authHeader: string | null = null;
-    request.headers.forEach((value, key) => {
-      allHeaders[key] = key.toLowerCase() === 'authorization' ? `${value.substring(0, 20)}...` : value;
-      // Find authorization header regardless of case
-      if (key.toLowerCase() === 'authorization') {
-        authHeader = value;
-      }
-    });
-    console.log('[Analysis API] Received headers:', Object.keys(allHeaders));
-    console.log('[Analysis API] Auth header found:', !!authHeader, authHeader ? `${authHeader.substring(0, 20)}...` : 'none');
+    const allHeaders: Record<string, string> = {};
     
-    // If not found via iteration, try direct get (case-insensitive in theory, but some implementations vary)
-    if (!authHeader) {
-      authHeader = request.headers.get('authorization') || request.headers.get('Authorization') || request.headers.get('AUTHORIZATION');
+    try {
+      // Method 1: Try iteration
+      request.headers.forEach((value, key) => {
+        const lowerKey = key.toLowerCase();
+        allHeaders[key] = lowerKey === 'authorization' ? `${value.substring(0, 20)}...` : value;
+        if (lowerKey === 'authorization') {
+          authHeader = value;
+        }
+      });
+      
+      // Method 2: Try Array.from if iteration didn't work
+      if (!authHeader) {
+        const headerEntries = Array.from(request.headers.entries());
+        for (const [key, value] of headerEntries) {
+          if (key.toLowerCase() === 'authorization') {
+            authHeader = value;
+            break;
+          }
+        }
+      }
+      
+      // Method 3: Try direct get with multiple case variations
+      if (!authHeader) {
+        authHeader = request.headers.get('authorization') 
+          || request.headers.get('Authorization') 
+          || request.headers.get('AUTHORIZATION')
+          || request.headers.get('authorization')?.toString()
+          || null;
+      }
+      
+      console.log('[Analysis API] Received headers:', Object.keys(allHeaders));
+      console.log('[Analysis API] Header count:', Object.keys(allHeaders).length);
+      console.log('[Analysis API] Auth header found via iteration:', !!authHeader);
+      
+      if (authHeader) {
+        console.log('[Analysis API] Auth header value (first 30 chars):', authHeader.substring(0, 30));
+      } else {
+        console.log('[Analysis API] No Authorization header found in any method');
+        // Log all header names for debugging
+        console.log('[Analysis API] All header names:', Array.from(request.headers.keys()));
+      }
+    } catch (headerError: any) {
+      console.error('[Analysis API] Error reading headers:', headerError.message);
+      // Fallback: try direct get
+      authHeader = request.headers.get('authorization') || request.headers.get('Authorization') || null;
     }
+    
     let supabase;
     let user;
 
