@@ -59,17 +59,19 @@ export async function enforceAnalysisLimit(
   supabaseClient?: SupabaseClient
 ): Promise<{
   allowed: boolean;
+  shouldLock: boolean;
   message?: string;
 }> {
   const limitCheck = await checkAnalysisLimit(userId, supabaseClient);
 
-  if (!limitCheck.allowed) {
-    return {
-      allowed: false,
-      message: 'Analysis limit reached. Please contact support if you need assistance.',
-    };
-  }
+  // Always allow analysis creation (users can analyze even without subscription)
+  // But mark as locked if no subscription or limit reached (for UI blurring)
+  const shouldLock = !limitCheck.allowed;
 
-  return { allowed: true };
+  return {
+    allowed: true, // Always allow creation
+    shouldLock, // Lock if no subscription or limit reached
+    message: shouldLock ? 'Analysis will be locked (no subscription or limit reached)' : undefined,
+  };
 }
 
