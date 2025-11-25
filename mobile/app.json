@@ -3,7 +3,7 @@
     "name": "SmileScore",
     "slug": "smilescore",
     "owner": "smilescore",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -66,14 +66,7 @@
           "sounds": []
         }
       ],
-      [
-        "@sentry/react-native/expo",
-        {
-          "url": "https://sentry.io/",
-          "project": "react-native",
-          "organization": "apps-ml"
-        }
-      ],
+      "expo-dev-client",
       "expo-secure-store",
       "expo-web-browser"
     ],

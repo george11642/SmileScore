@@ -359,17 +359,22 @@ export default function CameraScreen({ navigation, route }: any) {
     setUploading(true);
 
     try {
-      console.log('Starting analysis process with', capturedPhotos.length, 'photos...');
+      console.log('🚀 [CameraScreen] Starting analysis process with', capturedPhotos.length, 'photos...');
+      const startTime = Date.now();
 
       // Get session token for authentication
+      console.log('🔐 [CameraScreen] Getting session token...');
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         throw new Error('Not authenticated. Please log in again.');
       }
+      console.log('✅ [CameraScreen] Session token obtained');
 
       // Convert all photos to base64
+      console.log('📸 [CameraScreen] Converting photos to base64...');
       const photosData = await Promise.all(
-        capturedPhotos.map(async (photo) => {
+        capturedPhotos.map(async (photo, index) => {
+          console.log(`📷 [CameraScreen] Converting photo ${index + 1}/${capturedPhotos.length} (${photo.angle})...`);
           const response = await fetch(photo.uri);
           const blob = await response.blob();
           
@@ -384,6 +389,7 @@ export default function CameraScreen({ navigation, route }: any) {
             reader.readAsDataURL(blob);
           });
 
+          console.log(`✅ [CameraScreen] Photo ${index + 1} converted (${Math.round(base64Data.length / 1024)}KB)`);
           return {
             photo_data: base64Data,
             angle: photo.angle,
@@ -392,13 +398,24 @@ export default function CameraScreen({ navigation, route }: any) {
         })
       );
 
-      console.log('Converted', photosData.length, 'photos to base64');
+      const conversionTime = Date.now() - startTime;
+      console.log(`✅ [CameraScreen] Converted ${photosData.length} photos to base64 in ${conversionTime}ms`);
 
       // Call analysis API with photos data
-      const apiUrl = getApiUrl();
-      console.log('Calling analysis API at:', `${apiUrl}/api/analyses/create`);
+      const apiUrl = getApiUrl().replace(/\/$/, ''); // Remove trailing slash if present
+      const analysisEndpoint = `${apiUrl}/api/analyses/create`;
+      console.log('Calling analysis API at:', analysisEndpoint);
+      console.log('Request started at:', new Date().toISOString());
 
-      const analysisResponse = await fetch(`${apiUrl}/api/analyses/create`, {
+      // Create a timeout promise (60 seconds for OpenAI processing)
+      const timeoutPromise = new Promise<Response>((_, reject) => {
+        setTimeout(() => {
+          reject(new Error('Analysis request timed out after 60 seconds. Please try again.'));
+        }, 60000); // 60 second timeout
+      });
+
+      // Create the fetch promise
+      const fetchPromise = fetch(analysisEndpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -408,6 +425,11 @@ export default function CameraScreen({ navigation, route }: any) {
           photos_data: photosData,
         }),
       });
+
+      // Race between fetch and timeout
+      const analysisResponse = await Promise.race([fetchPromise, timeoutPromise]);
+      console.log('Analysis API response received at:', new Date().toISOString());
+      console.log('Analysis API response status:', analysisResponse.status);
 
       console.log('Analysis API response status:', analysisResponse.status);
 

@@ -10,7 +10,8 @@ export const initializeRevenueCat = async (userId?: string): Promise<void> => {
       : process.env.EXPO_PUBLIC_REVENUECAT_API_KEY_ANDROID;
 
     if (!apiKey) {
-      throw new Error(`RevenueCat API key not found for ${Platform.OS}`);
+      console.warn(`RevenueCat API key not found for ${Platform.OS} - subscriptions will not be available`);
+      return;
     }
 
     await Purchases.configure({ apiKey });
@@ -18,9 +19,13 @@ export const initializeRevenueCat = async (userId?: string): Promise<void> => {
     if (userId) {
       await Purchases.logIn(userId);
     }
-  } catch (error) {
-    console.error('Error initializing RevenueCat:', error);
-    throw error;
+  } catch (error: any) {
+    // Don't throw - gracefully handle errors so app can still function
+    console.error('Error initializing RevenueCat:', error?.message || error);
+    // If it's a configuration error, log it but don't crash
+    if (error?.code === 'ConfigurationError') {
+      console.warn('RevenueCat configuration issue - products may not be set up in dashboard');
+    }
   }
 };
 
@@ -29,8 +34,17 @@ export const getOfferings = async (): Promise<PurchasesOffering | null> => {
   try {
     const offerings = await Purchases.getOfferings();
     return offerings.current;
-  } catch (error) {
-    console.error('Error fetching offerings:', error);
+  } catch (error: any) {
+    // Handle configuration errors gracefully
+    if (error?.code === 'ConfigurationError') {
+      console.warn('RevenueCat offerings not configured - no products in dashboard');
+      return null;
+    }
+    if (error?.code === 'StoreProblemError') {
+      console.warn('RevenueCat store problem - billing may not be available on this device');
+      return null;
+    }
+    console.error('Error fetching offerings:', error?.message || error);
     return null;
   }
 };
@@ -113,13 +127,14 @@ export const hasActiveSubscription = (customerInfo: CustomerInfo | null): boolea
 };
 
 // Get subscription tier from entitlements (pro tier only)
+// RevenueCat entitlement identifier: "Smile Score Pro"
 export const getSubscriptionTier = (customerInfo: CustomerInfo | null): 'pro' | null => {
   if (!customerInfo) return null;
   
   const activeEntitlements = customerInfo.entitlements.active;
   
-  // Check for pro entitlement
-  if (activeEntitlements['pro']) {
+  // Check for pro entitlement (supports both "Smile Score Pro" and "pro" for backward compatibility)
+  if (activeEntitlements['Smile Score Pro'] || activeEntitlements['pro']) {
     return 'pro';
   }
   

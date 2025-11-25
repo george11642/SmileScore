@@ -31,43 +31,80 @@ type RevenueCatEvent = {
 };
 
 export async function POST(request: Request) {
-  const body = await request.json();
-  const authHeader = (await headers()).get('authorization');
+  // Check authorization BEFORE parsing body to avoid unnecessary processing
+  const headersList = await headers();
+  const authHeader = headersList.get('authorization') || headersList.get('Authorization');
 
   // Verify webhook authorization
   const expectedToken = process.env.REVENUECAT_WEBHOOK_SECRET;
   if (!expectedToken) {
-    console.error('RevenueCat webhook secret not configured');
-    return NextResponse.json({ error: 'Webhook not configured' }, { status: 500 });
+    console.error('[RevenueCat Webhook] REVENUECAT_WEBHOOK_SECRET not configured in environment variables');
+    return NextResponse.json({ 
+      error: 'Webhook not configured',
+      message: 'REVENUECAT_WEBHOOK_SECRET environment variable is missing. Please set it in Vercel environment variables.'
+    }, { status: 500 });
   }
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!authHeader) {
+    console.error('[RevenueCat Webhook] Missing Authorization header');
+    console.error('[RevenueCat Webhook] Available headers:', Object.fromEntries(headersList.entries()));
+    return NextResponse.json({ 
+      error: 'Unauthorized',
+      message: 'Missing Authorization header. Please configure the Authorization Token in RevenueCat webhook settings.'
+    }, { status: 401 });
+  }
+
+  if (!authHeader.startsWith('Bearer ')) {
+    console.error('[RevenueCat Webhook] Invalid Authorization header format. Expected "Bearer <token>", got:', authHeader.substring(0, 20) + '...');
+    return NextResponse.json({ 
+      error: 'Unauthorized',
+      message: 'Invalid Authorization header format. Expected "Bearer <token>".'
+    }, { status: 401 });
   }
 
   const token = authHeader.substring(7);
   if (token !== expectedToken) {
-    return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    console.error('[RevenueCat Webhook] Token mismatch. Expected length:', expectedToken.length, 'Got length:', token.length);
+    return NextResponse.json({ 
+      error: 'Unauthorized',
+      message: 'Invalid authorization token. Please verify the REVENUECAT_WEBHOOK_SECRET matches the token configured in RevenueCat.'
+    }, { status: 401 });
+  }
+
+  // Parse body after authorization is verified
+  let body;
+  try {
+    body = await request.json();
+  } catch (error) {
+    console.error('[RevenueCat Webhook] Failed to parse request body:', error);
+    return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
   }
 
   const supabase = createAdminClient();
   const event = body as RevenueCatEvent;
+
+  console.log('[RevenueCat Webhook] Received event:', event.event.type, 'for user:', event.event.app_user_id);
 
   try {
     const eventType = event.event.type;
     const appUserId = event.event.app_user_id;
     const entitlementIds = event.event.entitlement_ids || [];
     
+    console.log('[RevenueCat Webhook] Entitlement IDs in event:', entitlementIds);
+    
     // Determine tier from entitlements
+    // RevenueCat entitlement identifier: "Smile Score Pro"
     let tier: 'essential' | 'pro' | null = null;
-    if (entitlementIds.includes('pro')) {
+    if (entitlementIds.includes('Smile Score Pro') || entitlementIds.includes('pro')) {
       tier = 'pro';
+      console.log('[RevenueCat Webhook] Matched pro tier from entitlements');
     } else if (entitlementIds.includes('essential')) {
       tier = 'essential';
+      console.log('[RevenueCat Webhook] Matched essential tier from entitlements');
     }
 
     if (!tier) {
-      console.log('No valid entitlement found in event:', eventType);
+      console.log('[RevenueCat Webhook] No valid entitlement found in event:', eventType, 'Entitlement IDs:', entitlementIds);
       return NextResponse.json({ received: true });
     }
 
