@@ -277,30 +277,6 @@ export default function ContentDetailScreen({ route, navigation }: any) {
     return subscriptionTier === 'pro';
   };
 
-  if (loading) {
-    return (
-      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
-      </View>
-    );
-  }
-
-  if (!content) {
-    return (
-      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
-        <Text style={[styles.errorText, { color: theme.colors.text }]}>Content not found</Text>
-        <TouchableOpacity
-          style={[styles.backButton, { backgroundColor: theme.colors.primary }]}
-          onPress={() => navigation.goBack()}
-        >
-          <Text style={styles.backButtonText}>Go Back</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
-  const accessible = canAccess();
-
   const styles = useMemo(() => {
     const rs = scaling.scale;
     const rvs = scaling.verticalScale;
@@ -498,6 +474,30 @@ export default function ContentDetailScreen({ route, navigation }: any) {
       },
     });
   }, [scaling, insets.bottom]);
+
+  if (loading) {
+    return (
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+      </View>
+    );
+  }
+
+  if (!content) {
+    return (
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <Text style={[styles.errorText, { color: theme.colors.text }]}>Content not found</Text>
+        <TouchableOpacity
+          style={[styles.backButton, { backgroundColor: theme.colors.primary }]}
+          onPress={() => navigation.goBack()}
+        >
+          <Text style={styles.backButtonText}>Go Back</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const accessible = canAccess();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background, paddingTop: insets.top }]}>
