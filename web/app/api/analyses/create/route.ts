@@ -19,9 +19,23 @@ export async function POST(request: Request) {
   try {
     console.log('[Analysis API] Request received');
     
-    // Check for Bearer token in Authorization header (for mobile app and web)
-    // Check both lowercase and capitalized versions for case-insensitive detection
-    const authHeader = request.headers.get('authorization') || request.headers.get('Authorization');
+    // Debug: Log all headers to see what's being received
+    const allHeaders: Record<string, string> = {};
+    let authHeader: string | null = null;
+    request.headers.forEach((value, key) => {
+      allHeaders[key] = key.toLowerCase() === 'authorization' ? `${value.substring(0, 20)}...` : value;
+      // Find authorization header regardless of case
+      if (key.toLowerCase() === 'authorization') {
+        authHeader = value;
+      }
+    });
+    console.log('[Analysis API] Received headers:', Object.keys(allHeaders));
+    console.log('[Analysis API] Auth header found:', !!authHeader, authHeader ? `${authHeader.substring(0, 20)}...` : 'none');
+    
+    // If not found via iteration, try direct get (case-insensitive in theory, but some implementations vary)
+    if (!authHeader) {
+      authHeader = request.headers.get('authorization') || request.headers.get('Authorization') || request.headers.get('AUTHORIZATION');
+    }
     let supabase;
     let user;
 
