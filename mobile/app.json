@@ -16,7 +16,6 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "buildNumber": "12",
       "supportsTablet": true,
       "bundleIdentifier": "com.smilescore.smilescore",
       "infoPlist": {
