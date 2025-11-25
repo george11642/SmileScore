@@ -418,12 +418,19 @@ export default function CameraScreen({ navigation, route }: any) {
       });
 
       // Create the fetch promise
+      const headers = {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${session.access_token}`,
+      };
+      console.log('📤 [CameraScreen] Sending request with headers:', {
+        'Content-Type': headers['Content-Type'],
+        'Authorization': `Bearer ${session.access_token.substring(0, 20)}...`,
+        'Token length': session.access_token.length,
+      });
+      
       const fetchPromise = fetch(analysisEndpoint, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}`,
-        },
+        headers,
         body: JSON.stringify({
           photos_data: photosData,
         }),
