@@ -54,17 +54,20 @@ export async function POST(request: Request) {
     }, { status: 401 });
   }
 
-  if (!authHeader.startsWith('Bearer ')) {
-    console.error('[RevenueCat Webhook] Invalid Authorization header format. Expected "Bearer <token>", got:', authHeader.substring(0, 20) + '...');
-    return NextResponse.json({ 
-      error: 'Unauthorized',
-      message: 'Invalid Authorization header format. Expected "Bearer <token>".'
-    }, { status: 401 });
+  // Extract token - handle both "Bearer <token>" and just "<token>" formats
+  let token: string;
+  if (authHeader.startsWith('Bearer ')) {
+    token = authHeader.substring(7); // Remove "Bearer " prefix
+  } else {
+    // RevenueCat might send the token directly without "Bearer " prefix
+    token = authHeader;
   }
 
-  const token = authHeader.substring(7);
   if (token !== expectedToken) {
-    console.error('[RevenueCat Webhook] Token mismatch. Expected length:', expectedToken.length, 'Got length:', token.length);
+    console.error('[RevenueCat Webhook] Token mismatch.');
+    console.error('[RevenueCat Webhook] Expected token length:', expectedToken.length);
+    console.error('[RevenueCat Webhook] Received token length:', token.length);
+    console.error('[RevenueCat Webhook] Received header (first 30 chars):', authHeader.substring(0, 30));
     return NextResponse.json({ 
       error: 'Unauthorized',
       message: 'Invalid authorization token. Please verify the REVENUECAT_WEBHOOK_SECRET matches the token configured in RevenueCat.'
