@@ -538,11 +538,12 @@ export default function CameraScreen({ navigation, route }: any) {
   };
 
   const handleSkipOptional = () => {
-    // Skip current optional angle and move to next, or proceed to upload if it's the last
+    // Skip current optional angle (2nd or 3rd photo) and move to next, or proceed to analysis if it's the last
     if (isLastPhoto) {
+      // If this is the last photo, proceed to analysis
       uploadAndAnalyze();
     } else {
-      // Skip this optional angle and move to next
+      // Skip this optional angle and move to next photo
       setCurrentAngleIndex(currentAngleIndex + 1);
       fadeAnim.setValue(0);
     }
@@ -555,25 +556,6 @@ export default function CameraScreen({ navigation, route }: any) {
     setCapturedPhotos(filteredPhotos);
     // Proceed directly to analysis
     uploadAndAnalyze();
-  };
-
-  const handleSkipLastTwo = () => {
-    // Skip the last 2 photos and proceed directly to analysis
-    const remainingPhotos = photoSequence.length - currentAngleIndex - 1;
-    if (remainingPhotos <= 2) {
-      // If 2 or fewer photos remaining, skip them all and analyze
-      uploadAndAnalyze();
-    } else {
-      // Skip to the last 2 photos
-      setCurrentAngleIndex(photoSequence.length - 2);
-      fadeAnim.setValue(0);
-    }
-  };
-
-  const canSkipLastTwo = () => {
-    // Can skip last 2 if we're not on the last 2 photos and there are optional angles remaining
-    const remainingPhotos = photoSequence.length - currentAngleIndex - 1;
-    return remainingPhotos >= 2 && isOptionalAngle;
   };
 
   // Use web camera for web platform
@@ -617,7 +599,7 @@ export default function CameraScreen({ navigation, route }: any) {
               </Text>
             </TouchableOpacity>
           </View>
-          {/* Skip remaining photos button (only on front photo) */}
+          {/* Skip button: Show "Skip remaining photos" after 1st photo, or "Skip this photo" for 2nd/3rd photos */}
           {currentAngleIndex === 0 && photoSequence.length > 1 && (
             <TouchableOpacity
               style={styles.skipButton}
@@ -627,28 +609,17 @@ export default function CameraScreen({ navigation, route }: any) {
               <Text style={styles.skipButtonText}>Skip remaining photos</Text>
             </TouchableOpacity>
           )}
-          {isOptionalAngle && (
-            <>
-              {canSkipLastTwo() ? (
-                <TouchableOpacity
-                  style={styles.skipButton}
-                  onPress={handleSkipLastTwo}
-                  disabled={uploading}
-                >
-                  <Text style={styles.skipButtonText}>Skip last 2 photos</Text>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  style={styles.skipButton}
-                  onPress={handleSkipOptional}
-                  disabled={uploading}
-                >
-                  <Text style={styles.skipButtonText}>
-                    {isLastPhoto ? 'Skip & Analyze' : 'Skip this angle'}
-                  </Text>
-                </TouchableOpacity>
-              )}
-            </>
+          {/* Skip this photo button for 2nd and 3rd photos (left and right) */}
+          {isOptionalAngle && currentAngleIndex > 0 && (
+            <TouchableOpacity
+              style={styles.skipButton}
+              onPress={handleSkipOptional}
+              disabled={uploading}
+            >
+              <Text style={styles.skipButtonText}>
+                {isLastPhoto ? 'Skip & Analyze' : 'Skip this photo'}
+              </Text>
+            </TouchableOpacity>
           )}
         </View>
       );
@@ -809,7 +780,7 @@ export default function CameraScreen({ navigation, route }: any) {
           </TouchableOpacity>
         </View>
 
-        {/* Skip remaining photos button (only on front photo) */}
+        {/* Skip button: Show "Skip remaining photos" after 1st photo, or "Skip this photo" for 2nd/3rd photos */}
         {currentAngleIndex === 0 && photoSequence.length > 1 && (
           <TouchableOpacity
             style={styles.skipButton}
@@ -819,24 +790,16 @@ export default function CameraScreen({ navigation, route }: any) {
             <Text style={styles.skipButtonText}>Skip remaining photos</Text>
           </TouchableOpacity>
         )}
-        {/* Skip last 2 photos button */}
-        {canSkipLastTwo() && (
-          <TouchableOpacity
-            style={styles.skipButton}
-            onPress={handleSkipLastTwo}
-            disabled={uploading}
-          >
-            <Text style={styles.skipButtonText}>Skip last 2 photos</Text>
-          </TouchableOpacity>
-        )}
-        {/* Skip optional angles button (only show if we're on an optional angle and can't skip last 2) */}
-        {optionalAngles.includes(currentAngle) && !isLastPhoto && !canSkipLastTwo() && currentAngleIndex !== 0 && (
+        {/* Skip this photo button for 2nd and 3rd photos (left and right) */}
+        {isOptionalAngle && currentAngleIndex > 0 && (
           <TouchableOpacity
             style={styles.skipButton}
             onPress={handleSkipOptional}
             disabled={uploading}
           >
-            <Text style={styles.skipButtonText}>Skip remaining optional photos</Text>
+            <Text style={styles.skipButtonText}>
+              {isLastPhoto ? 'Skip & Analyze' : 'Skip this photo'}
+            </Text>
           </TouchableOpacity>
         )}
       </View>
