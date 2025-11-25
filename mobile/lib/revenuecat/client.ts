@@ -142,6 +142,7 @@ export const getSubscriptionTier = (customerInfo: CustomerInfo | null): 'pro' | 
 };
 
 // Get package by identifier (for pricing screen)
+// Searches by both package identifier and product identifier for flexibility
 export const getPackageByIdentifier = async (
   identifier: string
 ): Promise<PurchasesPackage | null> => {
@@ -149,7 +150,13 @@ export const getPackageByIdentifier = async (
     const offering = await getOfferings();
     if (!offering) return null;
     
-    return offering.availablePackages.find(pkg => pkg.identifier === identifier) || null;
+    // Try to find by package identifier first
+    const byPackage = offering.availablePackages.find(pkg => pkg.identifier === identifier);
+    if (byPackage) return byPackage;
+    
+    // Fallback: try product identifier (for cases where identifier is a product ID)
+    const byProduct = offering.availablePackages.find(pkg => pkg.product.identifier === identifier);
+    return byProduct || null;
   } catch (error) {
     console.error('Error getting package by identifier:', error);
     return null;

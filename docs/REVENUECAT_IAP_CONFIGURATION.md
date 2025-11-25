@@ -58,37 +58,30 @@ The migration adds the following fields to the `subscriptions` table:
 You need to create 8 products total (4 for iOS, 4 for Android):
 
 #### iOS Products (App Store Connect Product IDs)
-- `essential_monthly` - Essential Monthly Subscription
-- `essential_yearly` - Essential Yearly Subscription
-- `pro_monthly` - Pro Monthly Subscription
-- `pro_yearly` - Pro Yearly Subscription
+- `smilescore_monthly` - Pro Monthly Subscription
+- `smilescore_yearly` - Pro Yearly Subscription
 
 #### Android Products (Google Play Product IDs)
-- `essential_monthly` - Essential Monthly Subscription
-- `essential_yearly` - Essential Yearly Subscription
-- `pro_monthly` - Pro Monthly Subscription
-- `pro_yearly` - Pro Yearly Subscription
+- `smilescore_monthly` - Pro Monthly Subscription
+- `smilescore_yearly` - Pro Yearly Subscription
 
 **Note**: Product IDs must match exactly between RevenueCat, App Store Connect, and Google Play Console.
 
 ### 3. Configure Entitlements
 
-Create two entitlements:
+Create one entitlement:
 
-1. **Essential** (`essential`)
-   - Attach: `essential_monthly`, `essential_yearly` (both iOS and Android)
-
-2. **Pro** (`pro`)
-   - Attach: `pro_monthly`, `pro_yearly` (both iOS and Android)
+1. **Smile Score Pro** (`Smile Score Pro` or `pro` for backward compatibility)
+   - Attach: `smilescore_monthly`, `smilescore_yearly` (both iOS and Android)
 
 ### 4. Configure Offerings
 
 Create an offering (e.g., "default") with the following packages:
 
-- **Essential Monthly**: `essential_monthly` product, identifier: `essential_monthly`
-- **Essential Yearly**: `essential_yearly` product, identifier: `essential_yearly`
-- **Pro Monthly**: `pro_monthly` product, identifier: `pro_monthly`
-- **Pro Yearly**: `pro_yearly` product, identifier: `pro_yearly`
+- **Pro Monthly**: `smilescore_monthly` product, package identifier: `$rc_monthly` (or custom like `smilescore_monthly`)
+- **Pro Yearly**: `smilescore_yearly` product, package identifier: `$rc_annual` (or custom like `smilescore_yearly`)
+
+**Note**: RevenueCat may auto-generate package identifiers like `$rc_monthly` and `$rc_annual`. The code searches by product identifier (`smilescore_monthly`/`smilescore_yearly`), so package identifiers can be flexible.
 
 Set this offering as the "Current Offering" in RevenueCat.
 
@@ -121,45 +114,28 @@ Set this offering as the "Current Offering" in RevenueCat.
 3. Go to **Features** → **In-App Purchases**
 4. Click **+** to create new products
 
-Create 4 subscription products:
+Create 2 subscription products:
 
-#### Essential Monthly
-- **Product ID**: `essential_monthly`
+#### Pro Monthly
+- **Product ID**: `smilescore_monthly` (must match exactly)
 - **Type**: Auto-Renewable Subscription
 - **Subscription Group**: Create new group (e.g., "SmileScore Subscriptions")
 - **Subscription Duration**: 1 Month
-- **Price**: Set according to your pricing (e.g., $9.99/month)
-- **Localizations**: Add display name and description
-
-#### Essential Yearly
-- **Product ID**: `essential_yearly`
-- **Type**: Auto-Renewable Subscription
-- **Subscription Group**: Same as above
-- **Subscription Duration**: 1 Year
-- **Price**: Set according to your pricing (e.g., $99.99/year)
-- **Localizations**: Add display name and description
-
-#### Pro Monthly
-- **Product ID**: `pro_monthly`
-- **Type**: Auto-Renewable Subscription
-- **Subscription Group**: Same as above
-- **Subscription Duration**: 1 Month
-- **Price**: Set according to your pricing (e.g., $19.99/month)
+- **Price**: Set according to your pricing (e.g., $11.99/month)
 - **Localizations**: Add display name and description
 
 #### Pro Yearly
-- **Product ID**: `pro_yearly`
+- **Product ID**: `smilescore_yearly` (must match exactly)
 - **Type**: Auto-Renewable Subscription
 - **Subscription Group**: Same as above
 - **Subscription Duration**: 1 Year
-- **Price**: Set according to your pricing (e.g., $199.99/year)
+- **Price**: Set according to your pricing (e.g., $119.99/year)
 - **Localizations**: Add display name and description
 
 ### 2. Configure Subscription Group
 
-1. Set up subscription tiers within the group
-2. Essential should be the base tier
-3. Pro should be a higher tier (users can upgrade/downgrade)
+1. Set up the subscription group
+2. Both monthly and yearly products should be in the same group
 
 ### 3. Submit for Review
 
@@ -177,37 +153,21 @@ Create 4 subscription products:
 3. Go to **Monetize** → **Products** → **Subscriptions**
 4. Click **Create subscription**
 
-Create 4 subscription products:
-
-#### Essential Monthly
-- **Product ID**: `essential_monthly`
-- **Name**: Essential Monthly
-- **Billing period**: Monthly
-- **Price**: Set according to your pricing (e.g., $9.99/month)
-- **Free trial**: Optional
-- **Grace period**: Optional
-
-#### Essential Yearly
-- **Product ID**: `essential_yearly`
-- **Name**: Essential Yearly
-- **Billing period**: Yearly
-- **Price**: Set according to your pricing (e.g., $99.99/year)
-- **Free trial**: Optional
-- **Grace period**: Optional
+Create 2 subscription products:
 
 #### Pro Monthly
-- **Product ID**: `pro_monthly`
+- **Product ID**: `smilescore_monthly` (must match exactly)
 - **Name**: Pro Monthly
 - **Billing period**: Monthly
-- **Price**: Set according to your pricing (e.g., $19.99/month)
+- **Price**: Set according to your pricing (e.g., $11.99/month)
 - **Free trial**: Optional
 - **Grace period**: Optional
 
 #### Pro Yearly
-- **Product ID**: `pro_yearly`
+- **Product ID**: `smilescore_yearly` (must match exactly)
 - **Name**: Pro Yearly
 - **Billing period**: Yearly
-- **Price**: Set according to your pricing (e.g., $199.99/year)
+- **Price**: Set according to your pricing (e.g., $119.99/year)
 - **Free trial**: Optional
 - **Grace period**: Optional
 
@@ -494,22 +454,20 @@ npx expo run:android
 For reference, here are the expected product identifiers:
 
 ### iOS (App Store Connect)
-- `essential_monthly`
-- `essential_yearly`
-- `pro_monthly`
-- `pro_yearly`
+- `smilescore_monthly`
+- `smilescore_yearly`
 
 ### Android (Google Play Console)
-- `essential_monthly`
-- `essential_yearly`
-- `pro_monthly`
-- `pro_yearly`
+- `smilescore_monthly`
+- `smilescore_yearly`
 
-### RevenueCat Package Identifiers
-- `essential_monthly`
-- `essential_yearly`
-- `pro_monthly`
-- `pro_yearly`
+### RevenueCat Product Identifiers
+- `smilescore_monthly`
+- `smilescore_yearly`
+
+### RevenueCat Package Identifiers (may vary)
+- Package identifiers can be `$rc_monthly`/`$rc_annual` (auto-generated) or custom like `smilescore_monthly`/`smilescore_yearly`
+- The code searches by product identifier, so package identifiers are flexible
 
 **Important**: These identifiers must match exactly across all three platforms (App Store Connect, Google Play Console, and RevenueCat).
 
