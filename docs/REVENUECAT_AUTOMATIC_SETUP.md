@@ -119,7 +119,7 @@ Now that automatic import is enabled, you only need to create products in App St
 Create 2 Auto-Renewable Subscription products:
 
 #### Pro Monthly
-- **Product ID**: `pro_monthly` (must match exactly)
+- **Product ID**: `smilescore_monthly` (must match exactly)
 - **Type**: Auto-Renewable Subscription
 - **Subscription Group**: Create new group "SmileScore Subscriptions" (or use existing)
 - **Subscription Duration**: 1 Month
@@ -127,7 +127,7 @@ Create 2 Auto-Renewable Subscription products:
 - **Localizations**: Add display name and description
 
 #### Pro Yearly
-- **Product ID**: `pro_yearly` (must match exactly)
+- **Product ID**: `smilescore_yearly` (must match exactly)
 - **Type**: Auto-Renewable Subscription
 - **Subscription Group**: Same group as above
 - **Subscription Duration**: 1 Year
@@ -149,7 +149,7 @@ Create 2 Auto-Renewable Subscription products:
 Create 2 subscription products:
 
 #### Pro Monthly
-- **Product ID**: `pro_monthly` (must match exactly)
+- **Product ID**: `smilescore_monthly` (must match exactly)
 - **Name**: "Pro Monthly"
 - **Billing period**: Monthly
 - **Price**: Set according to your pricing (e.g., $11.99/month)
@@ -157,7 +157,7 @@ Create 2 subscription products:
 - **Grace period**: Optional
 
 #### Pro Yearly
-- **Product ID**: `pro_yearly` (must match exactly)
+- **Product ID**: `smilescore_yearly` (must match exactly)
 - **Name**: "Pro Yearly"
 - **Billing period**: Yearly
 - **Price**: Set according to your pricing (e.g., $119.99/year)
@@ -193,21 +193,22 @@ Even with automatic import, you still need to configure entitlements and offerin
 
 1. Go to **Entitlements** in RevenueCat Dashboard
 2. Create one entitlement:
-   - **Name**: "Pro"
-   - **Identifier**: `pro`
+   - **Name**: "Smile Score Pro"
+   - **Identifier**: `Smile Score Pro` (or `pro` for backward compatibility)
 3. Attach all 4 products to this entitlement:
-   - `pro_monthly` (iOS)
-   - `pro_yearly` (iOS)
-   - `pro_monthly` (Android)
-   - `pro_yearly` (Android)
+   - `smilescore_monthly` (iOS)
+   - `smilescore_yearly` (iOS)
+   - `smilescore_monthly` (Android)
+   - `smilescore_yearly` (Android)
 
 ### 2. Configure Offering
 
 1. Go to **Offerings** in RevenueCat Dashboard
 2. Create a new offering (name it "default" or "main")
 3. Add 2 packages to this offering:
-   - Package identifier: `pro_monthly`, Product: `pro_monthly`
-   - Package identifier: `pro_yearly`, Product: `pro_yearly`
+   - Package identifier: `$rc_monthly` (or custom like `smilescore_monthly`), Product: `smilescore_monthly`
+   - Package identifier: `$rc_annual` (or custom like `smilescore_yearly`), Product: `smilescore_yearly`
+   - **Note**: RevenueCat may auto-generate package identifiers like `$rc_monthly` and `$rc_annual`. The code searches by product identifier, so package identifiers can be flexible.
 4. Set this offering as the "Current Offering"
 
 ## Part 6: Configure Webhook
@@ -289,8 +290,8 @@ When you need to change prices in the future:
 - [ ] Service account granted access in Google Play Console
 - [ ] Google Play connected in RevenueCat
 - [ ] Automatic import enabled for Google Play
-- [ ] Products created in App Store Connect (`pro_monthly`, `pro_yearly`)
-- [ ] Products created in Google Play Console (`pro_monthly`, `pro_yearly`)
+- [ ] Products created in App Store Connect (`smilescore_monthly`, `smilescore_yearly`)
+- [ ] Products created in Google Play Console (`smilescore_monthly`, `smilescore_yearly`)
 - [ ] Products automatically imported in RevenueCat (verify in Products section)
 - [ ] Entitlement created and products attached
 - [ ] Offering created with packages
@@ -321,5 +322,5 @@ After completing this automatic setup:
 
 **Last Updated**: January 2025  
 **App Bundle ID**: `com.smilescore.smilescore`  
-**Products**: `pro_monthly`, `pro_yearly`
+**Products**: `smilescore_monthly`, `smilescore_yearly`
 

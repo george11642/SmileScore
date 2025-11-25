@@ -244,24 +244,37 @@ export default function PricingScreen({ navigation }: any) {
     initRevenueCat();
   }, [user]);
 
-  // Get package identifier based on billing period (pro tier only)
-  const getPackageIdentifier = (period: 'monthly' | 'yearly'): string => {
+  // Get product identifier based on billing period (matches RevenueCat product IDs)
+  const getProductIdentifier = (period: 'monthly' | 'yearly'): string => {
     return `smilescore_${period}`;
   };
 
-  // Get package from offerings (pro tier only)
+  // Get package from offerings by product identifier (pro tier only)
+  // RevenueCat uses package identifiers like $rc_monthly/$rc_annual, but products are smilescore_monthly/smilescore_yearly
   const getPackage = (): PurchasesPackage | null => {
     if (!offerings) return null;
     
-    const identifier = getPackageIdentifier(billingPeriod);
-    return offerings.availablePackages.find(pkg => pkg.identifier === identifier) || null;
+    const productId = getProductIdentifier(billingPeriod);
+    // Try to find by product identifier first (more reliable)
+    const byProduct = offerings.availablePackages.find(pkg => pkg.product.identifier === productId);
+    if (byProduct) return byProduct;
+    
+    // Fallback: try package identifier (for backwards compatibility)
+    const byPackage = offerings.availablePackages.find(pkg => pkg.identifier === productId);
+    return byPackage || null;
   };
 
   // Get package for a specific period
   const getPackageForPeriod = (period: 'monthly' | 'yearly'): PurchasesPackage | null => {
     if (!offerings) return null;
-    const identifier = getPackageIdentifier(period);
-    return offerings.availablePackages.find(pkg => pkg.identifier === identifier) || null;
+    const productId = getProductIdentifier(period);
+    // Try to find by product identifier first (more reliable)
+    const byProduct = offerings.availablePackages.find(pkg => pkg.product.identifier === productId);
+    if (byProduct) return byProduct;
+    
+    // Fallback: try package identifier (for backwards compatibility)
+    const byPackage = offerings.availablePackages.find(pkg => pkg.identifier === productId);
+    return byPackage || null;
   };
 
   // Get display price for a specific period
@@ -312,7 +325,7 @@ export default function PricingScreen({ navigation }: any) {
       if (!packageToPurchase) {
         // Debug: Log available packages to help diagnose the issue
         const availablePackages = offerings?.availablePackages || [];
-        const lookingFor = getPackageIdentifier(billingPeriod);
+        const lookingFor = getProductIdentifier(billingPeriod);
         
         // Check if we're in Preview API mode (Expo Go)
         const isPreviewMode = availablePackages.some(

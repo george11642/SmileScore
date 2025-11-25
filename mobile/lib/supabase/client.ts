@@ -42,8 +42,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     params: {
       eventsPerSecond: 10,
     },
-    // Enable realtime connection
-    transport: Platform.OS === 'web' ? 'websocket' : 'websocket',
+    // Transport will be auto-detected by Supabase
   },
   global: {
     // Handle network errors and token refresh failures
