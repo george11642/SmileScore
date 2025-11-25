@@ -484,6 +484,12 @@ export default function CameraScreen({ navigation, route }: any) {
         'Token length': session.access_token.length,
       });
       
+      console.log('📤 [CameraScreen] Request body:', {
+        photoCount: uploadedPhotos.length,
+        photos: uploadedPhotos.map(p => ({ path: p.storage_path, angle: p.angle })),
+        bodySize: JSON.stringify({ photos_data: uploadedPhotos }).length,
+      });
+
       const fetchPromise = fetch(analysisEndpoint, {
         method: 'POST',
         headers,
@@ -494,8 +500,9 @@ export default function CameraScreen({ navigation, route }: any) {
 
       // Race between fetch and timeout
       const analysisResponse = await Promise.race([fetchPromise, timeoutPromise]);
-      console.log('Analysis API response received at:', new Date().toISOString());
-      console.log('Analysis API response status:', analysisResponse.status);
+      console.log('✅ [CameraScreen] Analysis API response received at:', new Date().toISOString());
+      console.log('📊 [CameraScreen] Analysis API response status:', analysisResponse.status);
+      console.log('📊 [CameraScreen] Analysis API response headers:', Object.fromEntries(analysisResponse.headers.entries()));
 
       console.log('Analysis API response status:', analysisResponse.status);
 
