@@ -632,7 +632,6 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
               },
             ],
             response_format: { type: 'json_object' },
-            max_tokens: 100,
           });
           
           const timeoutPromise = new Promise<never>((_, reject) => {
