@@ -529,11 +529,14 @@ export async function POST(request: Request) {
     console.log('[Analysis API] Analysis record created with ID:', analysisId);
 
     // Return the analysis immediately so the client can show loading screen
-    // Process the analysis asynchronously in the background
+    // Process the analysis asynchronously in the background using Vercel's waitUntil API
+    // This keeps the function alive after the response is sent
     // Capture variables needed for background processing
     const backgroundSupabase = supabase;
     const backgroundUploadedPhotos = uploadedPhotos;
-    (async () => {
+    
+    // Create the background processing promise (execute immediately to get the promise)
+    const backgroundProcessing = (async () => {
       try {
         console.log(`[Analysis API] Starting background processing for analysis ID: ${analysisId}`);
         
@@ -765,7 +768,22 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
       } catch (updateError) {
         console.error(`[Analysis API] Failed to mark analysis ID ${analysisId} as failed after unhandled error:`, updateError);
       }
-    }); // Execute async function immediately without awaiting
+    }); // Promise created by the async IIFE with catch handler
+    
+    // Use Vercel's waitUntil API to keep the function alive after response is sent
+    // This ensures the background processing completes even after the HTTP response is returned
+    if ('waitUntil' in request && typeof (request as any).waitUntil === 'function') {
+      (request as any).waitUntil(backgroundProcessing);
+      console.log('[Analysis API] Background processing wrapped in waitUntil');
+    } else {
+      // Fallback: if waitUntil is not available, log a warning but still start the background processing
+      // The processing may not complete if the function is terminated early
+      console.warn('[Analysis API] waitUntil not available on request object, background processing may be terminated early');
+      // Start the background processing anyway (may not complete)
+      backgroundProcessing.catch((error: any) => {
+        console.error('[Analysis API] Background processing failed (not wrapped in waitUntil):', error);
+      });
+    }
 
     // Return the analysis record immediately with processing status
     console.log('[Analysis API] Returning analysis immediately with processing status');
