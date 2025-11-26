@@ -53,9 +53,24 @@ export async function POST(request: Request) {
   const event = body as RevenueCatEvent;
   const isTestEvent = event.event?.type === 'TEST';
   const isProductChangeEvent = event.event?.type === 'PRODUCT_CHANGE';
+  const isSandboxEvent = event.event?.environment === 'SANDBOX';
+  const eventEnvironment = event.event?.environment || 'UNKNOWN';
 
   // Check authorization - try multiple methods
   const headersList = await headers();
+  
+  // Check User-Agent to verify it's from RevenueCat
+  const userAgent = headersList.get('user-agent');
+  const isFromRevenueCat = userAgent?.includes('RevenueCat') || userAgent?.includes('revenuecat');
+  
+  // Log event environment for diagnostics
+  console.log(`[RevenueCat Webhook] Event environment: ${eventEnvironment}, Event type: ${event.event?.type}`);
+  if (userAgent) {
+    console.log(`[RevenueCat Webhook] User-Agent: ${userAgent}`);
+    console.log(`[RevenueCat Webhook] User-Agent verification: ${isFromRevenueCat ? 'PASSED' : 'FAILED'}`);
+  } else {
+    console.warn('[RevenueCat Webhook] No User-Agent header found');
+  }
   
   // Try multiple header name variations (case-insensitive)
   // Note: headers() in Next.js App Router returns lowercase keys
@@ -82,29 +97,36 @@ export async function POST(request: Request) {
     token = queryToken;
   }
 
-  // For TEST and PRODUCT_CHANGE events, RevenueCat may not send Authorization headers
+  // For SANDBOX, TEST, and PRODUCT_CHANGE events, RevenueCat may not send Authorization headers
   // (known limitation for test/sandbox events)
   // Allow these events through but log a warning
-  if ((isTestEvent || isProductChangeEvent) && !token) {
-    console.warn(`[RevenueCat Webhook] ${event.event?.type} event received without Authorization header. This is expected for RevenueCat test/sandbox events.`);
+  if ((isSandboxEvent || isTestEvent || isProductChangeEvent) && !token) {
+    console.warn(`[RevenueCat Webhook] ${event.event?.type} event (environment: ${eventEnvironment}) received without Authorization header. This is expected for RevenueCat test/sandbox events.`);
+    if (!isFromRevenueCat) {
+      console.warn('[RevenueCat Webhook] Warning: User-Agent verification failed, but allowing event due to SANDBOX/TEST/PRODUCT_CHANGE type');
+    }
     console.warn('[RevenueCat Webhook] Available headers:', Object.fromEntries(headersList.entries()));
     // Continue processing test/sandbox event without auth check
   } else if (!token) {
-    // For non-test events, require authentication
+    // For PRODUCTION events, require authentication
     console.error('[RevenueCat Webhook] Missing Authorization header');
     console.error('[RevenueCat Webhook] Event type:', event.event?.type);
+    console.error('[RevenueCat Webhook] Event environment:', eventEnvironment);
+    console.error('[RevenueCat Webhook] User-Agent verification:', isFromRevenueCat ? 'PASSED' : 'FAILED');
     console.error('[RevenueCat Webhook] Available headers:', Object.fromEntries(headersList.entries()));
     console.error('[RevenueCat Webhook] Request URL:', request.url);
     return NextResponse.json({ 
       error: 'Unauthorized',
-      message: 'Missing Authorization header. Please configure the Authorization Token in RevenueCat webhook settings.'
+      message: `Missing Authorization header for PRODUCTION event (environment: ${eventEnvironment}). Please configure the Authorization Token in RevenueCat webhook settings. SANDBOX events may bypass authentication, but PRODUCTION events require proper authorization.`
     }, { status: 401 });
   } else if (token !== expectedToken) {
     console.error('[RevenueCat Webhook] Token mismatch.');
+    console.error('[RevenueCat Webhook] Event environment:', eventEnvironment);
     console.error('[RevenueCat Webhook] Expected token length:', expectedToken.length);
     console.error('[RevenueCat Webhook] Received token length:', token.length);
     console.error('[RevenueCat Webhook] Received token (first 10 chars):', token.substring(0, 10));
     console.error('[RevenueCat Webhook] Event type:', event.event?.type);
+    console.error('[RevenueCat Webhook] User-Agent verification:', isFromRevenueCat ? 'PASSED' : 'FAILED');
     return NextResponse.json({ 
       error: 'Unauthorized',
       message: 'Invalid authorization token. Please verify the REVENUECAT_WEBHOOK_SECRET matches the token configured in RevenueCat.'
@@ -118,13 +140,13 @@ export async function POST(request: Request) {
   try {
     const eventType = event.event.type;
     
-    // For TEST and PRODUCT_CHANGE events, just acknowledge receipt
+    // For TEST, PRODUCT_CHANGE, and SANDBOX events, just acknowledge receipt
     // These are typically test/sandbox events that don't require processing
-    if (isTestEvent || isProductChangeEvent) {
-      console.log(`[RevenueCat Webhook] ${eventType} event acknowledged`);
+    if (isTestEvent || isProductChangeEvent || isSandboxEvent) {
+      console.log(`[RevenueCat Webhook] ${eventType} event (environment: ${eventEnvironment}) acknowledged`);
       return NextResponse.json({ 
         received: true, 
-        message: `${eventType} event received successfully. Note: Test/sandbox events may not include Authorization headers.` 
+        message: `${eventType} event (environment: ${eventEnvironment}) received successfully. Note: Test/sandbox events may not include Authorization headers.` 
       });
     }
 
