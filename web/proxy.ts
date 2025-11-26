@@ -66,7 +66,7 @@ function checkRateLimitMemory(key: string, config: RateLimitConfig): {
   };
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   
   // Skip rate limiting for webhook endpoints (they have their own auth)
