@@ -32,6 +32,11 @@ import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Skeleton } from '../components/ui/Skeleton';
 import { getTodayCompletionPercentage, getOverallStreak } from '../lib/routines/habits';
+import { PremiumCard } from '../components/ui/PremiumCard';
+import { GlassView } from '../components/ui/GlassView';
+import { HapticButton } from '../components/ui/HapticButton';
+import { MotiView } from 'moti';
+import { AnimatedText } from '../components/ui/AnimatedText';
 
 type AnalysisData = {
   id: string;
@@ -68,6 +73,11 @@ export default function ProgressScreen({ navigation }: any) {
   const [insights, setInsights] = useState<Insight[]>([]);
   const [selectedComparison, setSelectedComparison] = useState<'month' | 'all' | null>(null);
   const [photoComparisonMode, setPhotoComparisonMode] = useState<'side-by-side' | 'timeline'>('side-by-side');
+
+  // Guard against undefined scaling during initial render
+  if (!scaling) {
+    return null;
+  }
 
   // Define styles early so they can be used in render functions
   const styles = useMemo(() => {
@@ -202,21 +212,6 @@ export default function ProgressScreen({ navigation }: any) {
         flexDirection: 'row',
         gap: rs(8),
         marginBottom: rvs(16),
-      },
-      comparisonButton: {
-        flex: 1,
-        paddingVertical: rvs(12),
-        paddingHorizontal: rs(20),
-        borderRadius: responsiveBorderRadius(12),
-        alignItems: 'center',
-        borderWidth: 1.5,
-      },
-      comparisonButtonActive: {
-        borderWidth: 2.5,
-      },
-      comparisonButtonText: {
-        fontSize: rms(14),
-        fontWeight: '500',
       },
       comparisonResult: {
         marginTop: rvs(8),
@@ -368,6 +363,67 @@ export default function ProgressScreen({ navigation }: any) {
     }
   }, [user]);
 
+  const generateSignedUrls = async (photos: any[]): Promise<any[]> => {
+    if (!photos || photos.length === 0) return [];
+
+    const signedPhotos = await Promise.all(
+      photos.map(async (photo) => {
+        // Extract storage path - handle multiple formats
+        let storagePath = photo.storage_path;
+        
+        // If no storage_path, try to extract from URL
+        if (!storagePath && photo.url) {
+          // Extract path from public Supabase URL
+          // Format: https://xxx.supabase.co/storage/v1/object/public/user-photos/userId/filename.jpg
+          const publicUrlMatch = photo.url.match(/\/object\/public\/user-photos\/(.+)$/);
+          if (publicUrlMatch) {
+            storagePath = publicUrlMatch[1];
+            console.log('Extracted path from public URL:', storagePath);
+          }
+          
+          // Also try signed URL format
+          // Format: https://xxx.supabase.co/storage/v1/object/sign/user-photos/path?token=...
+          const signedUrlMatch = photo.url.match(/\/object\/sign\/user-photos\/([^?]+)/);
+          if (!storagePath && signedUrlMatch) {
+            storagePath = signedUrlMatch[1];
+            console.log('Extracted path from signed URL:', storagePath);
+          }
+        }
+        
+        // If still no path, return photo as-is (will show placeholder)
+        if (!storagePath) {
+          console.warn('Could not determine storage path for photo:', photo);
+          return { ...photo, url: null, error: 'No storage path' };
+        }
+
+        // Try paths in order: clean path first (without bucket prefix), then original path
+        // Some storage_paths include 'user-photos/' prefix, some don't
+        const cleanPath = storagePath.replace(/^user-photos\//, '');
+        const pathsToTry = cleanPath !== storagePath ? [cleanPath, storagePath] : [storagePath];
+        
+        for (const pathToTry of pathsToTry) {
+          try {
+            const { data, error } = await supabase.storage
+              .from('user-photos')
+              .createSignedUrl(pathToTry, 3600); // 1 hour expiration
+            
+            if (!error && data) {
+              console.log('Generated signed URL with path:', pathToTry);
+              return { ...photo, url: data.signedUrl };
+            }
+          } catch (err) {
+            // Continue to next path
+          }
+        }
+        
+        console.error('Failed to generate signed URL for any path:', pathsToTry);
+        return { ...photo, url: null, error: 'Object not found' };
+      })
+    );
+    
+    return signedPhotos;
+  };
+
   const loadData = async () => {
     if (!user) return;
 
@@ -380,7 +436,34 @@ export default function ProgressScreen({ navigation }: any) {
         .order('created_at', { ascending: true });
 
       if (analysesData) {
-        setAnalyses(analysesData);
+        // Process photos to generate signed URLs
+        const processedAnalyses = await Promise.all(
+          analysesData.map(async (analysis) => {
+            let processedPhotos = [];
+            
+            // Handle photos array
+            if (analysis.photos && Array.isArray(analysis.photos) && analysis.photos.length > 0) {
+              processedPhotos = await generateSignedUrls(analysis.photos);
+            } 
+            // Handle legacy photo_url
+            else if (analysis.photo_url) {
+              // Try to extract storage_path from photo_url or use as-is
+              const legacyPhoto = {
+                url: analysis.photo_url,
+                storage_path: null,
+                angle: 'front'
+              };
+              processedPhotos = await generateSignedUrls([legacyPhoto]);
+            }
+            
+            return {
+              ...analysis,
+              photos: processedPhotos.length > 0 ? processedPhotos : null
+            };
+          })
+        );
+        
+        setAnalyses(processedAnalyses);
       }
 
       // Load routines
@@ -828,10 +911,9 @@ export default function ProgressScreen({ navigation }: any) {
   const renderPhotoComparison = () => {
     const photosWithAnalyses = analyses
       .map((analysis) => {
+        // Use processed photos with signed URLs
         const photos = analysis.photos && Array.isArray(analysis.photos) && analysis.photos.length > 0
-          ? analysis.photos
-          : analysis.photo_url
-          ? [{ url: analysis.photo_url, angle: 'front' }]
+          ? analysis.photos.filter((photo: any) => photo.url && !photo.error) // Filter out photos with errors or missing URLs
           : [];
         return { analysis, photos };
       })
@@ -855,7 +937,12 @@ export default function ProgressScreen({ navigation }: any) {
     const older = photosWithAnalyses[0];
 
     return (
-      <Card variant="elevated" padding="lg">
+      <MotiView
+        from={{ opacity: 0, translateY: 20 }}
+        animate={{ opacity: 1, translateY: 0 }}
+        transition={{ type: 'timing', duration: 500, delay: 300 }}
+      >
+        <PremiumCard variant="default">
         <View style={styles.photoComparisonHeader}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaling.scale(8) }}>
             <ImageIcon size={24} color={theme.colors.primary} />
@@ -902,11 +989,18 @@ export default function ProgressScreen({ navigation }: any) {
         {photoComparisonMode === 'side-by-side' ? (
           <View style={styles.sideBySideContainer}>
             <View style={styles.comparisonPhoto}>
-              <Image
-                source={{ uri: older.photos[0].url }}
-                style={styles.comparisonImage}
-                resizeMode="cover"
-              />
+              {older.photos[0]?.url ? (
+                <Image
+                  source={{ uri: older.photos[0].url }}
+                  style={styles.comparisonImage}
+                  resizeMode="cover"
+                  onError={(e) => console.error('Error loading older photo:', e.nativeEvent.error)}
+                />
+              ) : (
+                <View style={[styles.comparisonImage, { backgroundColor: theme.colors.backgroundSecondary, justifyContent: 'center', alignItems: 'center' }]}>
+                  <Text style={{ color: theme.colors.textSecondary }}>No image</Text>
+                </View>
+              )}
               <Text style={[styles.comparisonLabel, { color: theme.colors.textSecondary }]}>
                 {older.analysis.created_at ? new Date(older.analysis.created_at).toLocaleDateString() : 'Date N/A'}
               </Text>
@@ -916,11 +1010,18 @@ export default function ProgressScreen({ navigation }: any) {
             </View>
             <ArrowRight size={24} color={theme.colors.primary} style={styles.arrowIcon} />
             <View style={styles.comparisonPhoto}>
-              <Image
-                source={{ uri: recent.photos[0].url }}
-                style={styles.comparisonImage}
-                resizeMode="cover"
-              />
+              {recent.photos[0]?.url ? (
+                <Image
+                  source={{ uri: recent.photos[0].url }}
+                  style={styles.comparisonImage}
+                  resizeMode="cover"
+                  onError={(e) => console.error('Error loading recent photo:', e.nativeEvent.error)}
+                />
+              ) : (
+                <View style={[styles.comparisonImage, { backgroundColor: theme.colors.backgroundSecondary, justifyContent: 'center', alignItems: 'center' }]}>
+                  <Text style={{ color: theme.colors.textSecondary }}>No image</Text>
+                </View>
+              )}
               <Text style={[styles.comparisonLabel, { color: theme.colors.textSecondary }]}>
                 {recent.analysis.created_at ? new Date(recent.analysis.created_at).toLocaleDateString() : 'Date N/A'}
               </Text>
@@ -938,11 +1039,18 @@ export default function ProgressScreen({ navigation }: any) {
                   style={styles.timelineItem}
                   onPress={() => navigation.navigate('AnalysisDetail', { id: item.analysis.id })}
                 >
-                  <Image
-                    source={{ uri: item.photos[0].url }}
-                    style={styles.timelineImage}
-                    resizeMode="cover"
-                  />
+                  {item.photos[0]?.url ? (
+                    <Image
+                      source={{ uri: item.photos[0].url }}
+                      style={styles.timelineImage}
+                      resizeMode="cover"
+                      onError={(e) => console.error('Error loading timeline photo:', e.nativeEvent.error)}
+                    />
+                  ) : (
+                    <View style={[styles.timelineImage, { backgroundColor: theme.colors.backgroundSecondary, justifyContent: 'center', alignItems: 'center' }]}>
+                      <Text style={{ color: theme.colors.textSecondary, fontSize: 10 }}>No image</Text>
+                    </View>
+                  )}
                   <Text style={[styles.timelineDate, { color: theme.colors.textSecondary }]}>
                     {item.analysis.created_at ? new Date(item.analysis.created_at).toLocaleDateString() : 'Date N/A'}
                   </Text>
@@ -954,7 +1062,8 @@ export default function ProgressScreen({ navigation }: any) {
             </View>
           </ScrollView>
         )}
-      </Card>
+        </PremiumCard>
+      </MotiView>
     );
   };
 
@@ -976,69 +1085,68 @@ export default function ProgressScreen({ navigation }: any) {
     );
   }
 
+  // Create scaling shortcuts for use in JSX
+  const rs = scaling.scale;
+  const rvs = scaling.verticalScale;
+  const rms = scaling.moderateScale;
+
   return (
-    <ScrollView 
-      style={[styles.container, { backgroundColor: theme.colors.background }]}
-      contentContainerStyle={{ paddingTop: insets.top + scaling.verticalScale(20), paddingBottom: insets.bottom + scaling.verticalScale(40) }}
-    >
-      <View style={styles.content}>
-        <Text style={[styles.title, { color: theme.colors.text }]}>Progress & Analytics</Text>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      {/* Glass Header */}
+      <GlassView
+        intensity={Platform.OS === 'ios' ? 80 : 0}
+        style={{
+          paddingTop: insets.top + rvs(20),
+          paddingBottom: rvs(20),
+          paddingHorizontal: rs(20),
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.border + '40',
+        }}
+      >
+        <MotiView
+          from={{ opacity: 0, translateY: -10 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500 }}
+        >
+          <Text style={[styles.title, { color: theme.colors.text }]}>Progress & Analytics</Text>
+        </MotiView>
+      </GlassView>
+
+      <ScrollView 
+        style={styles.scrollView}
+        contentContainerStyle={{ paddingTop: rvs(20), paddingBottom: insets.bottom + rvs(40) }}
+      >
+        <View style={styles.content}>
 
         {/* Score Comparison */}
         {analyses.length >= 2 && (
-          <Card variant="elevated" padding="lg" style={{ marginBottom: scaling.verticalScale(20) }}>
+          <MotiView
+            from={{ opacity: 0, translateY: 20 }}
+            animate={{ opacity: 1, translateY: 0 }}
+            transition={{ type: 'timing', duration: 500 }}
+          >
+            <PremiumCard variant="default" style={{ marginBottom: rvs(20) }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: scaling.verticalScale(16), gap: scaling.scale(8) }}>
               <BarChart3 size={24} color={theme.colors.primary} />
               <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Score Comparison</Text>
             </View>
             <View style={styles.comparisonButtons}>
-              <TouchableOpacity
-                style={[
-                  styles.comparisonButton,
-                  selectedComparison === 'month' && styles.comparisonButtonActive,
-                  { 
-                    backgroundColor: selectedComparison === 'month' ? theme.colors.primaryLight + '15' : theme.colors.background,
-                    borderColor: selectedComparison === 'month' ? theme.colors.primary : theme.colors.border,
-                  },
-                ]}
+              <HapticButton
+                title="Last Month vs This Month"
+                variant={selectedComparison === 'month' ? 'primary' : 'outline'}
+                size="sm"
                 onPress={() => setSelectedComparison('month')}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.comparisonButtonText,
-                    {
-                      color:
-                        selectedComparison === 'month' ? theme.colors.primary : theme.colors.textSecondary,
-                    },
-                  ]}
-                >
-                  Last Month vs This Month
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.comparisonButton,
-                  selectedComparison === 'all' && styles.comparisonButtonActive,
-                  { 
-                    backgroundColor: selectedComparison === 'all' ? theme.colors.primaryLight + '15' : theme.colors.background,
-                    borderColor: selectedComparison === 'all' ? theme.colors.primary : theme.colors.border,
-                  },
-                ]}
+                gradientColors={selectedComparison === 'month' ? theme.gradients.primary : undefined}
+                style={{ flex: 1 }}
+              />
+              <HapticButton
+                title="First vs Latest"
+                variant={selectedComparison === 'all' ? 'primary' : 'outline'}
+                size="sm"
                 onPress={() => setSelectedComparison('all')}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.comparisonButtonText,
-                    {
-                      color: selectedComparison === 'all' ? theme.colors.primary : theme.colors.textSecondary,
-                    },
-                  ]}
-                >
-                  First vs Latest
-                </Text>
-              </TouchableOpacity>
+                gradientColors={selectedComparison === 'all' ? theme.gradients.primary : undefined}
+                style={{ flex: 1 }}
+              />
             </View>
             {selectedComparison && (
               <View style={styles.comparisonResult}>
@@ -1082,7 +1190,8 @@ export default function ProgressScreen({ navigation }: any) {
                 )}
               </View>
             )}
-          </Card>
+            </PremiumCard>
+          </MotiView>
         )}
 
         {/* Charts */}
@@ -1091,7 +1200,12 @@ export default function ProgressScreen({ navigation }: any) {
 
         {/* Habit Correlations */}
         {habitCorrelations.length > 0 && (
-          <Card variant="elevated" padding="lg" style={{ marginBottom: scaling.verticalScale(20) }}>
+          <MotiView
+            from={{ opacity: 0, translateY: 20 }}
+            animate={{ opacity: 1, translateY: 0 }}
+            transition={{ type: 'timing', duration: 500, delay: 400 }}
+          >
+            <PremiumCard variant="default" style={{ marginBottom: rvs(20) }}>
             <View style={styles.sectionHeader}>
               <Target size={24} color={theme.colors.primary} />
               <Text style={[styles.chartTitle, { color: theme.colors.text }]}>Habit Impact Analysis</Text>
@@ -1114,12 +1228,18 @@ export default function ProgressScreen({ navigation }: any) {
                 </Text>
               </View>
             ))}
-          </Card>
+            </PremiumCard>
+          </MotiView>
         )}
 
         {/* Personalized Insights */}
         {insights.length > 0 && (
-          <Card variant="elevated" padding="lg" style={{ marginBottom: scaling.verticalScale(20) }}>
+          <MotiView
+            from={{ opacity: 0, translateY: 20 }}
+            animate={{ opacity: 1, translateY: 0 }}
+            transition={{ type: 'timing', duration: 500, delay: 500 }}
+          >
+            <PremiumCard variant="default" style={{ marginBottom: rvs(20) }}>
             <View style={styles.sectionHeader}>
               <Award size={24} color={theme.colors.primary} />
               <Text style={[styles.chartTitle, { color: theme.colors.text }]}>Personalized Insights</Text>
@@ -1135,13 +1255,15 @@ export default function ProgressScreen({ navigation }: any) {
                 )}
               </View>
             ))}
-          </Card>
+            </PremiumCard>
+          </MotiView>
         )}
 
         {/* Photo Comparison */}
         {renderPhotoComparison()}
       </View>
     </ScrollView>
+    </View>
   );
 }
 

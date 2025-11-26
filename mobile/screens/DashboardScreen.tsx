@@ -4,11 +4,8 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
-  ActivityIndicator,
   RefreshControl,
-  Animated,
-  Platform
+  Platform,
 } from 'react-native';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
@@ -18,9 +15,13 @@ import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
 import { useResponsive } from '../utils/useResponsive';
 import { responsiveBorderRadius } from '../utils/responsiveStyles';
-import { Card } from '../components/ui/Card';
 import { Skeleton } from '../components/ui/Skeleton';
-import { Badge } from '../components/ui/Badge';
+import { PremiumCard } from '../components/ui/PremiumCard';
+import { HapticButton } from '../components/ui/HapticButton';
+import { AnimatedText } from '../components/ui/AnimatedText';
+import { GlassView } from '../components/ui/GlassView';
+import { MotiView } from 'moti';
+import Svg, { Circle } from 'react-native-svg';
 
 export default function DashboardScreen({ navigation }: any) {
   const { user } = useAuth();
@@ -37,10 +38,6 @@ export default function DashboardScreen({ navigation }: any) {
   const [refreshing, setRefreshing] = useState(false);
   const [userName, setUserName] = useState('');
 
-  // Animation values
-  const fadeAnim = useState(new Animated.Value(0))[0];
-  const slideAnim = useState(new Animated.Value(scaling.verticalScale(20)))[0];
-
   useEffect(() => {
     if (user) {
       loadData();
@@ -51,17 +48,13 @@ export default function DashboardScreen({ navigation }: any) {
     if (!user) return;
 
     try {
-      // Load profile for name
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('name')
         .eq('id', user.id)
         .single();
       
-      if (profileError) {
-        console.error('Error loading profile:', profileError);
-        // Don't show error to user, just use default name
-      } else if (profile?.name) {
+      if (profile?.name) {
         setUserName(profile.name);
       }
 
@@ -92,20 +85,6 @@ export default function DashboardScreen({ navigation }: any) {
         activeRoutines: routines?.length || 0,
       });
 
-      // Start animations after data loads
-      Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 600,
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-        Animated.timing(slideAnim, {
-          toValue: 0,
-          duration: 600,
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-      ]).start();
-
     } catch (error) {
       handleError(error, 'loadStats');
     } finally {
@@ -119,15 +98,15 @@ export default function DashboardScreen({ navigation }: any) {
     loadData();
   };
 
-  const getScoreColor = (score: number) => {
-    if (score >= 70) return theme.colors.success;
-    if (score >= 50) return theme.colors.accent;
-    return theme.colors.notification;
-  };
-
   const cardWidth = useMemo(() => (dimensions.width - scaling.scale(52)) / 2, [dimensions.width, scaling]);
+  
+  // Circular Progress Props
+  const radius = scaling.moderateScale(50);
+  const strokeWidth = 10;
+  const circumference = 2 * Math.PI * radius;
+  const progress = stats.latestScore / 100;
+  const strokeDashoffset = circumference - progress * circumference;
 
-  // Create reactive styles
   const styles = useMemo(() => {
     const rs = scaling.scale;
     const rvs = scaling.verticalScale;
@@ -137,309 +116,301 @@ export default function DashboardScreen({ navigation }: any) {
       container: {
         flex: 1,
       },
-      content: {
-        padding: rs(20),
-        paddingTop: rvs(20),
+      headerContainer: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: 100,
       },
-      header: {
-        marginBottom: rvs(24),
+      headerContent: {
+        paddingHorizontal: rs(20),
+        paddingBottom: rvs(16),
+        paddingTop: insets.top + rvs(12),
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+      },
+      scrollContent: {
+        padding: rs(20),
+        paddingTop: insets.top + rvs(80),
+        paddingBottom: insets.bottom + rvs(20),
       },
       greeting: {
-        fontSize: rms(28),
+        fontSize: rms(24),
         fontWeight: '800',
-        marginBottom: rvs(4),
+        fontFamily: 'PlusJakartaSans_800ExtraBold',
       },
       subtitle: {
-        fontSize: rms(16),
+        fontSize: rms(14),
+        fontFamily: 'PlusJakartaSans_500Medium',
+      },
+      mainCard: {
+        marginBottom: rvs(20),
+      },
+      mainCardContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+      },
+      scoreContainer: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: radius * 2 + strokeWidth * 2,
+        height: radius * 2 + strokeWidth * 2,
+      },
+      absoluteCenter: {
+        position: 'absolute',
+        justifyContent: 'center',
+        alignItems: 'center',
+      },
+      scoreText: {
+        fontSize: rms(32),
+        fontWeight: '800',
+        fontFamily: 'PlusJakartaSans_800ExtraBold',
+        color: '#FFFFFF',
+      },
+      scoreLabel: {
+        fontSize: rms(12),
+        color: 'rgba(255,255,255,0.8)',
+        fontFamily: 'PlusJakartaSans_600SemiBold',
+        marginTop: -4,
       },
       statsGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
         justifyContent: 'space-between',
-        marginBottom: rvs(32),
+        marginBottom: rvs(24),
         gap: rs(12),
-      },
-      statCard: {
-        width: (dimensions.width - scaling.scale(52)) / 2,
-        borderRadius: responsiveBorderRadius(20),
-        padding: rs(20),
-        ...(Platform.OS === 'web' ? {
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
-        } : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: rvs(4) },
-          shadowOpacity: 0.08,
-          shadowRadius: rvs(12),
-          elevation: 4,
-        }),
-        marginBottom: rvs(4),
-        borderWidth: 1,
-      },
-      mainCard: {
-        width: '100%',
-        padding: rs(28),
-        marginBottom: rvs(4),
-      },
-      statHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: rvs(8),
-      },
-      mainCardLabel: {
-        fontSize: rms(14),
-        color: 'rgba(255,255,255,0.8)',
-        fontWeight: '600',
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
-      },
-      mainCardValue: {
-        fontSize: rms(48),
-        fontWeight: '800',
-        color: '#fff',
-        marginBottom: rvs(4),
-      },
-      scoreIndicator: {
-        backgroundColor: 'rgba(255,255,255,0.2)',
-        alignSelf: 'flex-start',
-        paddingHorizontal: rs(12),
-        paddingVertical: rvs(4),
-        borderRadius: responsiveBorderRadius(12),
-      },
-      scoreIndicatorText: {
-        color: '#fff',
-        fontSize: rms(12),
-        fontWeight: '600',
-      },
-      iconContainer: {
-        width: rs(48),
-        height: rvs(48),
-        borderRadius: responsiveBorderRadius(14),
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginBottom: rvs(12),
-      },
-      statValue: {
-        fontSize: rms(24),
-        fontWeight: '700',
-        marginBottom: rvs(4),
-      },
-      statLabel: {
-        fontSize: rms(13),
-        fontWeight: '500',
-      },
-      actions: {
-        marginTop: rvs(8),
       },
       sectionTitle: {
         fontSize: rms(18),
         fontWeight: '700',
+        fontFamily: 'PlusJakartaSans_700Bold',
         marginBottom: rvs(16),
       },
-      actionButton: {
-        borderRadius: responsiveBorderRadius(20),
-        padding: rvs(24),
-        flexDirection: 'row',
+      actionRow: {
+        gap: rvs(12),
+      },
+      iconBox: {
+        width: rs(40),
+        height: rs(40),
+        borderRadius: responsiveBorderRadius(12),
         alignItems: 'center',
-        marginBottom: rvs(16),
-        borderWidth: 1,
-        ...(Platform.OS === 'web' ? {
-          boxShadow: '0 6px 16px rgba(0, 0, 0, 0.12)',
-        } : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: rvs(6) },
-          shadowOpacity: 0.12,
-          shadowRadius: rvs(16),
-          elevation: 6,
-        }),
-      },
-      primaryAction: {
-      },
-      actionIconPrimary: {
-        width: rs(56),
-        height: rvs(56),
-        borderRadius: responsiveBorderRadius(16),
-        backgroundColor: 'rgba(255,255,255,0.15)',
         justifyContent: 'center',
-        alignItems: 'center',
-        marginRight: rs(20),
+        marginBottom: rvs(8),
       },
-      actionInfo: {
-        flex: 1,
-      },
-      actionButtonTextPrimary: {
-        color: '#fff',
-        fontSize: rms(18),
+      statValue: {
+        fontSize: rms(24),
         fontWeight: '700',
+        fontFamily: 'PlusJakartaSans_700Bold',
       },
-      actionButtonSubtextPrimary: {
-        color: 'rgba(255,255,255,0.6)',
-        fontSize: rms(14),
-        marginTop: rvs(2),
-      },
-      secondaryActionsRow: {
-        flexDirection: 'row',
-        gap: rs(12),
-      },
-      secondaryActionCard: {
-        flex: 1,
-        borderRadius: responsiveBorderRadius(20),
-        padding: rvs(24),
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        ...(Platform.OS === 'web' ? {
-          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-        } : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: rvs(2) },
-          shadowOpacity: 0.06,
-          shadowRadius: rvs(8),
-          elevation: 3,
-        }),
-      },
-      secondaryActionText: {
-        fontSize: rms(14),
-        fontWeight: '600',
-        marginTop: rvs(8),
-      },
-      skeletonHeader: {
-        paddingHorizontal: rs(20),
-        marginBottom: rvs(30),
-      },
-      skeletonGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        paddingHorizontal: rs(20),
-        gap: rs(12),
+      statLabel: {
+        fontSize: rms(12),
+        fontFamily: 'PlusJakartaSans_500Medium',
+        marginTop: 2,
       },
     });
-  }, [scaling, dimensions.width, dimensions.height]);
+  }, [scaling, theme, insets, dimensions, radius, strokeWidth]);
 
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-        <View style={[styles.content, { paddingTop: insets.top }]}>
-          <View style={styles.skeletonHeader}>
-            <Skeleton width={200} height={32} style={{ marginBottom: 8 }} />
-            <Skeleton width={150} height={20} />
-          </View>
-          <View style={styles.skeletonGrid}>
-            <Skeleton width={cardWidth} height={scaling.verticalScale(180)} borderRadius={responsiveBorderRadius(20)} />
-            <Skeleton width={cardWidth} height={scaling.verticalScale(120)} borderRadius={responsiveBorderRadius(20)} />
-            <Skeleton width={cardWidth} height={scaling.verticalScale(120)} borderRadius={responsiveBorderRadius(20)} />
-            <Skeleton width={cardWidth} height={scaling.verticalScale(120)} borderRadius={responsiveBorderRadius(20)} />
-          </View>
+        <View style={[styles.scrollContent, { paddingTop: insets.top + 20 }]}>
+           <Skeleton width={200} height={32} style={{ marginBottom: 8 }} />
+           <Skeleton width={150} height={20} style={{ marginBottom: 30 }} />
+           <Skeleton width="100%" height={180} borderRadius={20} style={{ marginBottom: 20 }} />
+           <View style={styles.statsGrid}>
+             <Skeleton width={cardWidth} height={120} borderRadius={20} />
+             <Skeleton width={cardWidth} height={120} borderRadius={20} />
+           </View>
         </View>
       </View>
     );
   }
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: theme.colors.background }]}
-      contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + scaling.verticalScale(20) }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />}
-    >
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <Text style={[styles.greeting, { color: theme.colors.text }]}>Hello{userName ? `, ${userName}` : ''} 👋</Text>
-          <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>Track your oral hygiene journey</Text>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      <GlassView 
+        intensity={Platform.OS === 'ios' ? 80 : 0} 
+        style={styles.headerContainer}
+      >
+        <View style={styles.headerContent}>
+          <View>
+            <Text style={[styles.greeting, { color: theme.colors.text }]}>
+              Hello{userName ? `, ${userName}` : ''} 👋
+            </Text>
+            <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
+              Track your oral hygiene journey
+            </Text>
+          </View>
         </View>
+      </GlassView>
 
-        <Animated.View 
-          style={[
-            styles.statsGrid, 
-            { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }
-          ]}
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />}
+        showsVerticalScrollIndicator={false}
+      >
+        <PremiumCard
+          gradientColors={theme.gradients.primary}
+          style={styles.mainCard}
+          delay={100}
+          variant="default"
         >
-          <View style={[styles.statCard, styles.mainCard, { backgroundColor: theme.colors.primary, borderColor: theme.colors.primaryDark }]}>
-            <View style={styles.statHeader}>
-              <Text style={styles.mainCardLabel}>Latest Score</Text>
-              <View style={{ backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: responsiveBorderRadius(8), padding: 6 }}>
-                <Award size={20} color="#fff" />
+          <View style={styles.mainCardContent}>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                <Award size={20} color="#fff" style={{ marginRight: 8, opacity: 0.9 }} />
+                <Text style={{ color: 'rgba(255,255,255,0.9)', fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 }}>
+                  LATEST SCORE
+                </Text>
+              </View>
+              <Text style={{ color: '#fff', fontSize: 16, fontFamily: 'PlusJakartaSans_500Medium', opacity: 0.9, marginBottom: 16 }}>
+                {stats.latestScore >= 70 ? 'Excellent work! ✨' : stats.latestScore >= 50 ? 'Good progress! 👍' : 'Needs attention 💪'}
+              </Text>
+              <HapticButton
+                title="Details"
+                variant="ghost"
+                size="sm"
+                onPress={() => navigation.navigate('Analyses')}
+                textStyle={{ color: '#fff', textDecorationLine: 'underline' }}
+                style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }}
+              />
+            </View>
+
+            <View style={styles.scoreContainer}>
+              <Svg height={radius * 2 + strokeWidth * 2} width={radius * 2 + strokeWidth * 2}>
+                <Circle
+                  cx={radius + strokeWidth}
+                  cy={radius + strokeWidth}
+                  r={radius}
+                  stroke="rgba(255,255,255,0.2)"
+                  strokeWidth={strokeWidth}
+                  fill="transparent"
+                />
+                <Circle
+                  cx={radius + strokeWidth}
+                  cy={radius + strokeWidth}
+                  r={radius}
+                  stroke="#FFFFFF"
+                  strokeWidth={strokeWidth}
+                  fill="transparent"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={strokeDashoffset}
+                  strokeLinecap="round"
+                  rotation="-90"
+                  origin={`${radius + strokeWidth}, ${radius + strokeWidth}`}
+                />
+              </Svg>
+              <View style={styles.absoluteCenter}>
+                <AnimatedText 
+                  value={stats.latestScore} 
+                  style={styles.scoreText} 
+                />
+                <Text style={styles.scoreLabel}>/100</Text>
               </View>
             </View>
-            <Text style={styles.mainCardValue}>{stats.latestScore}</Text>
-            <View style={styles.scoreIndicator}>
-              <Text style={styles.scoreIndicatorText}>
-                {stats.latestScore >= 70 ? '✨ Excellent' : stats.latestScore >= 50 ? '👍 Good' : '💪 Needs Work'}
-              </Text>
-            </View>
           </View>
+        </PremiumCard>
 
-          <View style={[styles.statCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
-            <View style={[styles.iconContainer, { backgroundColor: theme.colors.successLight }]}>
-              <BarChart3 size={24} color={theme.colors.success} />
+        <View style={styles.statsGrid}>
+          <PremiumCard
+            style={{ width: cardWidth }}
+            delay={200}
+            variant="default"
+            activeScale={0.98}
+          >
+            <View style={[styles.iconBox, { backgroundColor: theme.colors.successLight }]}>
+              <BarChart3 size={20} color={theme.colors.success} />
             </View>
-            <Text style={[styles.statValue, { color: theme.colors.text }]}>{stats.totalAnalyses}</Text>
-            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Total Analyses</Text>
-          </View>
+            <AnimatedText 
+              value={stats.totalAnalyses} 
+              style={[styles.statValue, { color: theme.colors.text }]} 
+            />
+            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
+              Analyses
+            </Text>
+          </PremiumCard>
 
-          <View style={[styles.statCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
-            <View style={[styles.iconContainer, { backgroundColor: theme.colors.primaryLight + '20' }]}>
-              <TrendingUp size={24} color={theme.colors.primary} />
+          <PremiumCard
+            style={{ width: cardWidth }}
+            delay={300}
+            variant="default"
+            activeScale={0.98}
+          >
+            <View style={[styles.iconBox, { backgroundColor: theme.colors.primaryLight + '20' }]}>
+              <TrendingUp size={20} color={theme.colors.primary} />
             </View>
-            <Text style={[styles.statValue, { color: theme.colors.text }]}>{stats.averageScore}</Text>
-            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Average Score</Text>
-          </View>
+            <AnimatedText 
+              value={stats.averageScore} 
+              style={[styles.statValue, { color: theme.colors.text }]} 
+            />
+            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
+              Avg. Score
+            </Text>
+          </PremiumCard>
 
-          <View style={[styles.statCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
-            <View style={[styles.iconContainer, { backgroundColor: theme.colors.accentLight }]}>
-              <Calendar size={24} color={theme.colors.accent} />
+          <PremiumCard
+            style={{ width: cardWidth }}
+            delay={400}
+            variant="default"
+            activeScale={0.98}
+          >
+            <View style={[styles.iconBox, { backgroundColor: theme.colors.accentLight }]}>
+              <Calendar size={20} color={theme.colors.accent} />
             </View>
-            <Text style={[styles.statValue, { color: theme.colors.text }]}>{stats.activeRoutines}</Text>
-            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Active Routines</Text>
-          </View>
-        </Animated.View>
+            <AnimatedText 
+              value={stats.activeRoutines} 
+              style={[styles.statValue, { color: theme.colors.text }]} 
+            />
+            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
+              Routines
+            </Text>
+          </PremiumCard>
+        </View>
 
-        <View style={styles.actions}>
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ delay: 500, type: 'timing', duration: 500 }}
+        >
           <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Quick Actions</Text>
           
-          <TouchableOpacity
-            style={[styles.actionButton, styles.primaryAction, { backgroundColor: theme.colors.primary, borderColor: theme.colors.primaryDark }]}
-            onPress={() => navigation.navigate('Camera')}
-            activeOpacity={0.85}
-          >
-            <View style={styles.actionIconPrimary}>
-              <Camera size={28} color="#fff" />
+          <View style={styles.actionRow}>
+            <HapticButton
+              title="New Analysis"
+              icon={<Camera size={20} color="#fff" />}
+              onPress={() => navigation.navigate('Camera')}
+              size="lg"
+              variant="primary"
+              gradientColors={theme.gradients.primary}
+              style={{ width: '100%' }}
+            />
+            
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <HapticButton
+                title="History"
+                icon={<BarChart3 size={18} color={theme.colors.text} />}
+                onPress={() => navigation.navigate('Analyses')}
+                variant="secondary"
+                size="md"
+                style={{ flex: 1 }}
+              />
+              <HapticButton
+                title="Routines"
+                icon={<Calendar size={18} color={theme.colors.text} />}
+                onPress={() => navigation.navigate('Routines')}
+                variant="secondary"
+                size="md"
+                style={{ flex: 1 }}
+              />
             </View>
-            <View style={styles.actionInfo}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={styles.actionButtonTextPrimary}>New Analysis</Text>
-                <Sparkles size={16} color="#fff" style={{ opacity: 0.8 }} />
-              </View>
-              <Text style={styles.actionButtonSubtextPrimary}>Take a photo to get your score</Text>
-            </View>
-          </TouchableOpacity>
-
-          <View style={styles.secondaryActionsRow}>
-            <TouchableOpacity
-              style={[styles.secondaryActionCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
-              onPress={() => navigation.navigate('Analyses')}
-              activeOpacity={0.8}
-            >
-              <View style={{ backgroundColor: theme.colors.primaryLight + '15', borderRadius: responsiveBorderRadius(12), padding: 12, marginBottom: 8 }}>
-                <BarChart3 size={24} color={theme.colors.primary} />
-              </View>
-              <Text style={[styles.secondaryActionText, { color: theme.colors.text }]}>History</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.secondaryActionCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
-              onPress={() => navigation.navigate('Routines')}
-              activeOpacity={0.8}
-            >
-              <View style={{ backgroundColor: theme.colors.accentLight, borderRadius: responsiveBorderRadius(12), padding: 12, marginBottom: 8 }}>
-                <Calendar size={24} color={theme.colors.accent} />
-              </View>
-              <Text style={[styles.secondaryActionText, { color: theme.colors.text }]}>Routines</Text>
-            </TouchableOpacity>
           </View>
-        </View>
-      </View>
-    </ScrollView>
+        </MotiView>
+
+      </ScrollView>
+    </View>
   );
 }
-
-

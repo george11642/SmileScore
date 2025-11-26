@@ -2,21 +2,34 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, Alert, Linking, ActivityIndicator } from 'react-native';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
-import { Trophy, FileText, ShoppingBag, BookOpen, Bell, Settings, BarChart3, Users } from 'lucide-react-native';
+import { Trophy, FileText, ShoppingBag, BookOpen, Bell, Settings, BarChart3, Users, LogOut } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
 import { useResponsive } from '../utils/useResponsive';
 import { responsiveBorderRadius } from '../utils/responsiveStyles';
 import { getApiUrl } from '../lib/utils/apiUrl';
+import { PremiumCard } from '../components/ui/PremiumCard';
+import { HapticButton } from '../components/ui/HapticButton';
+import { GlassView } from '../components/ui/GlassView';
+import { Badge } from '../components/ui/Badge';
+import { LinearGradient } from 'expo-linear-gradient';
+import { MotiView } from 'moti';
+import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 
 export default function ProfileScreen({ navigation }: any) {
   const { user, signOut } = useAuth();
   const colorScheme = useColorScheme();
-  const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
+  const isDark = colorScheme === 'dark';
+  const theme = isDark ? DarkTheme : LightTheme;
   const { scaling, insets } = useResponsive();
   const [hasSubscription, setHasSubscription] = useState<boolean | null>(null);
   const [managingSubscription, setManagingSubscription] = useState(false);
   const [checkingSubscription, setCheckingSubscription] = useState(true);
+
+  // Guard against undefined scaling during initial render
+  if (!scaling) {
+    return null;
+  }
 
   useEffect(() => {
     if (user) {
@@ -199,17 +212,17 @@ export default function ProfileScreen({ navigation }: any) {
   };
 
   const menuItems = [
-    { icon: Trophy, label: 'Achievements', screen: 'Achievements', color: '#f59e0b' },
-    { icon: FileText, label: 'Dentist Integration', screen: 'Dentist', color: '#667eea' },
-    { icon: ShoppingBag, label: 'Product Recommendations', screen: 'Products', color: '#764ba2' },
-    { icon: BookOpen, label: 'Educational Content', screen: 'Learn', color: '#10b981' },
-    { icon: Bell, label: 'Notification Settings', screen: 'NotificationSettings', color: '#ef4444' },
+    { icon: Trophy, label: 'Achievements', screen: 'Achievements', color: '#f59e0b', gradient: ['#f59e0b', '#d97706'] },
+    { icon: FileText, label: 'Dentist Integration', screen: 'Dentist', color: '#667eea', gradient: theme.gradients.primary },
+    { icon: ShoppingBag, label: 'Product Recommendations', screen: 'Products', color: '#764ba2', gradient: ['#764ba2', '#5b21b6'] },
+    { icon: BookOpen, label: 'Educational Content', screen: 'Learn', color: '#10b981', gradient: theme.gradients.success },
+    { icon: Bell, label: 'Notification Settings', screen: 'NotificationSettings', color: '#ef4444', gradient: ['#ef4444', '#dc2626'] },
   ];
 
   // Additional menu items that may need conditional rendering
   const additionalMenuItems = [
-    { icon: BarChart3, label: 'Progress & Analytics', screen: 'Progress', color: '#667eea' },
-    { icon: Users, label: 'Affiliate Dashboard', screen: 'AffiliateDashboard', color: '#764ba2' },
+    { icon: BarChart3, label: 'Progress & Analytics', screen: 'Progress', color: '#667eea', gradient: theme.gradients.primary },
+    { icon: Users, label: 'Affiliate Dashboard', screen: 'AffiliateDashboard', color: '#764ba2', gradient: ['#764ba2', '#5b21b6'] },
   ];
 
   const styles = useMemo(() => {
@@ -256,9 +269,6 @@ export default function ProfileScreen({ navigation }: any) {
       menuItem: {
         flexDirection: 'row',
         alignItems: 'center',
-        borderRadius: responsiveBorderRadius(12),
-        padding: rs(16),
-        marginBottom: rvs(12),
       },
       menuIconContainer: {
         width: rs(40),
@@ -290,79 +300,230 @@ export default function ProfileScreen({ navigation }: any) {
     });
   }, [scaling, insets.bottom]);
 
+  const iconScale = useSharedValue(1);
+  
+  const handleIconPress = () => {
+    iconScale.value = withSpring(1.2, { damping: 10 }, () => {
+      iconScale.value = withSpring(1, { damping: 10 });
+    });
+  };
+
+  const iconAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: iconScale.value }],
+  }));
+
   return (
     <ScrollView 
       style={[styles.container, { backgroundColor: theme.colors.background }]}
       contentContainerStyle={{ paddingTop: insets.top }}
+      showsVerticalScrollIndicator={false}
     >
-      <View style={styles.content}>
-        <Text style={[styles.title, { color: theme.colors.text }]}>Profile</Text>
-
-        <View style={[styles.section, { backgroundColor: theme.colors.card }]}>
-          <Text style={[styles.label, { color: theme.colors.textSecondary }]}>Email</Text>
-          <Text style={[styles.value, { color: theme.colors.text }]}>{user?.email}</Text>
-        </View>
-
-        <View style={styles.menuSection}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Features</Text>
-          {menuItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <TouchableOpacity
-                key={item.screen}
-                style={[styles.menuItem, { backgroundColor: theme.colors.card }]}
-                onPress={() => navigation.navigate(item.screen)}
-              >
-                <View style={[styles.menuIconContainer, { backgroundColor: item.color + '20' }]}>
-                  <Icon size={24} color={item.color} />
-                </View>
-                <Text style={[styles.menuLabel, { color: theme.colors.text }]}>{item.label}</Text>
-              </TouchableOpacity>
-            );
-          })}
-          <TouchableOpacity
-            style={[styles.menuItem, { backgroundColor: theme.colors.card }]}
-            onPress={handleSubscriptionPress}
-            disabled={managingSubscription || checkingSubscription}
+      {/* Glass Header with Gradient Overlay */}
+      <View style={{ position: 'relative' }}>
+        <LinearGradient
+          colors={isDark ? ['rgba(102, 126, 234, 0.1)', 'rgba(118, 75, 162, 0.05)'] : ['rgba(102, 126, 234, 0.08)', 'rgba(118, 75, 162, 0.04)']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            borderBottomWidth: 1,
+            borderBottomColor: theme.colors.border + '40',
+          }}
+        />
+        <GlassView
+          intensity={isDark ? 20 : 15}
+          style={{
+            paddingTop: insets.top + 20,
+            paddingBottom: 20,
+            paddingHorizontal: scaling.scale(20),
+            borderBottomWidth: 0,
+          }}
+        >
+          <MotiView
+            from={{ opacity: 0, translateY: -10 }}
+            animate={{ opacity: 1, translateY: 0 }}
+            transition={{ type: 'timing', duration: 500 }}
           >
-            <View style={[styles.menuIconContainer, { backgroundColor: '#64748b20' }]}>
-              {(managingSubscription || checkingSubscription) ? (
-                <ActivityIndicator size="small" color="#64748b" />
-              ) : (
-                <Settings size={24} color="#64748b" />
+            <Text style={[styles.title, { color: theme.colors.text }]}>Profile</Text>
+          </MotiView>
+        </GlassView>
+      </View>
+
+      <View style={styles.content}>
+        {/* Email Card */}
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500, delay: 100 }}
+        >
+          <PremiumCard
+            gradientColors={theme.gradients.primary}
+            style={{ marginBottom: scaling.verticalScale(24) }}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.label, { color: isDark ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.9)' }]}>Email</Text>
+                <Text style={[styles.value, { color: '#ffffff', marginTop: scaling.verticalScale(4) }]}>{user?.email}</Text>
+              </View>
+              {hasSubscription !== null && (
+                <Badge 
+                  variant={hasSubscription ? 'success' : 'warning'} 
+                  size="sm"
+                  style={{ marginLeft: scaling.scale(12) }}
+                >
+                  {hasSubscription ? 'Active' : 'Inactive'}
+                </Badge>
               )}
             </View>
-            <Text style={[styles.menuLabel, { color: theme.colors.text }]}>
-              {checkingSubscription 
-                ? 'Checking...' 
-                : hasSubscription 
-                  ? 'Manage Subscription' 
-                  : 'Subscription'}
-            </Text>
-          </TouchableOpacity>
-          {additionalMenuItems.map((item) => {
+          </PremiumCard>
+        </MotiView>
+
+        <View style={styles.menuSection}>
+          <MotiView
+            from={{ opacity: 0, translateY: 10 }}
+            animate={{ opacity: 1, translateY: 0 }}
+            transition={{ type: 'timing', duration: 500, delay: 200 }}
+          >
+            <LinearGradient
+              colors={theme.gradients.primary}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{
+                paddingHorizontal: scaling.scale(16),
+                paddingVertical: scaling.verticalScale(12),
+                borderRadius: responsiveBorderRadius(12),
+                marginBottom: scaling.verticalScale(16),
+              }}
+            >
+              <Text style={[styles.sectionTitle, { color: '#ffffff', fontWeight: '700' }]}>Features</Text>
+            </LinearGradient>
+          </MotiView>
+          {menuItems.map((item, index) => {
             const Icon = item.icon;
             return (
-              <TouchableOpacity
+              <MotiView
                 key={item.screen}
-                style={[styles.menuItem, { backgroundColor: theme.colors.card }]}
-                onPress={() => navigation.navigate(item.screen)}
+                from={{ opacity: 0, translateX: -20 }}
+                animate={{ opacity: 1, translateX: 0 }}
+                transition={{ type: 'timing', duration: 400, delay: 300 + index * 50 }}
               >
-                <View style={[styles.menuIconContainer, { backgroundColor: item.color + '20' }]}>
-                  <Icon size={24} color={item.color} />
-                </View>
-                <Text style={[styles.menuLabel, { color: theme.colors.text }]}>{item.label}</Text>
-              </TouchableOpacity>
+                <PremiumCard
+                  onPress={() => {
+                    handleIconPress();
+                    navigation.navigate(item.screen);
+                  }}
+                  delay={index * 50}
+                  gradientColors={isDark ? [theme.colors.card, theme.colors.cardSecondary] : undefined}
+                  style={{ marginBottom: scaling.verticalScale(12) }}
+                >
+                  <View style={styles.menuItem}>
+                    <LinearGradient
+                      colors={item.gradient}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={[styles.menuIconContainer, { overflow: 'hidden' }]}
+                    >
+                      <Animated.View style={[{ flex: 1, justifyContent: 'center', alignItems: 'center' }, iconAnimatedStyle]}>
+                        <Icon size={24} color="#ffffff" />
+                      </Animated.View>
+                    </LinearGradient>
+                    <Text style={[styles.menuLabel, { color: theme.colors.text }]}>{item.label}</Text>
+                  </View>
+                </PremiumCard>
+              </MotiView>
+            );
+          })}
+          <MotiView
+            from={{ opacity: 0, translateX: -20 }}
+            animate={{ opacity: 1, translateX: 0 }}
+            transition={{ type: 'timing', duration: 400, delay: 300 + menuItems.length * 50 }}
+          >
+            <PremiumCard
+              onPress={handleSubscriptionPress}
+              disabled={managingSubscription || checkingSubscription}
+              delay={menuItems.length * 50}
+              gradientColors={isDark ? [theme.colors.card, theme.colors.cardSecondary] : undefined}
+              style={{ marginBottom: scaling.verticalScale(12) }}
+            >
+              <View style={styles.menuItem}>
+                <LinearGradient
+                  colors={hasSubscription ? theme.gradients.success : ['#f59e0b', '#d97706']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={[styles.menuIconContainer, { overflow: 'hidden' }]}
+                >
+                  {(managingSubscription || checkingSubscription) ? (
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  ) : (
+                    <Settings size={24} color="#ffffff" />
+                  )}
+                </LinearGradient>
+                <Text style={[styles.menuLabel, { color: theme.colors.text }]}>
+                  {checkingSubscription 
+                    ? 'Checking...' 
+                    : hasSubscription 
+                      ? 'Manage Subscription' 
+                      : 'Subscription'}
+                </Text>
+              </View>
+            </PremiumCard>
+          </MotiView>
+          {additionalMenuItems.map((item, index) => {
+            const Icon = item.icon;
+            return (
+              <MotiView
+                key={item.screen}
+                from={{ opacity: 0, translateX: -20 }}
+                animate={{ opacity: 1, translateX: 0 }}
+                transition={{ type: 'timing', duration: 400, delay: 400 + (menuItems.length + index) * 50 }}
+              >
+                <PremiumCard
+                  onPress={() => {
+                    handleIconPress();
+                    navigation.navigate(item.screen);
+                  }}
+                  delay={(menuItems.length + index) * 50}
+                  gradientColors={isDark ? [theme.colors.card, theme.colors.cardSecondary] : undefined}
+                  style={{ marginBottom: scaling.verticalScale(12) }}
+                >
+                  <View style={styles.menuItem}>
+                    <LinearGradient
+                      colors={item.gradient}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={[styles.menuIconContainer, { overflow: 'hidden' }]}
+                    >
+                      <Animated.View style={[{ flex: 1, justifyContent: 'center', alignItems: 'center' }, iconAnimatedStyle]}>
+                        <Icon size={24} color="#ffffff" />
+                      </Animated.View>
+                    </LinearGradient>
+                    <Text style={[styles.menuLabel, { color: theme.colors.text }]}>{item.label}</Text>
+                  </View>
+                </PremiumCard>
+              </MotiView>
             );
           })}
         </View>
 
-        <TouchableOpacity
-          style={[styles.button, styles.dangerButton, { backgroundColor: '#ef4444' }]}
-          onPress={handleSignOut}
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500, delay: 600 }}
         >
-          <Text style={styles.buttonText}>Sign Out</Text>
-        </TouchableOpacity>
+          <HapticButton
+            title="Sign Out"
+            onPress={handleSignOut}
+            variant="primary"
+            size="lg"
+            icon={<LogOut size={20} color="#fff" />}
+            gradientColors={['#ef4444', '#dc2626']}
+            style={styles.dangerButton}
+          />
+        </MotiView>
       </View>
     </ScrollView>
   );

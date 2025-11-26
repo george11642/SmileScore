@@ -22,16 +22,43 @@ import {
 import type { PurchasesOffering, PurchasesPackage } from 'react-native-purchases';
 import { useResponsive } from '../utils/useResponsive';
 import { responsiveBorderRadius } from '../utils/responsiveStyles';
+import { PremiumCard } from '../components/ui/PremiumCard';
+import { HapticButton } from '../components/ui/HapticButton';
+import { GlassView } from '../components/ui/GlassView';
+import { MotiView } from 'moti';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 
 export default function PricingScreen({ navigation }: any) {
   const { user } = useAuth();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
+  const isDark = colorScheme === 'dark';
   const { scaling, insets, dimensions } = useResponsive();
+  
+  const selectionScale = useSharedValue(1);
+  
+  const handlePeriodChange = (period: 'monthly' | 'yearly') => {
+    selectionScale.value = withSpring(1.02, { damping: 10 }, () => {
+      selectionScale.value = withSpring(1, { damping: 10 });
+    });
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setBillingPeriod(period);
+  };
+  
+  const selectionAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: selectionScale.value }],
+  }));
   const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>('yearly');
   const [loading, setLoading] = useState<string | null>(null);
   const [offerings, setOfferings] = useState<PurchasesOffering | null>(null);
   const [initialized, setInitialized] = useState(false);
+
+  // Guard against undefined scaling during initial render
+  if (!scaling) {
+    return null;
+  }
 
   // Create reactive styles that update on dimension changes
   const styles = useMemo(() => {
@@ -425,134 +452,135 @@ export default function PricingScreen({ navigation }: any) {
     <ScrollView 
       style={[styles.container, { backgroundColor: theme.colors.background }]}
       contentContainerStyle={{ paddingBottom: insets.bottom + scaling.verticalScale(24) }}
+      showsVerticalScrollIndicator={false}
     >
-      <View style={[styles.content, { paddingTop: insets.top + scaling.verticalScale(24) }]}>
-        <Text style={[styles.title, { color: theme.colors.text }]}>Choose Your Plan</Text>
+      {/* Glass Header */}
+      <GlassView
+        intensity={isDark ? 20 : 15}
+        style={{
+          paddingTop: insets.top + 20,
+          paddingBottom: 20,
+          paddingHorizontal: scaling.scale(20),
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.border + '40',
+        }}
+      >
+        <MotiView
+          from={{ opacity: 0, translateY: -10 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500 }}
+        >
+          <Text style={[styles.title, { color: theme.colors.text }]}>Choose Your Plan</Text>
+        </MotiView>
+      </GlassView>
+
+      <View style={[styles.content, { paddingTop: scaling.verticalScale(24) }]}>
 
         {/* Features List */}
-        <View style={styles.featuresList}>
-          <View style={styles.featureItem}>
-            <View style={[styles.featureIconContainer, { backgroundColor: theme.colors.primary + '15' }]}>
-              <Text style={[styles.featureIcon, { color: theme.colors.primary }]}>✓</Text>
-            </View>
-            <View style={styles.featureContent}>
-              <Text style={[styles.featureName, { color: theme.colors.text }]}>Unlimited AI analyses</Text>
-              <Text style={[styles.featureDescription, { color: theme.colors.textSecondary }]}>Get comprehensive oral hygiene insights</Text>
-            </View>
-          </View>
-          <View style={styles.featureItem}>
-            <View style={[styles.featureIconContainer, { backgroundColor: theme.colors.primary + '15' }]}>
-              <Text style={[styles.featureIcon, { color: theme.colors.primary }]}>✓</Text>
-            </View>
-            <View style={styles.featureContent}>
-              <Text style={[styles.featureName, { color: theme.colors.text }]}>Personalized routines</Text>
-              <Text style={[styles.featureDescription, { color: theme.colors.textSecondary }]}>AI-powered habit tracking and recommendations</Text>
-            </View>
-          </View>
-          <View style={styles.featureItem}>
-            <View style={[styles.featureIconContainer, { backgroundColor: theme.colors.primary + '15' }]}>
-              <Text style={[styles.featureIcon, { color: theme.colors.primary }]}>✓</Text>
-            </View>
-            <View style={styles.featureContent}>
-              <Text style={[styles.featureName, { color: theme.colors.text }]}>Progress analytics</Text>
-              <Text style={[styles.featureDescription, { color: theme.colors.textSecondary }]}>Track your improvement over time</Text>
-            </View>
-          </View>
-          <View style={styles.featureItem}>
-            <View style={[styles.featureIconContainer, { backgroundColor: theme.colors.primary + '15' }]}>
-              <Text style={[styles.featureIcon, { color: theme.colors.primary }]}>✓</Text>
-            </View>
-            <View style={styles.featureContent}>
-              <Text style={[styles.featureName, { color: theme.colors.text }]}>Priority support</Text>
-              <Text style={[styles.featureDescription, { color: theme.colors.textSecondary }]}>Get help when you need it</Text>
-            </View>
-          </View>
-        </View>
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500, delay: 100 }}
+          style={styles.featuresList}
+        >
+          {[
+            { name: 'Unlimited AI analyses', desc: 'Get comprehensive oral hygiene insights' },
+            { name: 'Personalized routines', desc: 'AI-powered habit tracking and recommendations' },
+            { name: 'Progress analytics', desc: 'Track your improvement over time' },
+            { name: 'Priority support', desc: 'Get help when you need it' },
+          ].map((feature, index) => (
+            <MotiView
+              key={feature.name}
+              from={{ opacity: 0, translateX: -20 }}
+              animate={{ opacity: 1, translateX: 0 }}
+              transition={{ type: 'timing', duration: 400, delay: 200 + index * 50 }}
+            >
+              <View style={styles.featureItem}>
+                <View style={[styles.featureIconContainer, { backgroundColor: theme.colors.primary + '15' }]}>
+                  <Text style={[styles.featureIcon, { color: theme.colors.primary }]}>✓</Text>
+                </View>
+                <View style={styles.featureContent}>
+                  <Text style={[styles.featureName, { color: theme.colors.text }]}>{feature.name}</Text>
+                  <Text style={[styles.featureDescription, { color: theme.colors.textSecondary }]}>{feature.desc}</Text>
+                </View>
+              </View>
+            </MotiView>
+          ))}
+        </MotiView>
 
         {/* Pricing Options */}
-        <View style={styles.pricingOptions}>
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500, delay: 400 }}
+          style={styles.pricingOptions}
+        >
           {/* Annual Plan */}
-          <TouchableOpacity
-            style={[
-              styles.pricingOption,
-              { backgroundColor: theme.colors.card },
-              billingPeriod === 'yearly' && [
-                { borderColor: theme.colors.primary, borderWidth: scaling.scale(2.5) },
-                { backgroundColor: theme.colors.primary + '08' },
-              ],
-              billingPeriod !== 'yearly' && { borderColor: theme.colors.border || '#E0E0E0', borderWidth: scaling.scale(1.5) },
-            ]}
-            onPress={() => setBillingPeriod('yearly')}
-            activeOpacity={0.8}
-          >
-            <View style={styles.pricingOptionContent}>
-              <View style={styles.pricingOptionLeft}>
-                <Text style={[styles.pricingOptionLabel, { color: theme.colors.text }]}>Annual</Text>
-                <Text style={[styles.pricingOptionPrice, { color: theme.colors.text }]}>
-                  {getDisplayPrice('yearly')}/yr ({getMonthlyEquivalent()}/mo)
-                </Text>
+          <Animated.View style={selectionAnimatedStyle}>
+            <PremiumCard
+              onPress={() => handlePeriodChange('yearly')}
+              variant={billingPeriod === 'yearly' ? 'default' : 'outline'}
+              gradientColors={billingPeriod === 'yearly' ? theme.gradients.primary : undefined}
+              style={[
+                styles.pricingOption,
+                billingPeriod === 'yearly' && { borderWidth: 2.5, borderColor: theme.colors.primary },
+              ]}
+            >
+              <View style={styles.pricingOptionContent}>
+                <View style={styles.pricingOptionLeft}>
+                  <Text style={[styles.pricingOptionLabel, { color: billingPeriod === 'yearly' ? '#fff' : theme.colors.text }]}>Annual</Text>
+                  <Text style={[styles.pricingOptionPrice, { color: billingPeriod === 'yearly' ? '#fff' : theme.colors.text }]}>
+                    {getDisplayPrice('yearly')}/yr ({getMonthlyEquivalent()}/mo)
+                  </Text>
+                </View>
+                <View style={[styles.savingsBadge, { backgroundColor: billingPeriod === 'yearly' ? 'rgba(255,255,255,0.3)' : theme.colors.primary }]}>
+                  <Text style={styles.savingsText}>SAVE 19%</Text>
+                </View>
               </View>
-              <View style={[styles.savingsBadge, { backgroundColor: theme.colors.primary }]}>
-                <Text style={styles.savingsText}>SAVE 19%</Text>
-              </View>
-            </View>
-          </TouchableOpacity>
+            </PremiumCard>
+          </Animated.View>
 
           {/* Monthly Plan */}
-          <TouchableOpacity
-            style={[
-              styles.pricingOption,
-              { backgroundColor: theme.colors.card },
-              billingPeriod === 'monthly' && [
-                { borderColor: theme.colors.primary, borderWidth: scaling.scale(2.5) },
-                { backgroundColor: theme.colors.primary + '08' },
-              ],
-              billingPeriod !== 'monthly' && { borderColor: theme.colors.border || '#E0E0E0', borderWidth: scaling.scale(1.5) },
-            ]}
-            onPress={() => setBillingPeriod('monthly')}
-            activeOpacity={0.8}
-          >
-            <View style={styles.pricingOptionContent}>
-              <View style={styles.pricingOptionLeft}>
-                <Text style={[styles.pricingOptionLabel, { color: theme.colors.text }]}>Monthly</Text>
-                <Text style={[styles.pricingOptionPrice, { color: theme.colors.text }]}>
-                  {getDisplayPrice('monthly')}/mo
-                </Text>
+          <Animated.View style={selectionAnimatedStyle}>
+            <PremiumCard
+              onPress={() => handlePeriodChange('monthly')}
+              variant={billingPeriod === 'monthly' ? 'default' : 'outline'}
+              gradientColors={billingPeriod === 'monthly' ? theme.gradients.primary : undefined}
+              style={[
+                styles.pricingOption,
+                billingPeriod === 'monthly' && { borderWidth: 2.5, borderColor: theme.colors.primary },
+              ]}
+            >
+              <View style={styles.pricingOptionContent}>
+                <View style={styles.pricingOptionLeft}>
+                  <Text style={[styles.pricingOptionLabel, { color: billingPeriod === 'monthly' ? '#fff' : theme.colors.text }]}>Monthly</Text>
+                  <Text style={[styles.pricingOptionPrice, { color: billingPeriod === 'monthly' ? '#fff' : theme.colors.text }]}>
+                    {getDisplayPrice('monthly')}/mo
+                  </Text>
+                </View>
               </View>
-            </View>
-          </TouchableOpacity>
-        </View>
+            </PremiumCard>
+          </Animated.View>
+        </MotiView>
 
         {/* Continue Button */}
-        <TouchableOpacity
-          style={[
-            styles.subscribeButton,
-            { backgroundColor: theme.colors.primary },
-            Platform.OS !== 'web' && {
-              shadowColor: theme.colors.primary,
-              shadowOffset: { width: 0, height: scaling.verticalScale(6) },
-              shadowOpacity: 0.4,
-              shadowRadius: scaling.verticalScale(12),
-              elevation: 8,
-            },
-            Platform.OS === 'web' && {
-              boxShadow: `0 ${scaling.verticalScale(6)}px ${scaling.verticalScale(20)}px ${theme.colors.primary}66`,
-            },
-            (loading !== null || !initialized) && styles.buttonDisabled,
-          ]}
-          onPress={handleSubscribe}
-          disabled={loading !== null || !initialized}
-          activeOpacity={0.8}
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500, delay: 500 }}
         >
-          {loading === 'pro' ? (
-            <ActivityIndicator color="#fff" size="small" />
-          ) : (
-            <>
-              <Text style={styles.subscribeButtonText}>Continue</Text>
-              <Text style={styles.cancelText}>Cancel anytime</Text>
-            </>
-          )}
-        </TouchableOpacity>
+          <View>
+            <HapticButton
+              title="Continue"
+              onPress={handleSubscribe}
+              loading={loading === 'pro'}
+              disabled={loading !== null || !initialized}
+              size="lg"
+              style={styles.subscribeButton}
+            />
+            <Text style={[styles.cancelText, { textAlign: 'center', marginTop: scaling.verticalScale(8) }]}>Cancel anytime</Text>
+          </View>
+        </MotiView>
 
         {/* Footer Links */}
         <View style={styles.footerLinks}>

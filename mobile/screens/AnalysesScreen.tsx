@@ -4,11 +4,12 @@ import {
   Text,
   StyleSheet,
   FlatList,
-  TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
   Platform,
+  ScrollView,
 } from 'react-native';
+import Svg, { Path, Circle, Line, G, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
 import { handleError } from '../utils/errorHandler';
@@ -16,6 +17,12 @@ import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
 import { useResponsive } from '../utils/useResponsive';
 import { responsiveBorderRadius } from '../utils/responsiveStyles';
+import { PremiumCard } from '../components/ui/PremiumCard';
+import { HapticButton } from '../components/ui/HapticButton';
+import { GlassView } from '../components/ui/GlassView';
+import { MotiView } from 'moti';
+import { LinearGradient } from 'expo-linear-gradient';
+import { TrendingUp, TrendingDown, BarChart3, Award, Target } from 'lucide-react-native';
 
 type Analysis = {
   id: string;
@@ -70,6 +77,53 @@ export default function AnalysesScreen({ navigation }: any) {
     return theme.colors.notification;
   };
 
+  const getScoreGradient = (score: number): readonly string[] => {
+    if (score >= 70) return ['#10b981', '#059669'];
+    if (score >= 50) return ['#f59e0b', '#d97706'];
+    return ['#ef4444', '#dc2626'];
+  };
+
+  // Calculate stats
+  const stats = useMemo(() => {
+    if (analyses.length === 0) {
+      return {
+        total: 0,
+        average: 0,
+        best: 0,
+        improvement: 0,
+        hasImprovement: false,
+      };
+    }
+
+    const sortedByDate = [...analyses].sort((a, b) => 
+      new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    );
+    const firstScore = sortedByDate[0].score;
+    const latestScore = sortedByDate[sortedByDate.length - 1].score;
+    const average = Math.round(analyses.reduce((sum, a) => sum + a.score, 0) / analyses.length);
+    const best = Math.max(...analyses.map(a => a.score));
+    const improvement = latestScore - firstScore;
+
+    return {
+      total: analyses.length,
+      average,
+      best,
+      improvement,
+      hasImprovement: improvement > 0,
+    };
+  }, [analyses]);
+
+  // Get recent scores for sparkline (last 10, sorted by date)
+  const recentScores = useMemo(() => {
+    if (analyses.length === 0) return [];
+    const sorted = [...analyses].sort((a, b) => 
+      new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    );
+    return sorted.slice(-10).map(a => a.score);
+  }, [analyses]);
+
+  const isDark = colorScheme === 'dark';
+
   const styles = useMemo(() => {
     const rs = scaling.scale;
     const rvs = scaling.verticalScale;
@@ -83,10 +137,6 @@ export default function AnalysesScreen({ navigation }: any) {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-      },
-      header: {
-        padding: rs(20),
-        borderBottomWidth: 1,
       },
       title: {
         fontSize: rms(28),
@@ -119,10 +169,10 @@ export default function AnalysesScreen({ navigation }: any) {
         width: rs(60),
         height: rvs(60),
         borderRadius: responsiveBorderRadius(30),
-        borderWidth: rs(3),
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: rs(16),
+        overflow: 'hidden',
       },
       scoreText: {
         fontSize: rms(24),
@@ -181,33 +231,184 @@ export default function AnalysesScreen({ navigation }: any) {
         fontSize: rms(16),
         fontWeight: '600',
       },
+      statsContainer: {
+        flexDirection: 'row',
+        justifyContent: 'space-around',
+        paddingVertical: rvs(20),
+        paddingHorizontal: rs(16),
+        marginBottom: rvs(12),
+      },
+      statCard: {
+        alignItems: 'center',
+        flex: 1,
+      },
+      statValue: {
+        fontSize: rms(24),
+        fontWeight: '700',
+        marginBottom: rvs(4),
+      },
+      statLabel: {
+        fontSize: rms(12),
+        fontWeight: '500',
+      },
+      sparklineContainer: {
+        height: rvs(40),
+        marginTop: rvs(8),
+        marginBottom: rvs(12),
+      },
+      trendBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: rs(8),
+        paddingVertical: rvs(4),
+        borderRadius: responsiveBorderRadius(12),
+        marginTop: rvs(4),
+      },
+      trendText: {
+        fontSize: rms(12),
+        fontWeight: '600',
+        marginLeft: rs(4),
+      },
     });
   }, [scaling, insets.bottom]);
 
-  const renderItem = ({ item }: { item: Analysis }) => {
-    const scoreColor = getScoreColor(item.score);
+  const renderSparkline = () => {
+    if (recentScores.length < 2) return null;
+
+    const width = scaling.scale(300);
+    const height = scaling.verticalScale(40);
+    const padding = scaling.scale(8);
+    const chartWidth = width - padding * 2;
+    const chartHeight = height - padding * 2;
+
+    const minScore = Math.min(...recentScores);
+    const maxScore = Math.max(...recentScores);
+    const scoreRange = maxScore - minScore || 1;
+
+    const points = recentScores.map((score, index) => {
+      const x = padding + (index / (recentScores.length - 1)) * chartWidth;
+      const y = padding + chartHeight - ((score - minScore) / scoreRange) * chartHeight;
+      return { x, y, score };
+    });
+
+    const pathData = points
+      .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`)
+      .join(' ');
+
     return (
-      <TouchableOpacity
-        style={[styles.card, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
-        onPress={() => navigation.navigate('AnalysisDetail', { id: item.id })}
-        activeOpacity={0.7}
+      <View style={styles.sparklineContainer}>
+        <Svg width={width} height={height}>
+          <Defs>
+            <SvgLinearGradient id="sparklineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+              <Stop offset="0%" stopColor={theme.colors.primary} stopOpacity="0.8" />
+              <Stop offset="100%" stopColor={theme.colors.primary} stopOpacity="0.3" />
+            </SvgLinearGradient>
+          </Defs>
+          <Path
+            d={pathData}
+            stroke={theme.colors.primary}
+            strokeWidth="2"
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <Path
+            d={`${pathData} L ${points[points.length - 1].x} ${height} L ${padding} ${height} Z`}
+            fill="url(#sparklineGradient)"
+            opacity="0.2"
+          />
+          {points.map((point, index) => (
+            <Circle
+              key={index}
+              cx={point.x}
+              cy={point.y}
+              r={index === points.length - 1 ? 4 : 2}
+              fill={theme.colors.primary}
+            />
+          ))}
+        </Svg>
+      </View>
+    );
+  };
+
+  const renderItem = ({ item, index }: { item: Analysis; index: number }) => {
+    const scoreColor = getScoreColor(item.score);
+    const gradientColors = getScoreGradient(item.score);
+    
+    // Calculate score change from previous analysis
+    const sortedAnalyses = [...analyses].sort((a, b) => 
+      new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    );
+    const currentIndex = sortedAnalyses.findIndex(a => a.id === item.id);
+    const previousAnalysis = currentIndex > 0 ? sortedAnalyses[currentIndex - 1] : null;
+    const scoreChange = previousAnalysis ? item.score - previousAnalysis.score : null;
+    
+    return (
+      <MotiView
+        from={{ opacity: 0, translateY: 20 }}
+        animate={{ opacity: 1, translateY: 0 }}
+        transition={{ type: 'timing', duration: 400, delay: index * 50 }}
       >
-        <View style={styles.cardContent}>
-          <View style={[styles.scoreCircle, { borderColor: scoreColor }]}>
-            <Text style={[styles.scoreText, { color: scoreColor }]}>
-              {item.score}
-            </Text>
+        <PremiumCard
+          onPress={() => navigation.navigate('AnalysisDetail', { id: item.id })}
+          delay={index * 50}
+          gradientColors={gradientColors}
+          style={{ marginBottom: scaling.verticalScale(12) }}
+        >
+          <View style={styles.cardContent}>
+            <View style={[styles.scoreCircle, { borderColor: scoreColor, borderWidth: 3 }]}>
+              <LinearGradient
+                colors={gradientColors}
+                style={StyleSheet.absoluteFill}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              />
+              <Text style={[styles.scoreText, { color: '#fff' }]}>
+                {item.score}
+              </Text>
+            </View>
+            <View style={styles.cardInfo}>
+              <Text style={[styles.dateText, { color: theme.colors.text }]}>
+                {item.created_at ? new Date(item.created_at).toLocaleDateString() : 'Date not available'}
+              </Text>
+              <Text style={[styles.timeText, { color: theme.colors.textSecondary }]}>
+                {item.created_at ? new Date(item.created_at).toLocaleTimeString() : ''}
+              </Text>
+              {scoreChange !== null && (
+                <View style={[
+                  styles.trendBadge,
+                  {
+                    backgroundColor: scoreChange > 0 
+                      ? theme.colors.success + '20' 
+                      : scoreChange < 0 
+                      ? theme.colors.notification + '20'
+                      : theme.colors.backgroundSecondary,
+                    alignSelf: 'flex-start',
+                  }
+                ]}>
+                  {scoreChange > 0 ? (
+                    <TrendingUp size={14} color={theme.colors.success} />
+                  ) : scoreChange < 0 ? (
+                    <TrendingDown size={14} color={theme.colors.notification} />
+                  ) : null}
+                  <Text style={[
+                    styles.trendText,
+                    {
+                      color: scoreChange > 0 
+                        ? theme.colors.success 
+                        : scoreChange < 0 
+                        ? theme.colors.notification
+                        : theme.colors.textSecondary,
+                    }
+                  ]}>
+                    {scoreChange > 0 ? '+' : ''}{scoreChange}
+                  </Text>
+                </View>
+              )}
+            </View>
           </View>
-          <View style={styles.cardInfo}>
-            <Text style={[styles.dateText, { color: theme.colors.text }]}>
-              {item.created_at ? new Date(item.created_at).toLocaleDateString() : 'Date not available'}
-            </Text>
-            <Text style={[styles.timeText, { color: theme.colors.textSecondary }]}>
-              {item.created_at ? new Date(item.created_at).toLocaleTimeString() : ''}
-            </Text>
-          </View>
-        </View>
-      </TouchableOpacity>
+        </PremiumCard>
+      </MotiView>
     );
   };
 
@@ -220,33 +421,107 @@ export default function AnalysesScreen({ navigation }: any) {
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, backgroundColor: theme.colors.background }]}>
-      <View style={[styles.header, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }]}>
-        <Text style={[styles.title, { color: theme.colors.text }]}>Analysis History</Text>
-      </View>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      {/* Glass Header */}
+      <GlassView
+        intensity={isDark ? 20 : 15}
+        style={{
+          paddingTop: insets.top + 20,
+          paddingBottom: 20,
+          paddingHorizontal: scaling.scale(20),
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.border + '40',
+        }}
+      >
+        <MotiView
+          from={{ opacity: 0, translateY: -10 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500 }}
+        >
+          <Text style={[styles.title, { color: theme.colors.text }]}>Analysis History</Text>
+        </MotiView>
+      </GlassView>
+      
       {analyses.length === 0 ? (
-        <View style={styles.emptyContainer}>
+        <MotiView
+          from={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ type: 'timing', duration: 600 }}
+          style={styles.emptyContainer}
+        >
           <Text style={styles.emptyIcon}>📸</Text>
           <Text style={[styles.emptyText, { color: theme.colors.text }]}>No analyses yet</Text>
           <Text style={[styles.emptySubtext, { color: theme.colors.textSecondary }]}>
             Start tracking your oral health by taking your first photo analysis
           </Text>
-          <TouchableOpacity
-            style={[styles.emptyButton, { backgroundColor: theme.colors.primary }]}
+          <HapticButton
+            title="Take Your First Analysis"
             onPress={() => navigation.navigate('Camera')}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.emptyButtonText}>Take Your First Analysis</Text>
-          </TouchableOpacity>
-        </View>
+            size="lg"
+          />
+        </MotiView>
       ) : (
-        <FlatList
-          data={analyses}
-          renderItem={renderItem}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        />
+        <>
+          {/* Stats Header */}
+          <MotiView
+            from={{ opacity: 0, translateY: 20 }}
+            animate={{ opacity: 1, translateY: 0 }}
+            transition={{ type: 'timing', duration: 500 }}
+          >
+            <PremiumCard variant="default" style={{ margin: scaling.scale(16), marginBottom: scaling.verticalScale(12) }}>
+              <View style={styles.statsContainer}>
+                <View style={styles.statCard}>
+                  <Text style={[styles.statValue, { color: theme.colors.text }]}>{stats.total}</Text>
+                  <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Total</Text>
+                </View>
+                <View style={styles.statCard}>
+                  <Text style={[styles.statValue, { color: getScoreColor(stats.average) }]}>{stats.average}</Text>
+                  <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Average</Text>
+                </View>
+                <View style={styles.statCard}>
+                  <Text style={[styles.statValue, { color: theme.colors.success }]}>{stats.best}</Text>
+                  <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Best</Text>
+                </View>
+                <View style={styles.statCard}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                    {stats.improvement !== 0 && (
+                      stats.hasImprovement ? (
+                        <TrendingUp size={20} color={theme.colors.success} />
+                      ) : (
+                        <TrendingDown size={20} color={theme.colors.notification} />
+                      )
+                    )}
+                    <Text style={[
+                      styles.statValue,
+                      {
+                        color: stats.hasImprovement ? theme.colors.success : stats.improvement < 0 ? theme.colors.notification : theme.colors.textSecondary,
+                        marginLeft: stats.improvement !== 0 ? scaling.scale(4) : 0,
+                      }
+                    ]}>
+                      {stats.improvement > 0 ? '+' : ''}{stats.improvement}
+                    </Text>
+                  </View>
+                  <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Change</Text>
+                </View>
+              </View>
+              
+              {/* Mini Sparkline Chart */}
+              {recentScores.length >= 2 && (
+                <View style={{ alignItems: 'center', marginTop: scaling.verticalScale(8) }}>
+                  {renderSparkline()}
+                </View>
+              )}
+            </PremiumCard>
+          </MotiView>
+
+          <FlatList
+            data={analyses}
+            renderItem={renderItem}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.list}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          />
+        </>
       )}
     </View>
   );

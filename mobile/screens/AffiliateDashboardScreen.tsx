@@ -18,6 +18,7 @@ import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
 import { useResponsive } from '../utils/useResponsive';
 import { responsiveBorderRadius } from '../utils/responsiveStyles';
+import { openWebApp } from '../lib/auth/webSync';
 import {
   Users,
   DollarSign,
@@ -31,6 +32,13 @@ import {
   ExternalLink,
 } from 'lucide-react-native';
 import QRCode from 'react-native-qrcode-svg';
+import { PremiumCard } from '../components/ui/PremiumCard';
+import { GlassView } from '../components/ui/GlassView';
+import { HapticButton } from '../components/ui/HapticButton';
+import { MotiView } from 'moti';
+import { AnimatedText } from '../components/ui/AnimatedText';
+import { GlassInput } from '../components/ui/GlassInput';
+import * as Haptics from 'expo-haptics';
 
 type AffiliateData = {
   referral_code: string;
@@ -55,6 +63,7 @@ export default function AffiliateDashboardScreen() {
   const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
+  const isDark = colorScheme === 'dark';
   const [loading, setLoading] = useState(true);
   const [affiliateData, setAffiliateData] = useState<AffiliateData | null>(null);
   const [monthlyEarnings, setMonthlyEarnings] = useState<MonthlyEarning[]>([]);
@@ -62,6 +71,11 @@ export default function AffiliateDashboardScreen() {
   const [hasActiveSubscription, setHasActiveSubscription] = useState(false);
   const [enteredReferralCode, setEnteredReferralCode] = useState('');
   const [applyingCode, setApplyingCode] = useState(false);
+
+  // Create scaling shortcuts with safe fallbacks
+  const rs = scaling?.scale || ((size: number) => size);
+  const rvs = scaling?.verticalScale || ((size: number) => size);
+  const rms = scaling?.moderateScale || ((size: number) => size);
 
   useEffect(() => {
     if (user) {
@@ -133,15 +147,15 @@ export default function AffiliateDashboardScreen() {
         return;
       }
 
-      // Calculate referral stats
-      const { data: referrals } = await supabase
-        .from('subscriptions')
-        .select('id, status, user_id')
-        .eq('referred_by', user.id);
+      // Calculate referral stats using referrals table
+      const { data: referralData } = await supabase
+        .from('referrals')
+        .select('id, is_converted, referred_user_id')
+        .eq('affiliate_id', affiliate.id);
 
-      const totalReferrals = referrals?.length || 0;
+      const totalReferrals = referralData?.length || 0;
       const activeReferrals =
-        referrals?.filter((r) => r.status === 'active').length || 0;
+        referralData?.filter((r) => r.is_converted).length || 0;
 
       // Determine commission tier
       let commissionTier: 'base' | 'tier_2' | 'tier_3' = 'base';
@@ -157,7 +171,7 @@ export default function AffiliateDashboardScreen() {
 
       // Load earnings
       const { data: earnings } = await supabase
-        .from('affiliate_commissions')
+        .from('commissions')
         .select('amount, status, created_at')
         .eq('affiliate_id', affiliate.id);
 
@@ -260,11 +274,14 @@ export default function AffiliateDashboardScreen() {
         return;
       }
 
-      // Update user's profile with the referral code
+      // Create referral record in referrals table
       const { error } = await supabase
-        .from('profiles')
-        .update({ referred_by: affiliate.user_id })
-        .eq('id', user.id);
+        .from('referrals')
+        .insert({
+          affiliate_id: affiliate.id,
+          referred_user_id: user.id,
+          is_converted: false,
+        });
 
       if (error) {
         throw error;
@@ -291,12 +308,11 @@ export default function AffiliateDashboardScreen() {
     }
   };
 
-  // Create scaling shortcuts for use in JSX
-  const rs = scaling.scale;
-  const rvs = scaling.verticalScale;
-  const rms = scaling.moderateScale;
-
   const styles = useMemo(() => {
+    // Use scaling with safe fallbacks
+    const rs = scaling?.scale || ((size: number) => size);
+    const rvs = scaling?.verticalScale || ((size: number) => size);
+    const rms = scaling?.moderateScale || ((size: number) => size);
     
     return StyleSheet.create({
       container: {
@@ -615,21 +631,45 @@ export default function AffiliateDashboardScreen() {
   if (!hasActiveSubscription) {
     return (
       <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        <GlassView
+          intensity={isDark ? 20 : 15}
+          style={{
+            paddingTop: insets.top + 20,
+            paddingBottom: 20,
+            paddingHorizontal: rs(20),
+            borderBottomWidth: 1,
+            borderBottomColor: theme.colors.border + '40',
+          }}
+        >
+          <MotiView
+            from={{ opacity: 0, translateY: -10 }}
+            animate={{ opacity: 1, translateY: 0 }}
+            transition={{ type: 'timing', duration: 500 }}
+          >
+            <Text style={[styles.title, { color: theme.colors.text }]}>Affiliate Dashboard</Text>
+          </MotiView>
+        </GlassView>
         <View style={styles.content}>
-          <Text style={[styles.title, { color: theme.colors.text }]}>Affiliate Dashboard</Text>
-          <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
-            <Text style={[styles.emptyText, { color: theme.colors.text }]}>
-              You need an active subscription to become an affiliate.
-            </Text>
-            <TouchableOpacity
-              style={[styles.button, { backgroundColor: theme.colors.primary }]}
-              onPress={() => {
-                // Navigation would be handled by parent
-              }}
-            >
-              <Text style={styles.buttonText}>View Subscription Plans</Text>
-            </TouchableOpacity>
-          </View>
+          <MotiView
+            from={{ opacity: 0, translateY: 20 }}
+            animate={{ opacity: 1, translateY: 0 }}
+            transition={{ type: 'timing', duration: 500, delay: 100 }}
+          >
+            <PremiumCard variant="default" style={{ marginBottom: rvs(24) }}>
+              <Text style={[styles.emptyText, { color: theme.colors.text, textAlign: 'center' }]}>
+                You need an active subscription to become an affiliate.
+              </Text>
+              <HapticButton
+                title="View Subscription Plans"
+                onPress={() => {
+                  // Navigation would be handled by parent
+                }}
+                variant="primary"
+                size="lg"
+                style={{ marginTop: rvs(20) }}
+              />
+            </PremiumCard>
+          </MotiView>
         </View>
       </ScrollView>
     );
@@ -646,260 +686,382 @@ export default function AffiliateDashboardScreen() {
   }
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <View style={styles.content}>
-        <Text style={[styles.title, { color: theme.colors.text }]}>Affiliate Dashboard</Text>
+    <ScrollView 
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+      contentContainerStyle={{ paddingBottom: insets.bottom + rvs(24) }}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Glass Header */}
+      <GlassView
+        intensity={isDark ? 20 : 15}
+        style={{
+          paddingTop: insets.top + 20,
+          paddingBottom: 20,
+          paddingHorizontal: rs(20),
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.border + '40',
+        }}
+      >
+        <MotiView
+          from={{ opacity: 0, translateY: -10 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500 }}
+        >
+          <Text style={[styles.title, { color: theme.colors.text }]}>Affiliate Dashboard</Text>
+        </MotiView>
+      </GlassView>
+
+      <View style={[styles.content, { paddingTop: rvs(24) }]}>
 
         {/* Overview Section */}
-        <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Overview</Text>
-          <View style={styles.statsGrid}>
-            <View style={styles.statItem}>
-              <Users size={24} color={theme.colors.primary} />
-              <Text style={[styles.statValue, { color: theme.colors.text }]}>
-                {affiliateData.total_referrals}
-              </Text>
-              <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Total Referrals</Text>
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500, delay: 100 }}
+        >
+          <PremiumCard variant="default" style={{ marginBottom: rvs(24) }}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Overview</Text>
+            <View style={styles.statsGrid}>
+              <MotiView
+                from={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: 'timing', duration: 400, delay: 200 }}
+              >
+                <View style={styles.statItem}>
+                  <Users size={24} color={theme.colors.primary} />
+                  <AnimatedText 
+                    value={affiliateData.total_referrals} 
+                    style={[styles.statValue, { color: theme.colors.text }]}
+                  />
+                  <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Total Referrals</Text>
+                </View>
+              </MotiView>
+              <MotiView
+                from={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: 'timing', duration: 400, delay: 250 }}
+              >
+                <View style={styles.statItem}>
+                  <TrendingUp size={24} color={theme.colors.success} />
+                  <AnimatedText 
+                    value={affiliateData.active_referrals} 
+                    style={[styles.statValue, { color: theme.colors.text }]}
+                  />
+                  <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Active Referrals</Text>
+                </View>
+              </MotiView>
+              <MotiView
+                from={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: 'timing', duration: 400, delay: 300 }}
+              >
+                <View style={styles.statItem}>
+                  <DollarSign size={24} color={theme.colors.accent} />
+                  <Text style={[styles.statValue, { color: theme.colors.text }]}>
+                    {getTierLabel(affiliateData.commission_tier)}
+                  </Text>
+                  <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Commission Tier</Text>
+                </View>
+              </MotiView>
             </View>
-            <View style={styles.statItem}>
-              <TrendingUp size={24} color={theme.colors.success} />
-              <Text style={[styles.statValue, { color: theme.colors.text }]}>
-                {affiliateData.active_referrals}
-              </Text>
-              <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Active Referrals</Text>
-            </View>
-            <View style={styles.statItem}>
-              <DollarSign size={24} color={theme.colors.accent} />
-              <Text style={[styles.statValue, { color: theme.colors.text }]}>
-                {getTierLabel(affiliateData.commission_tier)}
-              </Text>
-              <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Commission Tier</Text>
-            </View>
-          </View>
-        </View>
+          </PremiumCard>
+        </MotiView>
 
         {/* Earnings Section */}
-        <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Earnings</Text>
-          <View style={styles.earningsSummary}>
-            <View style={styles.earningItem}>
-              <Text style={[styles.earningLabel, { color: theme.colors.textSecondary }]}>Total Earnings</Text>
-              <Text style={[styles.earningValue, { color: theme.colors.text }]}>
-                ${affiliateData.total_earnings.toFixed(2)}
-              </Text>
-            </View>
-            <View style={styles.earningItem}>
-              <View style={styles.earningStatus}>
-                <CheckCircle size={16} color={theme.colors.success} />
-                <Text style={[styles.earningLabel, { color: theme.colors.textSecondary }]}>Paid</Text>
-              </View>
-              <Text style={[styles.earningValue, { color: theme.colors.success }]}>
-                ${affiliateData.paid_earnings.toFixed(2)}
-              </Text>
-            </View>
-            <View style={styles.earningItem}>
-              <View style={styles.earningStatus}>
-                <Clock size={16} color={theme.colors.accent} />
-                <Text style={[styles.earningLabel, { color: theme.colors.textSecondary }]}>Pending</Text>
-              </View>
-              <Text style={[styles.earningValue, { color: theme.colors.accent }]}>
-                ${affiliateData.pending_earnings.toFixed(2)}
-              </Text>
-            </View>
-          </View>
-
-          {/* Monthly Breakdown */}
-          {monthlyEarnings.length > 0 && (
-            <View style={styles.monthlySection}>
-              <Text style={[styles.subsectionTitle, { color: theme.colors.text }]}>Monthly Breakdown</Text>
-              {monthlyEarnings.map((month, index) => (
-                <View key={index} style={styles.monthlyItem}>
-                  <View>
-                    <Text style={[styles.monthLabel, { color: theme.colors.text }]}>{month.month}</Text>
-                    <Text style={[styles.monthEarnings, { color: theme.colors.textSecondary }]}>
-                      Total: ${month.earnings.toFixed(2)}
-                    </Text>
-                  </View>
-                  <View style={styles.monthStatus}>
-                    <Text style={[styles.monthPaid, { color: theme.colors.success }]}>
-                      Paid: ${month.paid.toFixed(2)}
-                    </Text>
-                    {month.pending > 0 && (
-                      <Text style={[styles.monthPending, { color: theme.colors.accent }]}>
-                        Pending: ${month.pending.toFixed(2)}
-                      </Text>
-                    )}
-                  </View>
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500, delay: 200 }}
+        >
+          <PremiumCard variant="default" style={{ marginBottom: rvs(24) }}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Earnings</Text>
+            <View style={styles.earningsSummary}>
+              <MotiView
+                from={{ opacity: 0, translateX: -10 }}
+                animate={{ opacity: 1, translateX: 0 }}
+                transition={{ type: 'timing', duration: 400, delay: 300 }}
+              >
+                <View style={styles.earningItem}>
+                  <Text style={[styles.earningLabel, { color: theme.colors.textSecondary }]}>Total Earnings</Text>
+                  <AnimatedText 
+                    value={affiliateData.total_earnings} 
+                    formatter={(val) => `$${val.toFixed(2)}`}
+                    style={[styles.earningValue, { color: theme.colors.text }]}
+                  />
                 </View>
-              ))}
+              </MotiView>
+              <MotiView
+                from={{ opacity: 0, translateX: -10 }}
+                animate={{ opacity: 1, translateX: 0 }}
+                transition={{ type: 'timing', duration: 400, delay: 350 }}
+              >
+                <View style={styles.earningItem}>
+                  <View style={styles.earningStatus}>
+                    <CheckCircle size={16} color={theme.colors.success} />
+                    <Text style={[styles.earningLabel, { color: theme.colors.textSecondary }]}>Paid</Text>
+                  </View>
+                  <AnimatedText 
+                    value={affiliateData.paid_earnings} 
+                    formatter={(val) => `$${val.toFixed(2)}`}
+                    style={[styles.earningValue, { color: theme.colors.success }]}
+                  />
+                </View>
+              </MotiView>
+              <MotiView
+                from={{ opacity: 0, translateX: -10 }}
+                animate={{ opacity: 1, translateX: 0 }}
+                transition={{ type: 'timing', duration: 400, delay: 400 }}
+              >
+                <View style={styles.earningItem}>
+                  <View style={styles.earningStatus}>
+                    <Clock size={16} color={theme.colors.accent} />
+                    <Text style={[styles.earningLabel, { color: theme.colors.textSecondary }]}>Pending</Text>
+                  </View>
+                  <AnimatedText 
+                    value={affiliateData.pending_earnings} 
+                    formatter={(val) => `$${val.toFixed(2)}`}
+                    style={[styles.earningValue, { color: theme.colors.accent }]}
+                  />
+                </View>
+              </MotiView>
             </View>
-          )}
-        </View>
+
+            {/* Monthly Breakdown */}
+            {monthlyEarnings.length > 0 && (
+              <View style={styles.monthlySection}>
+                <Text style={[styles.subsectionTitle, { color: theme.colors.text }]}>Monthly Breakdown</Text>
+                {monthlyEarnings.map((month, index) => (
+                  <MotiView
+                    key={index}
+                    from={{ opacity: 0, translateY: 10 }}
+                    animate={{ opacity: 1, translateY: 0 }}
+                    transition={{ type: 'timing', duration: 400, delay: 450 + index * 50 }}
+                  >
+                    <View style={styles.monthlyItem}>
+                      <View>
+                        <Text style={[styles.monthLabel, { color: theme.colors.text }]}>{month.month}</Text>
+                        <Text style={[styles.monthEarnings, { color: theme.colors.textSecondary }]}>
+                          Total: ${month.earnings.toFixed(2)}
+                        </Text>
+                      </View>
+                      <View style={styles.monthStatus}>
+                        <Text style={[styles.monthPaid, { color: theme.colors.success }]}>
+                          Paid: ${month.paid.toFixed(2)}
+                        </Text>
+                        {month.pending > 0 && (
+                          <Text style={[styles.monthPending, { color: theme.colors.accent }]}>
+                            Pending: ${month.pending.toFixed(2)}
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+                  </MotiView>
+                ))}
+              </View>
+            )}
+          </PremiumCard>
+        </MotiView>
 
         {/* Referral Tools */}
-        <View style={[styles.card, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Referral Tools</Text>
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500, delay: 300 }}
+        >
+          <PremiumCard variant="default" style={{ marginBottom: rvs(24) }}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Referral Tools</Text>
 
-          {/* Enter Referral Code Section */}
-          <View style={styles.referralCodeSection}>
-            <Text style={[styles.referralLabel, { color: theme.colors.text, fontWeight: '600', marginBottom: rvs(12) }]}>Enter Referral Code</Text>
-            <View style={styles.referralCodeContainer}>
-              <TextInput
-                style={[styles.referralCodeInput, { 
-                  backgroundColor: theme.colors.backgroundSecondary,
-                  borderColor: theme.colors.border,
-                  color: theme.colors.text 
-                }]}
-                placeholder="Enter code here"
-                placeholderTextColor={theme.colors.textTertiary}
-                value={enteredReferralCode}
-                onChangeText={setEnteredReferralCode}
-                autoCapitalize="characters"
-                maxLength={20}
-              />
-              <TouchableOpacity
-                style={[styles.shareButton, { 
-                  backgroundColor: theme.colors.primary,
-                  opacity: enteredReferralCode.trim() && !applyingCode ? 1 : 0.6
-                }]}
-                onPress={applyReferralCode}
-                disabled={!enteredReferralCode.trim() || applyingCode}
-                activeOpacity={0.8}
-              >
-                {applyingCode ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Text style={{ color: '#fff', fontWeight: '600', fontSize: rms(14) }}>Apply</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-            <Text style={[styles.qrHint, { color: theme.colors.textSecondary, marginTop: rvs(8), fontSize: rms(12) }]}>
-              Have a referral code? Enter it above to support a friend
-            </Text>
-          </View>
-
-          <View style={[styles.qrSection, { borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: rvs(20), marginTop: rvs(20) }]}>
-            <Text style={[styles.referralLabel, { color: theme.colors.text, fontWeight: '600' }]}>Your Referral Code</Text>
-            <View style={styles.referralCodeContainer}>
-              <View style={[styles.referralCode, { 
-                backgroundColor: theme.colors.backgroundSecondary, 
-                borderColor: theme.colors.border,
-                color: theme.colors.text 
-              }]}>
-                <Text style={{ color: theme.colors.text, fontSize: rms(18), fontWeight: '700', letterSpacing: 2 }}>
-                  {affiliateData.referral_code}
+            {/* Enter Referral Code Section */}
+            <MotiView
+              from={{ opacity: 0, translateY: 10 }}
+              animate={{ opacity: 1, translateY: 0 }}
+              transition={{ type: 'timing', duration: 400, delay: 400 }}
+            >
+              <View style={styles.referralCodeSection}>
+                <Text style={[styles.referralLabel, { color: theme.colors.text, fontWeight: '600', marginBottom: rvs(12) }]}>Enter Referral Code</Text>
+                <View style={styles.referralCodeContainer}>
+                  <GlassInput
+                    value={enteredReferralCode}
+                    onChangeText={setEnteredReferralCode}
+                    placeholder="Enter code here"
+                    autoCapitalize="characters"
+                    maxLength={20}
+                    style={{ flex: 1 }}
+                  />
+                  <HapticButton
+                    title={applyingCode ? "" : "Apply"}
+                    onPress={applyReferralCode}
+                    disabled={!enteredReferralCode.trim() || applyingCode}
+                    loading={applyingCode}
+                    variant="primary"
+                    size="md"
+                    style={{ marginLeft: rs(12) }}
+                  />
+                </View>
+                <Text style={[styles.qrHint, { color: theme.colors.textSecondary, marginTop: rvs(8), fontSize: rms(12) }]}>
+                  Have a referral code? Enter it above to support a friend
                 </Text>
               </View>
-              <TouchableOpacity
-                style={[styles.copyButton, { 
-                  backgroundColor: theme.colors.backgroundSecondary,
-                  borderColor: theme.colors.border 
-                }]}
-                onPress={copyReferralCode}
-                activeOpacity={0.7}
-              >
-                <Copy size={20} color={theme.colors.primary} />
-              </TouchableOpacity>
-            </View>
-          </View>
+            </MotiView>
 
-          {/* Referral URL */}
-          <View style={styles.referralUrlSection}>
-            <Text style={[styles.referralLabel, { color: theme.colors.text, fontWeight: '600' }]}>Referral Link</Text>
-            <View style={styles.referralUrlContainer}>
-              <View style={[styles.referralUrl, { 
-                backgroundColor: theme.colors.backgroundSecondary,
-                borderColor: theme.colors.border 
-              }]}>
-                <Text style={{ color: theme.colors.text, fontSize: rms(13) }} numberOfLines={1}>
-                  {referralUrl}
+            <MotiView
+              from={{ opacity: 0, translateY: 10 }}
+              animate={{ opacity: 1, translateY: 0 }}
+              transition={{ type: 'timing', duration: 400, delay: 450 }}
+            >
+              <View style={[styles.qrSection, { borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: rvs(20), marginTop: rvs(20) }]}>
+                <Text style={[styles.referralLabel, { color: theme.colors.text, fontWeight: '600' }]}>Your Referral Code</Text>
+                <View style={styles.referralCodeContainer}>
+                  <PremiumCard variant="outline" style={{ flex: 1, padding: rvs(14) }}>
+                    <Text style={{ color: theme.colors.text, fontSize: rms(18), fontWeight: '700', letterSpacing: 2, textAlign: 'center' }}>
+                      {affiliateData.referral_code}
+                    </Text>
+                  </PremiumCard>
+                  <HapticButton
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      copyReferralCode();
+                    }}
+                    variant="ghost"
+                    size="md"
+                    icon={<Copy size={20} color={theme.colors.primary} />}
+                    style={{ marginLeft: rs(12) }}
+                  />
+                </View>
+              </View>
+            </MotiView>
+
+            {/* Referral URL */}
+            <MotiView
+              from={{ opacity: 0, translateY: 10 }}
+              animate={{ opacity: 1, translateY: 0 }}
+              transition={{ type: 'timing', duration: 400, delay: 500 }}
+            >
+              <View style={styles.referralUrlSection}>
+                <Text style={[styles.referralLabel, { color: theme.colors.text, fontWeight: '600' }]}>Referral Link</Text>
+                <View style={styles.referralUrlContainer}>
+                  <PremiumCard variant="outline" style={{ flex: 1, padding: rvs(14) }}>
+                    <Text style={{ color: theme.colors.text, fontSize: rms(13) }} numberOfLines={1}>
+                      {referralUrl}
+                    </Text>
+                  </PremiumCard>
+                  <HapticButton
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      copyReferralLink();
+                    }}
+                    variant="primary"
+                    size="md"
+                    icon={<Share2 size={20} color="#fff" />}
+                    style={{ marginLeft: rs(12) }}
+                  />
+                </View>
+              </View>
+            </MotiView>
+
+            {/* QR Code */}
+            {referralUrl && (
+              <MotiView
+                from={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: 'timing', duration: 400, delay: 550 }}
+              >
+                <View style={[styles.qrSection, { borderTopWidth: 1, borderTopColor: theme.colors.border }]}>
+                  <Text style={[styles.referralLabel, { color: theme.colors.text, fontWeight: '600' }]}>QR Code</Text>
+                  <PremiumCard variant="outline" style={{ padding: rs(20), marginTop: rvs(12) }}>
+                    <QRCode 
+                      value={referralUrl} 
+                      size={150}
+                      backgroundColor={theme.colors.card}
+                      color={theme.colors.text}
+                    />
+                  </PremiumCard>
+                  <Text style={[styles.qrHint, { color: theme.colors.textSecondary }]}>
+                    Share this QR code for easy referrals
+                  </Text>
+                </View>
+              </MotiView>
+            )}
+
+            {/* Explainer Text */}
+            <MotiView
+              from={{ opacity: 0, translateY: 10 }}
+              animate={{ opacity: 1, translateY: 0 }}
+              transition={{ type: 'timing', duration: 400, delay: 600 }}
+            >
+              <View style={styles.explainerSection}>
+                <Text style={[styles.explainerTitle, { color: theme.colors.text }]}>How It Works</Text>
+                <Text style={[styles.explainerText, { color: theme.colors.textSecondary }]}>
+                  Share your referral link or code with friends. When they sign up and subscribe, you'll earn{' '}
+                  {affiliateData.commission_percentage}% commission on their subscription payments.
                 </Text>
               </View>
-              <TouchableOpacity
-                style={[styles.shareButton, { backgroundColor: theme.colors.primary }]}
-                onPress={copyReferralLink}
-                activeOpacity={0.8}
-              >
-                <Share2 size={20} color="#fff" />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* QR Code */}
-          {referralUrl && (
-            <View style={[styles.qrSection, { borderTopWidth: 1, borderTopColor: theme.colors.border }]}>
-              <Text style={[styles.referralLabel, { color: theme.colors.text, fontWeight: '600' }]}>QR Code</Text>
-              <View style={[styles.qrContainer, { 
-                backgroundColor: theme.colors.card,
-                borderColor: theme.colors.border 
-              }]}>
-                <QRCode 
-                  value={referralUrl} 
-                  size={150}
-                  backgroundColor={theme.colors.card}
-                  color={theme.colors.text}
-                />
-              </View>
-              <Text style={[styles.qrHint, { color: theme.colors.textSecondary }]}>
-                Share this QR code for easy referrals
-              </Text>
-            </View>
-          )}
-
-          {/* Explainer Text */}
-          <View style={styles.explainerSection}>
-            <Text style={[styles.explainerTitle, { color: theme.colors.text }]}>How It Works</Text>
-            <Text style={[styles.explainerText, { color: theme.colors.textSecondary }]}>
-              Share your referral link or code with friends. When they sign up and subscribe, you'll earn{' '}
-              {affiliateData.commission_percentage}% commission on their subscription payments.
-            </Text>
-          </View>
-        </View>
+            </MotiView>
+          </PremiumCard>
+        </MotiView>
 
         {/* Payout Status */}
-        <View style={[styles.card, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Payout Status</Text>
-          <Text style={[styles.payoutText, { color: theme.colors.textSecondary }]}>
-            Payouts are processed manually by our team. You'll receive a notification when your payout is
-            processed.
-          </Text>
-          {affiliateData.pending_earnings > 0 && (
-            <View style={[styles.payoutAlert, { 
-              backgroundColor: theme.colors.warningLight,
-              borderColor: theme.colors.warning 
-            }]}>
-              <Clock size={20} color={theme.colors.warning} />
-              <Text style={[styles.payoutAlertText, { color: theme.colors.text }]}>
-                You have ${affiliateData.pending_earnings.toFixed(2)} pending payout
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500, delay: 400 }}
+        >
+          <PremiumCard variant="default" style={{ marginBottom: rvs(24) }}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Payout Status</Text>
+            <Text style={[styles.payoutText, { color: theme.colors.textSecondary }]}>
+              Payouts are processed manually by our team. You'll receive a notification when your payout is
+              processed.
+            </Text>
+            {affiliateData.pending_earnings > 0 && (
+              <MotiView
+                from={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: 'timing', duration: 400, delay: 500 }}
+              >
+                <PremiumCard 
+                  variant="outline" 
+                  style={{ 
+                    marginTop: rvs(16),
+                    backgroundColor: theme.colors.warningLight,
+                    borderColor: theme.colors.warning 
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: rs(8) }}>
+                    <Clock size={20} color={theme.colors.warning} />
+                    <Text style={[styles.payoutAlertText, { color: theme.colors.text, flex: 1 }]}>
+                      You have ${affiliateData.pending_earnings.toFixed(2)} pending payout
+                    </Text>
+                  </View>
+                </PremiumCard>
+              </MotiView>
+            )}
+            
+            {/* Web Dashboard Link */}
+            <View style={styles.webDashboardSection}>
+              <Text style={[styles.webDashboardTitle, { color: theme.colors.text }]}>
+                Manage Payouts on Web Dashboard
               </Text>
+              <Text style={[styles.webDashboardText, { color: theme.colors.textSecondary }]}>
+                For detailed payout information, commission history, and payout management, visit the web affiliate dashboard.
+              </Text>
+              <HapticButton
+                title="Open Web Dashboard"
+                onPress={async () => {
+                  try {
+                    await openWebApp('/dashboard/affiliate');
+                  } catch (error) {
+                    console.error('Failed to open web dashboard:', error);
+                    Alert.alert('Error', 'Could not open web dashboard. Please try again.');
+                  }
+                }}
+                variant="primary"
+                size="lg"
+                icon={<ExternalLink size={18} color="#fff" />}
+                style={{ marginTop: rvs(16) }}
+              />
             </View>
-          )}
-          
-          {/* Web Dashboard Link */}
-          <View style={styles.webDashboardSection}>
-            <Text style={[styles.webDashboardTitle, { color: theme.colors.text }]}>
-              Manage Payouts on Web Dashboard
-            </Text>
-            <Text style={[styles.webDashboardText, { color: theme.colors.textSecondary }]}>
-              For detailed payout information, commission history, and payout management, visit the web affiliate dashboard.
-            </Text>
-            <TouchableOpacity
-              style={[styles.webDashboardButton, { backgroundColor: theme.colors.primary }]}
-              onPress={() => {
-                const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://smilescore.app';
-                const webDashboardUrl = `${appUrl}/dashboard/affiliate`;
-                Linking.openURL(webDashboardUrl).catch((err) => {
-                  console.error('Failed to open URL:', err);
-                  Alert.alert('Error', 'Could not open web dashboard. Please visit smilescore.app/dashboard/affiliate');
-                });
-              }}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.webDashboardButtonText}>Open Web Dashboard</Text>
-              <ExternalLink size={18} color="#fff" />
-            </TouchableOpacity>
-          </View>
-        </View>
+          </PremiumCard>
+        </MotiView>
       </View>
     </ScrollView>
   );

@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   ActivityIndicator,
   Platform,
   Image,
@@ -17,6 +16,10 @@ import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
 import { useResponsive } from '../utils/useResponsive';
 import { responsiveBorderRadius } from '../utils/responsiveStyles';
+import { PremiumCard } from '../components/ui/PremiumCard';
+import { GlassView } from '../components/ui/GlassView';
+import { HapticButton } from '../components/ui/HapticButton';
+import { MotiView } from 'moti';
 
 type Product = {
   id: string;
@@ -168,6 +171,11 @@ export default function ProductsScreen({ navigation }: any) {
     }
   };
 
+  // Guard against undefined scaling during initial render
+  if (!scaling) {
+    return null;
+  }
+
   const styles = useMemo(() => {
     const rs = scaling.scale;
     const rvs = scaling.verticalScale;
@@ -213,13 +221,7 @@ export default function ProductsScreen({ navigation }: any) {
         marginBottom: rvs(24),
       },
       categoryButton: {
-        paddingHorizontal: rs(16),
-        paddingVertical: rvs(8),
-        borderRadius: responsiveBorderRadius(20),
         marginRight: rs(8),
-      },
-      categoryButtonActive: {
-        backgroundColor: '#667eea',
       },
       categoryButtonText: {
         fontSize: rms(14),
@@ -346,140 +348,185 @@ export default function ProductsScreen({ navigation }: any) {
     );
   }
 
-  return (
-    <ScrollView 
-      style={[styles.container, { backgroundColor: theme.colors.background }]}
-      contentContainerStyle={{ paddingBottom: insets.bottom + scaling.verticalScale(20) }}
-    >
-        <View style={[styles.content, { paddingTop: insets.top + scaling.verticalScale(20) }]}>
-        <Text style={[styles.title, { color: theme.colors.text }]}>Product Recommendations</Text>
-        <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
-          Discover products to improve your oral hygiene
-        </Text>
+  // Create scaling shortcuts for use in JSX (scaling is already guarded above)
+  const rs = scaling.scale;
+  const rvs = scaling.verticalScale;
+  const rms = scaling.moderateScale;
 
+  return (
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      {/* Glass Header */}
+      <GlassView
+        intensity={Platform.OS === 'ios' ? 80 : 0}
+        style={{
+          paddingTop: insets.top + rvs(20),
+          paddingBottom: rvs(20),
+          paddingHorizontal: rs(20),
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.border + '40',
+        }}
+      >
+        <MotiView
+          from={{ opacity: 0, translateY: -10 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500 }}
+        >
+          <Text style={[styles.title, { color: theme.colors.text }]}>Product Recommendations</Text>
+          <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
+            Discover products to improve your oral hygiene
+          </Text>
+        </MotiView>
+      </GlassView>
+
+      <ScrollView 
+        style={styles.container}
+        contentContainerStyle={{ paddingBottom: insets.bottom + rvs(20), paddingTop: rvs(20) }}
+      >
+        <View style={styles.content}>
         {/* Contextual Recommendations */}
         {contextualProducts.length > 0 && (
-          <View style={[styles.recommendedSection, { backgroundColor: theme.colors.card }]}>
-            <View style={styles.recommendedHeader}>
-              <Sparkles size={20} color="#764ba2" />
-              <Text style={[styles.recommendedTitle, { color: theme.colors.text }]}>Recommended for You</Text>
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {contextualProducts.map((product) => (
-                <TouchableOpacity
-                  key={product.id}
-                  style={[styles.productCard, { backgroundColor: theme.colors.background }]}
-                  onPress={() => handleProductClick(product)}
-                >
-                  {product.image_url ? (
-                    <Image source={{ uri: product.image_url }} style={styles.productImage} />
-                  ) : (
-                    <View style={[styles.productImagePlaceholder, { backgroundColor: theme.colors.card }]}>
-                      <ShoppingBag size={32} color={theme.colors.textSecondary} />
-                    </View>
-                  )}
-                  <Text style={[styles.productName, { color: theme.colors.text }]} numberOfLines={2}>
-                    {product.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
+          <MotiView
+            from={{ opacity: 0, translateY: 20 }}
+            animate={{ opacity: 1, translateY: 0 }}
+            transition={{ type: 'timing', duration: 500 }}
+          >
+            <PremiumCard
+              variant="default"
+              gradientColors={theme.gradients.primary}
+              style={{ marginBottom: rvs(24) }}
+            >
+              <View style={styles.recommendedHeader}>
+                <Sparkles size={20} color="#fff" />
+                <Text style={[styles.recommendedTitle, { color: '#fff' }]}>Recommended for You</Text>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                {contextualProducts.map((product, index) => (
+                  <MotiView
+                    key={product.id}
+                    from={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ type: 'spring', delay: index * 100 }}
+                  >
+                    <PremiumCard
+                      variant="default"
+                      onPress={() => handleProductClick(product)}
+                      style={[styles.productCard, { backgroundColor: theme.colors.card }]}
+                      activeScale={0.95}
+                    >
+                      {product.image_url ? (
+                        <Image source={{ uri: product.image_url }} style={styles.productImage} />
+                      ) : (
+                        <View style={[styles.productImagePlaceholder, { backgroundColor: theme.colors.background }]}>
+                          <ShoppingBag size={32} color={theme.colors.textSecondary} />
+                        </View>
+                      )}
+                      <Text style={[styles.productName, { color: theme.colors.text }]} numberOfLines={2}>
+                        {product.name}
+                      </Text>
+                    </PremiumCard>
+                  </MotiView>
+                ))}
+              </ScrollView>
+            </PremiumCard>
+          </MotiView>
         )}
 
         {/* Category Filter */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
-          <TouchableOpacity
-            style={[
-              styles.categoryButton,
-              selectedCategory === null && styles.categoryButtonActive,
-              { backgroundColor: theme.colors.card },
-            ]}
+          <HapticButton
+            title="All"
+            variant={selectedCategory === null ? 'primary' : 'secondary'}
+            size="sm"
             onPress={() => setSelectedCategory(null)}
-          >
-            <Text
-              style={[
-                styles.categoryButtonText,
-                { color: selectedCategory === null ? '#fff' : theme.colors.text },
-              ]}
-            >
-              All
-            </Text>
-          </TouchableOpacity>
+            gradientColors={selectedCategory === null ? theme.gradients.primary : undefined}
+            style={styles.categoryButton}
+          />
           {categories.map((cat) => (
-            <TouchableOpacity
+            <HapticButton
               key={cat.value}
-              style={[
-                styles.categoryButton,
-                selectedCategory === cat.value && styles.categoryButtonActive,
-                { backgroundColor: theme.colors.card },
-              ]}
+              title={cat.label}
+              variant={selectedCategory === cat.value ? 'primary' : 'secondary'}
+              size="sm"
               onPress={() => setSelectedCategory(cat.value)}
-            >
-              <Text
-                style={[
-                  styles.categoryButtonText,
-                  { color: selectedCategory === cat.value ? '#fff' : theme.colors.text },
-                ]}
-              >
-                {cat.label}
-              </Text>
-            </TouchableOpacity>
+              gradientColors={selectedCategory === cat.value ? theme.gradients.primary : undefined}
+              style={styles.categoryButton}
+            />
           ))}
         </ScrollView>
 
         {/* Products List */}
         <View style={styles.productsList}>
-          {products.map((product) => {
+          {products.map((product, index) => {
             const isRecommended = recommendedProductIds.has(product.id);
             return (
-              <TouchableOpacity
+              <MotiView
                 key={product.id}
-                style={[styles.productCardLarge, { backgroundColor: theme.colors.card }]}
-                onPress={() => handleProductClick(product)}
+                from={{ opacity: 0, translateY: 20 }}
+                animate={{ opacity: 1, translateY: 0 }}
+                transition={{ type: 'timing', duration: 400, delay: index * 50 }}
               >
-                {isRecommended && (
-                  <View style={styles.recommendedBadge}>
-                    <Sparkles size={12} color="#fff" />
-                    <Text style={styles.recommendedBadgeText}>Recommended</Text>
-                  </View>
-                )}
-                {product.image_url ? (
-                  <Image source={{ uri: product.image_url }} style={styles.productImageLarge} />
-                ) : (
-                  <View style={[styles.productImagePlaceholder, { backgroundColor: theme.colors.background }]}>
-                    <ShoppingBag size={40} color={theme.colors.textSecondary} />
-                  </View>
-                )}
-                <View style={styles.productInfo}>
-                  <Text style={[styles.productNameLarge, { color: theme.colors.text }]}>{product.name}</Text>
-                  {product.description && (
-                    <Text style={[styles.productDesc, { color: theme.colors.textSecondary }]} numberOfLines={2}>
-                      {product.description}
-                    </Text>
+                <PremiumCard
+                  variant="default"
+                  onPress={() => handleProductClick(product)}
+                  style={[styles.productCardLarge]}
+                  activeScale={0.98}
+                >
+                  {isRecommended && (
+                    <PremiumCard
+                      variant="default"
+                      style={styles.recommendedBadge}
+                      gradientColors={theme.gradients.primary}
+                    >
+                      <Sparkles size={12} color="#fff" />
+                      <Text style={styles.recommendedBadgeText}>Recommended</Text>
+                    </PremiumCard>
                   )}
-                  <Text style={[styles.productCategory, { color: theme.colors.primary }]}>
-                    {categories.find((c) => c.value === product.category)?.label || product.category}
-                  </Text>
-                </View>
-              </TouchableOpacity>
+                  {product.image_url ? (
+                    <Image source={{ uri: product.image_url }} style={styles.productImageLarge} />
+                  ) : (
+                    <View style={[styles.productImagePlaceholder, { backgroundColor: theme.colors.background }]}>
+                      <ShoppingBag size={40} color={theme.colors.textSecondary} />
+                    </View>
+                  )}
+                  <View style={styles.productInfo}>
+                    <Text style={[styles.productNameLarge, { color: theme.colors.text }]}>{product.name}</Text>
+                    {product.description && (
+                      <Text style={[styles.productDesc, { color: theme.colors.textSecondary }]} numberOfLines={2}>
+                        {product.description}
+                      </Text>
+                    )}
+                    <Text style={[styles.productCategory, { color: theme.colors.primary }]}>
+                      {categories.find((c) => c.value === product.category)?.label || product.category}
+                    </Text>
+                  </View>
+                </PremiumCard>
+              </MotiView>
             );
           })}
         </View>
 
         {products.length === 0 && (
-          <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
-            No products available in this category
-          </Text>
+          <PremiumCard variant="default" style={{ alignItems: 'center', padding: rs(40) }}>
+            <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+              No products available in this category
+            </Text>
+          </PremiumCard>
         )}
 
-        <View style={[styles.disclaimer, { backgroundColor: theme.colors.card }]}>
-          <Text style={[styles.disclaimerText, { color: theme.colors.textSecondary }]}>
-            <Text style={styles.disclaimerBold}>Affiliate Disclosure:</Text> Some product links are affiliate links.
-            We may earn a commission if you make a purchase.
-          </Text>
-        </View>
+        <MotiView
+          from={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ type: 'timing', duration: 500, delay: 300 }}
+        >
+          <PremiumCard variant="outline" style={styles.disclaimer}>
+            <Text style={[styles.disclaimerText, { color: theme.colors.textSecondary }]}>
+              <Text style={styles.disclaimerBold}>Affiliate Disclosure:</Text> Some product links are affiliate links.
+              We may earn a commission if you make a purchase.
+            </Text>
+          </PremiumCard>
+        </MotiView>
       </View>
     </ScrollView>
+    </View>
   );
 }

@@ -666,6 +666,11 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
     if (selectedTime && showTimePicker) {
       const timeString = selectedTime.toTimeString().slice(0, 5);
       updateTaskTime(showTimePicker, timeString);
+      if (Platform.OS === 'ios') {
+        setShowTimePicker(null);
+      }
+    } else if (Platform.OS === 'ios' && event.type === 'dismissed') {
+      setShowTimePicker(null);
     }
   };
 
@@ -1355,6 +1360,10 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
         padding: rs(6),
         borderRadius: responsiveBorderRadius(6),
       },
+      timeButton: {
+        padding: rs(6),
+        borderRadius: responsiveBorderRadius(6),
+      },
       timePickerButton: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -1743,6 +1752,21 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
                             Optional
                           </Badge>
                         )}
+                        <TouchableOpacity
+                          onPress={() => {
+                            if (task.scheduled_time) {
+                              const [hours, minutes] = task.scheduled_time.split(':');
+                              const date = new Date();
+                              date.setHours(parseInt(hours), parseInt(minutes));
+                              setTimePickerValue(date);
+                            }
+                            setShowTimePicker(task.name);
+                          }}
+                          style={[styles.timeButton, { backgroundColor: task.scheduled_time ? theme.colors.primaryLight + '20' : theme.colors.backgroundSecondary }]}
+                          activeOpacity={0.7}
+                        >
+                          <Clock size={16} color={task.scheduled_time ? theme.colors.primary : theme.colors.textSecondary} />
+                        </TouchableOpacity>
                         {task.is_custom && (
                           <TouchableOpacity
                             onPress={() => removeTask(task.name)}
@@ -1773,28 +1797,6 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
                         </TouchableOpacity>
                       </View>
                     </View>
-
-                    {/* Time Picker - Only show in expanded view */}
-                    {isExpanded && (
-                      <TouchableOpacity
-                        style={[styles.timePickerButton, { backgroundColor: theme.colors.backgroundSecondary, borderColor: theme.colors.border }]}
-                        onPress={() => {
-                          if (task.scheduled_time) {
-                            const [hours, minutes] = task.scheduled_time.split(':');
-                            const date = new Date();
-                            date.setHours(parseInt(hours), parseInt(minutes));
-                            setTimePickerValue(date);
-                          }
-                          setShowTimePicker(task.name);
-                        }}
-                        activeOpacity={0.7}
-                      >
-                        <Clock size={18} color={theme.colors.primary} />
-                        <Text style={[styles.timePickerText, { color: task.scheduled_time ? theme.colors.text : theme.colors.textSecondary }]}>
-                          {task.scheduled_time || 'Set time'}
-                        </Text>
-                      </TouchableOpacity>
-                    )}
 
                   {/* Advanced Options - Collapsible */}
                   {isExpanded && (
@@ -1833,7 +1835,7 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
                                   },
                                 ]}
                               >
-                                {freq.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}
+                                {freq.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())}
                               </Text>
                             </TouchableOpacity>
                           ))}
@@ -1954,15 +1956,33 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
         )}
 
         {/* Time Picker Modal */}
-        {showTimePicker && (
-          <DateTimePicker
-            value={timePickerValue}
-            mode="time"
-            is24Hour={false}
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={handleTimeChange}
-          />
-        )}
+        <Modal
+          visible={!!showTimePicker}
+          transparent={true}
+          animationType="fade"
+          onRequestClose={() => setShowTimePicker(null)}
+        >
+          <TouchableOpacity
+            style={styles.modalOverlay}
+            activeOpacity={1}
+            onPress={() => setShowTimePicker(null)}
+          >
+            <TouchableOpacity
+              activeOpacity={1}
+              onPress={(e) => e.stopPropagation()}
+              style={[styles.modalContent, { backgroundColor: theme.colors.card, alignItems: 'center', padding: scaling.scale(24) }]}
+            >
+              <Text style={[styles.modalTitle, { color: theme.colors.text, marginBottom: scaling.verticalScale(16) }]}>Set Time</Text>
+              <DateTimePicker
+                value={timePickerValue}
+                mode="time"
+                is24Hour={false}
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={handleTimeChange}
+              />
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Modal>
 
         {/* New Routine Set Modal */}
         <Modal

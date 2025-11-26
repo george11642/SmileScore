@@ -16,6 +16,10 @@ import { LightTheme, DarkTheme } from '../lib/theme';
 import { useNavigation } from '@react-navigation/native';
 import { useResponsive } from '../utils/useResponsive';
 import { responsiveBorderRadius } from '../utils/responsiveStyles';
+import { PremiumCard } from '../components/ui/PremiumCard';
+import { GlassView } from '../components/ui/GlassView';
+import { MotiView } from 'moti';
+import * as Haptics from 'expo-haptics';
 
 type EducationalContent = {
   id: string;
@@ -41,6 +45,7 @@ export default function LearnScreen() {
   const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
+  const isDark = colorScheme === 'dark';
   const [content, setContent] = useState<EducationalContent[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -145,18 +150,7 @@ export default function LearnScreen() {
         gap: rvs(16),
       },
       contentCard: {
-        borderRadius: responsiveBorderRadius(16),
-        padding: rs(20),
         marginBottom: rvs(16),
-        ...(Platform.OS === 'web'
-          ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-          : {
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: rvs(2) },
-              shadowOpacity: 0.1,
-              shadowRadius: rvs(4),
-              elevation: 3,
-            }),
       },
       contentCardLocked: {
         opacity: 0.6,
@@ -214,99 +208,143 @@ export default function LearnScreen() {
     <ScrollView 
       style={[styles.container, { backgroundColor: theme.colors.background }]}
       contentContainerStyle={{ paddingBottom: insets.bottom + scaling.verticalScale(20) }}
+      showsVerticalScrollIndicator={false}
     >
-      <View style={[styles.content, { paddingTop: insets.top + scaling.verticalScale(20) }]}>
-        <Text style={[styles.title, { color: theme.colors.text }]}>Educational Content</Text>
-        <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
-          Learn about proper oral hygiene techniques
-        </Text>
+      {/* Glass Header */}
+      <GlassView
+        intensity={isDark ? 20 : 15}
+        style={{
+          paddingTop: insets.top + 20,
+          paddingBottom: 20,
+          paddingHorizontal: scaling.scale(20),
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.border + '40',
+        }}
+      >
+        <MotiView
+          from={{ opacity: 0, translateY: -10 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500 }}
+        >
+          <Text style={[styles.title, { color: theme.colors.text }]}>Educational Content</Text>
+          <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
+            Learn about proper oral hygiene techniques
+          </Text>
+        </MotiView>
+      </GlassView>
 
+      <View style={[styles.content, { paddingTop: scaling.verticalScale(20) }]}>
         {/* Category Filter */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
-          <TouchableOpacity
-            style={[
-              styles.categoryButton,
-              selectedCategory === null && styles.categoryButtonActive,
-              { backgroundColor: theme.colors.card },
-            ]}
-            onPress={() => setSelectedCategory(null)}
+          <MotiView
+            from={{ opacity: 0, translateX: -20 }}
+            animate={{ opacity: 1, translateX: 0 }}
+            transition={{ type: 'timing', duration: 400, delay: 100 }}
           >
-            <Text
-              style={[
-                styles.categoryButtonText,
-                selectedCategory === null && styles.categoryButtonTextActive,
-                { color: selectedCategory === null ? '#fff' : theme.colors.text },
-              ]}
-            >
-              All
-            </Text>
-          </TouchableOpacity>
-          {categories.map((cat) => (
             <TouchableOpacity
-              key={cat.value}
               style={[
                 styles.categoryButton,
-                selectedCategory === cat.value && styles.categoryButtonActive,
+                selectedCategory === null && styles.categoryButtonActive,
                 { backgroundColor: theme.colors.card },
               ]}
-              onPress={() => setSelectedCategory(cat.value)}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setSelectedCategory(null);
+              }}
             >
               <Text
                 style={[
                   styles.categoryButtonText,
-                  selectedCategory === cat.value && styles.categoryButtonTextActive,
-                  { color: selectedCategory === cat.value ? '#fff' : theme.colors.text },
+                  selectedCategory === null && styles.categoryButtonTextActive,
+                  { color: selectedCategory === null ? '#fff' : theme.colors.text },
                 ]}
               >
-                {cat.label}
+                All
               </Text>
             </TouchableOpacity>
+          </MotiView>
+          {categories.map((cat, index) => (
+            <MotiView
+              key={cat.value}
+              from={{ opacity: 0, translateX: -20 }}
+              animate={{ opacity: 1, translateX: 0 }}
+              transition={{ type: 'timing', duration: 400, delay: 150 + index * 50 }}
+            >
+              <TouchableOpacity
+                style={[
+                  styles.categoryButton,
+                  selectedCategory === cat.value && styles.categoryButtonActive,
+                  { backgroundColor: theme.colors.card },
+                ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setSelectedCategory(cat.value);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.categoryButtonText,
+                    selectedCategory === cat.value && styles.categoryButtonTextActive,
+                    { color: selectedCategory === cat.value ? '#fff' : theme.colors.text },
+                  ]}
+                >
+                  {cat.label}
+                </Text>
+              </TouchableOpacity>
+            </MotiView>
           ))}
         </ScrollView>
 
         {/* Content List */}
         <View style={styles.contentList}>
-          {content.map((item) => {
+          {content.map((item, index) => {
             const accessible = canAccess(item);
             return (
-              <TouchableOpacity
+              <MotiView
                 key={item.id}
-                style={[
-                  styles.contentCard,
-                  { backgroundColor: theme.colors.card },
-                  !accessible && styles.contentCardLocked,
-                ]}
-                onPress={() => {
-                  if (accessible) {
-                    navigation.navigate('ContentDetail', { contentId: item.id });
-                  } else {
-                    navigation.navigate('Pricing');
-                  }
-                }}
+                from={{ opacity: 0, translateY: 20 }}
+                animate={{ opacity: 1, translateY: 0 }}
+                transition={{ type: 'timing', duration: 400, delay: 300 + index * 50 }}
               >
-                <View style={styles.contentHeader}>
-                  {item.content_type === 'article' ? (
-                    <BookOpen size={24} color={theme.colors.primary} />
-                  ) : (
-                    <Video size={24} color={theme.colors.primary} />
-                  )}
-                  {item.is_pro_only && (
-                    <View style={styles.proBadge}>
-                      <Lock size={12} color="#fff" />
-                      <Text style={styles.proBadgeText}>Pro</Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={[styles.contentTitle, { color: theme.colors.text }]}>{item.title}</Text>
-                <Text style={[styles.contentCategory, { color: theme.colors.textSecondary }]}>
-                  {categories.find((c) => c.value === item.category)?.label || item.category}
-                </Text>
-                {!accessible && (
-                  <Text style={[styles.lockedText, { color: theme.colors.textSecondary }]}>
-                    Upgrade to Pro to access
+                <PremiumCard
+                  onPress={() => {
+                    if (accessible) {
+                      navigation.navigate('ContentDetail', { contentId: item.id });
+                    } else {
+                      navigation.navigate('Pricing');
+                    }
+                  }}
+                  variant={accessible ? 'default' : 'glass'}
+                  delay={index * 50}
+                  style={[
+                    styles.contentCard,
+                    !accessible && styles.contentCardLocked,
+                  ]}
+                >
+                  <View style={styles.contentHeader}>
+                    {item.content_type === 'article' ? (
+                      <BookOpen size={24} color={theme.colors.primary} />
+                    ) : (
+                      <Video size={24} color={theme.colors.primary} />
+                    )}
+                    {item.is_pro_only && (
+                      <View style={styles.proBadge}>
+                        <Lock size={12} color="#fff" />
+                        <Text style={styles.proBadgeText}>Pro</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={[styles.contentTitle, { color: theme.colors.text }]}>{item.title}</Text>
+                  <Text style={[styles.contentCategory, { color: theme.colors.textSecondary }]}>
+                    {categories.find((c) => c.value === item.category)?.label || item.category}
                   </Text>
-                )}
-              </TouchableOpacity>
+                  {!accessible && (
+                    <Text style={[styles.lockedText, { color: theme.colors.textSecondary }]}>
+                      Upgrade to Pro to access
+                    </Text>
+                  )}
+                </PremiumCard>
+              </MotiView>
             );
           })}
         </View>

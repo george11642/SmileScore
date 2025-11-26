@@ -15,6 +15,12 @@ import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
 import { useResponsive } from '../utils/useResponsive';
 import { responsiveBorderRadius } from '../utils/responsiveStyles';
+import { PremiumCard } from '../components/ui/PremiumCard';
+import { GlassView } from '../components/ui/GlassView';
+import { AnimatedText } from '../components/ui/AnimatedText';
+import { LinearGradient } from 'expo-linear-gradient';
+import { MotiView } from 'moti';
+import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing } from 'react-native-reanimated';
 
 type Achievement = {
   id: string;
@@ -44,6 +50,26 @@ export default function AchievementsScreen() {
   const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
+  const isDark = colorScheme === 'dark';
+  
+  // Guard against undefined scaling during initial render
+  if (!scaling) {
+    return null;
+  }
+  
+  // Pulse animation for trophy icon
+  const trophyScale = useSharedValue(1);
+  React.useEffect(() => {
+    trophyScale.value = withRepeat(
+      withTiming(1.05, { duration: 2000, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      true
+    );
+  }, []);
+  
+  const trophyAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: trophyScale.value }],
+  }));
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [userAchievements, setUserAchievements] = useState<Record<string, string>>({});
   const [points, setPoints] = useState(0);
@@ -219,8 +245,9 @@ export default function AchievementsScreen() {
       }
 
       if (pointsData) {
-        setPoints(pointsData.total_points);
-        setLevel(pointsData.current_level);
+        // Add null checks to prevent NaN values
+        setPoints(pointsData.total_points ?? 0);
+        setLevel(pointsData.current_level ?? 1);
       } else {
         // Initialize points for new user
         await supabase.from('user_points').insert({
@@ -228,6 +255,9 @@ export default function AchievementsScreen() {
           total_points: 0,
           current_level: 1,
         });
+        // Set initial values
+        setPoints(0);
+        setLevel(1);
       }
 
       if (challengesData) {
@@ -365,20 +395,9 @@ export default function AchievementsScreen() {
         gap: rs(12),
       },
       achievementCard: {
-        width: '48%',
-        borderRadius: responsiveBorderRadius(12, scaling),
-        padding: rs(16),
         alignItems: 'center',
         position: 'relative',
-        ...(Platform.OS === 'web'
-          ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-          : {
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: rvs(1) },
-              shadowOpacity: 0.1,
-              shadowRadius: rvs(2),
-              elevation: 2,
-            }),
+        minHeight: rvs(180),
       },
       achievementCardLocked: {
         opacity: 0.6,
@@ -538,25 +557,66 @@ export default function AchievementsScreen() {
     <ScrollView 
       style={[styles.container, { backgroundColor: theme.colors.background }]}
       contentContainerStyle={{ paddingBottom: insets.bottom + scaling.verticalScale(20) }}
+      showsVerticalScrollIndicator={false}
     >
-        <View style={[styles.content, { paddingTop: insets.top + scaling.verticalScale(20) }]}>
+      {/* Glass Header */}
+      <GlassView
+        intensity={isDark ? 20 : 15}
+        style={{
+          paddingTop: insets.top + 20,
+          paddingBottom: 20,
+          paddingHorizontal: scaling.scale(20),
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.border + '40',
+        }}
+      >
+        <MotiView
+          from={{ opacity: 0, translateY: -10 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500 }}
+        >
+          <Text style={[styles.title, { color: theme.colors.text }]}>Achievements</Text>
+        </MotiView>
+      </GlassView>
+
+      <View style={[styles.content, { paddingTop: scaling.verticalScale(20) }]}>
         {/* Points Display */}
-        <View style={[styles.pointsCard, { backgroundColor: theme.colors.card }]}>
-          <View style={styles.pointsHeader}>
-            <Trophy size={32} color="#f59e0b" />
-            <View style={styles.pointsInfo}>
-              <Text style={[styles.pointsValue, { color: theme.colors.text }]}>{points}</Text>
-              <Text style={[styles.pointsLabel, { color: theme.colors.textSecondary }]}>Points</Text>
+        <MotiView
+          from={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ type: 'timing', duration: 600 }}
+        >
+          <PremiumCard
+            gradientColors={['#f59e0b', '#d97706']}
+            style={{ marginBottom: scaling.verticalScale(24) }}
+          >
+            <View style={styles.pointsHeader}>
+              <Animated.View style={trophyAnimatedStyle}>
+                <Trophy size={32} color="#fff" />
+              </Animated.View>
+              <View style={styles.pointsInfo}>
+                <AnimatedText
+                  value={Number.isNaN(points) || points === null || points === undefined ? 0 : points}
+                  style={[styles.pointsValue, { color: '#fff' }]}
+                  duration={1000}
+                />
+                <Text style={[styles.pointsLabel, { color: 'rgba(255,255,255,0.9)' }]}>Points</Text>
+              </View>
+              <View style={styles.levelInfo}>
+                <Text style={[styles.levelValue, { color: '#fff' }]}>Level {Number.isNaN(level) || level === null || level === undefined ? 1 : level}</Text>
+                <Text style={[styles.levelLabel, { color: 'rgba(255,255,255,0.9)' }]}>Current</Text>
+              </View>
             </View>
-            <View style={styles.levelInfo}>
-              <Text style={[styles.levelValue, { color: theme.colors.text }]}>Level {level}</Text>
-              <Text style={[styles.levelLabel, { color: theme.colors.textSecondary }]}>Current</Text>
-            </View>
-          </View>
-        </View>
+          </PremiumCard>
+        </MotiView>
 
         {/* Achievements */}
-        <View style={styles.section}>
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500, delay: 200 }}
+          style={styles.section}
+        >
           <View style={styles.sectionHeader}>
             <Award size={24} color={theme.colors.primary} />
             <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Achievements</Text>
@@ -567,39 +627,48 @@ export default function AchievementsScreen() {
             </View>
           </View>
           <View style={styles.achievementsGrid}>
-            {achievements.map((achievement) => {
+            {achievements.map((achievement, index) => {
               const earned = !!userAchievements[achievement.id];
               return (
-                <View
+                <MotiView
                   key={achievement.id}
-                  style={[
-                    styles.achievementCard,
-                    { backgroundColor: theme.colors.card },
-                    !earned && styles.achievementCardLocked,
-                  ]}
+                  from={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ type: 'timing', duration: 400, delay: 300 + index * 50 }}
+                  style={{ width: '48%' }}
                 >
-                  <Text style={styles.achievementIcon}>{achievement.badge_icon || '🏆'}</Text>
-                  <Text style={[styles.achievementName, { color: theme.colors.text }]}>
-                    {achievement.name}
-                  </Text>
-                  <Text style={[styles.achievementDesc, { color: theme.colors.textSecondary }]}>
-                    {achievement.description}
-                  </Text>
-                  <View style={styles.achievementPoints}>
-                    <Text style={[styles.achievementPointsText, { color: theme.colors.primary }]}>
-                      +{achievement.points_value} pts
+                  <PremiumCard
+                    variant={earned ? 'default' : 'glass'}
+                    gradientColors={earned ? ['#10b981', '#059669'] : undefined}
+                    delay={index * 50}
+                    style={[
+                      styles.achievementCard,
+                      !earned && styles.achievementCardLocked,
+                    ]}
+                  >
+                    <Text style={styles.achievementIcon}>{achievement.badge_icon || '🏆'}</Text>
+                    <Text style={[styles.achievementName, { color: earned ? '#fff' : theme.colors.text }]}>
+                      {achievement.name}
                     </Text>
-                  </View>
-                  {earned && (
-                    <View style={styles.earnedBadge}>
-                      <Text style={styles.earnedBadgeText}>✓ Earned</Text>
+                    <Text style={[styles.achievementDesc, { color: earned ? 'rgba(255,255,255,0.9)' : theme.colors.textSecondary }]}>
+                      {achievement.description}
+                    </Text>
+                    <View style={styles.achievementPoints}>
+                      <Text style={[styles.achievementPointsText, { color: earned ? '#fff' : theme.colors.primary }]}>
+                        +{achievement.points_value} pts
+                      </Text>
                     </View>
-                  )}
-                </View>
+                    {earned && (
+                      <View style={styles.earnedBadge}>
+                        <Text style={styles.earnedBadgeText}>✓ Earned</Text>
+                      </View>
+                    )}
+                  </PremiumCard>
+                </MotiView>
               );
             })}
           </View>
-        </View>
+        </MotiView>
 
         {/* Challenges */}
         <View style={styles.section}>
