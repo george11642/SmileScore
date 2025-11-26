@@ -1,5 +1,6 @@
 // Only initialize Sentry if the package is available
-let Sentry: typeof import('@sentry/nextjs') | null = null;
+// Use 'any' type to avoid requiring @sentry/nextjs at compile time
+let Sentry: any = null;
 
 try {
   Sentry = require('@sentry/nextjs');
