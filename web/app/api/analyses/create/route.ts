@@ -535,11 +535,43 @@ export async function POST(request: Request) {
     const backgroundUploadedPhotos = uploadedPhotos;
     (async () => {
       try {
+        console.log(`[Analysis API] Starting background processing for analysis ID: ${analysisId}`);
+        
+        // Validate data before background processing
+        if (!backgroundUploadedPhotos || backgroundUploadedPhotos.length === 0) {
+          console.error(`[Analysis API] No photos to process for analysis ID: ${analysisId}`);
+          await backgroundSupabase.from('analyses').update({ 
+            status: 'failed',
+            error_message: 'No photos provided for analysis'
+          }).eq('id', analysisId);
+          return;
+        }
+        
+        // Validate base64 data exists
+        const missingData = backgroundUploadedPhotos.filter(p => !p.base64Data);
+        if (missingData.length > 0) {
+          console.error(`[Analysis API] Missing base64 data for analysis ID: ${analysisId}, photos:`, missingData.map(p => p.angle));
+          await backgroundSupabase.from('analyses').update({ 
+            status: 'failed',
+            error_message: `Missing image data for ${missingData.length} photo(s): ${missingData.map(p => p.angle).join(', ')}`
+          }).eq('id', analysisId);
+          return;
+        }
+
+        console.log(`[Analysis API] Processing ${backgroundUploadedPhotos.length} photo(s) for analysis ID: ${analysisId}, angles: ${backgroundUploadedPhotos.map(p => p.angle).join(', ')}`);
+
         // Update status to analyzing
-        await backgroundSupabase
+        console.log(`[Analysis API] Updating status to 'analyzing' for analysis ID: ${analysisId}`);
+        const { error: updateError } = await backgroundSupabase
           .from('analyses')
           .update({ processing_stage: 'analyzing' })
           .eq('id', analysisId);
+        
+        if (updateError) {
+          console.error(`[Analysis API] Failed to update status to analyzing for analysis ID: ${analysisId}:`, updateError);
+          throw new Error(`Failed to update status: ${updateError.message}`);
+        }
+        console.log(`[Analysis API] Status updated to 'analyzing' successfully for analysis ID: ${analysisId}`);
 
         // Prepare images for OpenAI Vision API
         const imageContents = backgroundUploadedPhotos.map(photo => ({
@@ -550,8 +582,10 @@ export async function POST(request: Request) {
         }));
 
         // Call OpenAI Vision API with all photos
-        console.log('[Analysis API] Calling OpenAI Vision API with', imageContents.length, 'images');
-        const completion = await openai.chat.completions.create({
+        console.log(`[Analysis API] Calling OpenAI Vision API for analysis ID: ${analysisId} with ${imageContents.length} image(s)`);
+        
+        // Add timeout protection for OpenAI API call
+        const openAIPromise = openai.chat.completions.create({
           model: 'gpt-5-mini',
           messages: [
             {
@@ -592,19 +626,40 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
           ],
           response_format: { type: 'json_object' },
         });
+        
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          setTimeout(() => reject(new Error('OpenAI API call timed out after 60 seconds')), 60000);
+        });
+        
+        const completion = await Promise.race([openAIPromise, timeoutPromise]) as Awaited<typeof openAIPromise>;
 
-        console.log('[Analysis API] OpenAI analysis completed');
+        console.log(`[Analysis API] OpenAI analysis completed for analysis ID: ${analysisId}`);
         const analysisResult = JSON.parse(completion.choices[0].message.content || '{}');
-        console.log('[Analysis API] Analysis score:', analysisResult.score);
+        console.log(`[Analysis API] Analysis score for ID ${analysisId}:`, analysisResult.score);
+        console.log(`[Analysis API] Analysis result summary for ID ${analysisId}:`, {
+          hasScore: !!analysisResult.score,
+          whatLooksGoodCount: analysisResult.what_looks_good?.length || 0,
+          needsAttentionCount: analysisResult.needs_attention?.length || 0,
+          concernsCount: analysisResult.concerns?.length || 0,
+          dailyRoutinesCount: analysisResult.recommendations?.daily_routines?.length || 0,
+          weeklyRoutinesCount: analysisResult.recommendations?.weekly_routines?.length || 0,
+        });
 
         // Update status to generating_recommendations
-        await backgroundSupabase
+        console.log(`[Analysis API] Updating status to 'generating_recommendations' for analysis ID: ${analysisId}`);
+        const { error: stageUpdateError } = await backgroundSupabase
           .from('analyses')
           .update({ processing_stage: 'generating_recommendations' })
           .eq('id', analysisId);
+        
+        if (stageUpdateError) {
+          console.error(`[Analysis API] Failed to update status to generating_recommendations for analysis ID: ${analysisId}:`, stageUpdateError);
+          throw new Error(`Failed to update processing stage: ${stageUpdateError.message}`);
+        }
+        console.log(`[Analysis API] Status updated to 'generating_recommendations' successfully for analysis ID: ${analysisId}`);
 
         // Update analysis with results
-        console.log('[Analysis API] Updating analysis with results');
+        console.log(`[Analysis API] Updating analysis with results for analysis ID: ${analysisId}`);
         const { data: analysis, error: dbError } = await backgroundSupabase
           .from('analyses')
           .update({
@@ -626,7 +681,7 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
           .single();
 
         if (dbError) {
-          console.error('[Analysis API] Database error:', {
+          console.error(`[Analysis API] Database error updating analysis ID ${analysisId}:`, {
             error: dbError.message,
             code: dbError.code,
             details: dbError.details,
@@ -635,25 +690,62 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
           // Mark as failed
           await backgroundSupabase
             .from('analyses')
-            .update({ status: 'failed' })
+            .update({ 
+              status: 'failed',
+              error_message: `Database error: ${dbError.message}`
+            })
             .eq('id', analysisId);
           return; // Exit async function, don't return HTTP response here
         }
 
-        console.log('[Analysis API] Analysis completed successfully - ID:', analysis.id);
+        console.log(`[Analysis API] Analysis completed successfully - ID: ${analysis.id}, Score: ${analysis.score}`);
       } catch (processError: any) {
-        console.error('[Analysis API] Error processing analysis in background:', processError);
-        console.error('[Analysis API] Error stack:', processError.stack);
-        // Mark analysis as failed
-        await backgroundSupabase
-          .from('analyses')
-          .update({ 
-            status: 'failed',
-            error_message: processError.message || 'Analysis processing failed'
-          })
-          .eq('id', analysisId);
+        console.error(`[Analysis API] Error processing analysis ID ${analysisId} in background:`, {
+          message: processError.message,
+          name: processError.name,
+          stack: processError.stack,
+          photoCount: backgroundUploadedPhotos?.length || 0,
+          photoAngles: backgroundUploadedPhotos?.map(p => p.angle).join(', ') || 'unknown',
+        });
+        
+        // Mark analysis as failed with detailed error message
+        const errorMessage = processError.message 
+          ? `Analysis processing failed: ${processError.message}` 
+          : 'Analysis processing failed due to an unknown error';
+        
+        try {
+          await backgroundSupabase
+            .from('analyses')
+            .update({ 
+              status: 'failed',
+              error_message: errorMessage
+            })
+            .eq('id', analysisId);
+          console.log(`[Analysis API] Marked analysis ID ${analysisId} as failed with error message`);
+        } catch (updateError: any) {
+          console.error(`[Analysis API] Failed to mark analysis ID ${analysisId} as failed:`, {
+            error: updateError.message,
+            originalError: processError.message,
+          });
+        }
       }
-    })(); // Execute async function immediately without awaiting
+    })().catch(async (error) => {
+      // Catch any unhandled promise rejections
+      console.error(`[Analysis API] Unhandled error in background processing for analysis ID ${analysisId}:`, {
+        message: error.message,
+        name: error.name,
+        stack: error.stack,
+      });
+      try {
+        await backgroundSupabase.from('analyses').update({ 
+          status: 'failed',
+          error_message: `Unhandled error: ${error.message || 'Unknown error'}`
+        }).eq('id', analysisId);
+        console.log(`[Analysis API] Marked analysis ID ${analysisId} as failed from unhandled error`);
+      } catch (updateError) {
+        console.error(`[Analysis API] Failed to mark analysis ID ${analysisId} as failed after unhandled error:`, updateError);
+      }
+    }); // Execute async function immediately without awaiting
 
     // Return the analysis record immediately with processing status
     console.log('[Analysis API] Returning analysis immediately with processing status');
