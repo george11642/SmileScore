@@ -221,7 +221,7 @@ export default function AffiliateDashboardScreen() {
       setMonthlyEarnings(monthly);
 
       // Generate referral URL
-      const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://smilescore.app';
+      const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://www.smile-score.com';
       setReferralUrl(`${appUrl}/?ref=${affiliate.referral_code}`);
     } catch (error) {
       console.error('Error loading affiliate data:', error);
