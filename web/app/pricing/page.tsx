@@ -124,85 +124,92 @@ export default function PricingPage() {
       {/* Navigation Header */}
       <Navigation />
 
-      <div className="max-w-6xl mx-auto pt-8 pb-6 px-2 sm:pt-10">
-        <h1 className="text-xl sm:text-2xl font-bold mb-2 text-center text-gray-900 dark:text-gray-100">
+      <div className="max-w-6xl mx-auto pt-6 sm:pt-8 pb-6 px-3 sm:px-4">
+        <h1 className="text-lg sm:text-xl md:text-2xl font-bold mb-2 text-center text-gray-900 dark:text-gray-100">
           Simple, Transparent Pricing
         </h1>
-        <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-3 text-center max-w-2xl mx-auto">
+        <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-4 sm:mb-5 text-center max-w-2xl mx-auto">
           Start free, upgrade anytime. Cancel anytime with no hidden fees.
         </p>
         
         {/* Monthly/Annual Toggle */}
-        <div className="flex justify-center items-center gap-1.5 mb-3">
-          <span className={`text-sm font-semibold ${billingPeriod === 'monthly' ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}`}>
+        <div className="flex justify-center items-center gap-2 sm:gap-1.5 mb-4 sm:mb-5">
+          <span className={`text-xs sm:text-sm font-semibold ${billingPeriod === 'monthly' ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}`}>
             Monthly
           </span>
           <button
             onClick={() => setBillingPeriod(billingPeriod === 'monthly' ? 'yearly' : 'monthly')}
-            className={`relative inline-flex h-2.5 w-5 items-center rounded-full transition-colors ${
+            className={`relative inline-flex h-6 w-11 sm:h-2.5 sm:w-5 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 ${
               billingPeriod === 'yearly'
                 ? 'bg-teal-600 dark:bg-teal-500'
                 : 'bg-gray-300 dark:bg-gray-600'
             }`}
+            aria-label="Toggle billing period"
           >
             <span
-              className={`inline-block h-1.5 w-1.5 transform rounded-full bg-white transition-transform ${
-                billingPeriod === 'yearly' ? 'translate-x-2.5' : 'translate-x-0.5'
+              className={`inline-block h-4 w-4 sm:h-1.5 sm:w-1.5 transform rounded-full bg-white transition-transform ${
+                billingPeriod === 'yearly' ? 'translate-x-6 sm:translate-x-2.5' : 'translate-x-1 sm:translate-x-0.5'
               }`}
             />
           </button>
-          <span className={`text-sm font-semibold ${billingPeriod === 'yearly' ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}`}>
+          <span className={`text-xs sm:text-sm font-semibold ${billingPeriod === 'yearly' ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}`}>
             Annual
           </span>
           {billingPeriod === 'yearly' && (
-            <span className="ml-0.5 px-1.5 py-0.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-sm font-semibold rounded-full">
+            <span className="ml-1 sm:ml-0.5 px-2 py-0.5 sm:px-1.5 sm:py-0.5 bg-gradient-to-r from-green-100 to-emerald-100 dark:from-green-900/40 dark:to-emerald-900/40 text-green-700 dark:text-green-400 text-xs sm:text-sm font-semibold rounded-full shadow-sm">
               Save 17%
             </span>
           )}
         </div>
 
-        <div className="flex justify-center mb-4">
+        <div className="flex justify-center mb-4 sm:mb-6">
           {/* Single Pricing Tier */}
-          <div
-            className="border-2 rounded-lg p-6 relative bg-white dark:bg-slate-900/85 border-teal-500 dark:border-teal-400 shadow-xl max-w-md w-full"
+          <motion.div
+            className="border-2 rounded-xl p-4 sm:p-5 relative bg-gradient-to-br from-white to-teal-50/30 dark:from-slate-900/95 dark:to-slate-800/95 border-teal-500 dark:border-teal-400 shadow-xl max-w-sm w-full transition-all duration-300 hover:shadow-2xl hover:border-teal-400 dark:hover:border-teal-300"
             itemScope
             itemType="https://schema.org/Offer"
+            whileHover={{ y: -4, scale: 1.01 }}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3 }}
           >
-            <div className="text-center mb-4">
-              <div className="text-3xl mb-2" aria-hidden="true">
+            <div className="text-center mb-3 sm:mb-4">
+              <div className="text-2xl sm:text-3xl mb-1.5 sm:mb-2" aria-hidden="true">
                 🚀
               </div>
-              <h3 className="text-2xl font-semibold mb-2 text-gray-900 dark:text-gray-100" itemProp="name">
+              <h3 className="text-xl sm:text-2xl font-semibold mb-1.5 sm:mb-2 text-gray-900 dark:text-gray-100" itemProp="name">
                 SmileScore
               </h3>
-              <div className="mb-4">
-                <span className="text-4xl font-bold text-gray-900 dark:text-gray-100" itemProp="price">
+              <div className="mb-3 sm:mb-4">
+                <span className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-gray-100" itemProp="price">
                   {billingPeriod === 'yearly' ? PRICING.yearly.price : PRICING.monthly.price}
                 </span>
-                <span className="text-sm text-gray-600 dark:text-gray-400 ml-2" itemProp="priceCurrency" content="USD">
+                <span className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 ml-1.5 sm:ml-2" itemProp="priceCurrency" content="USD">
                   {billingPeriod === 'yearly' ? '/year' : '/month'}
                 </span>
               </div>
             </div>
-            <ul className="space-y-3 mb-6">
+            <ul className="space-y-2 mb-4 sm:mb-5">
               {features.map((feature, idx) => (
                 <li key={idx} className="flex items-start">
-                  <span className="text-green-500 dark:text-green-400 mr-2 text-lg flex-shrink-0 mt-0.5">✓</span>
-                  <div>
-                    <span className="text-sm text-gray-700 dark:text-gray-300 font-medium block">{feature.text}</span>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">{feature.description}</p>
+                  <span className="text-green-500 dark:text-green-400 mr-2 text-base sm:text-lg flex-shrink-0 mt-0.5">✓</span>
+                  <div className="flex-1 min-w-0">
+                    <span className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 font-medium block">{feature.text}</span>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 leading-relaxed">{feature.description}</p>
                   </div>
                 </li>
               ))}
             </ul>
-            <button
+            <motion.button
               onClick={handleSubscribe}
               disabled={loading !== null}
-              className="w-full text-center px-6 py-3 rounded-lg text-base font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-teal-600 dark:bg-teal-500 text-white hover:bg-teal-700 dark:hover:bg-teal-600"
+              className="w-full text-center px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg text-sm sm:text-base font-semibold transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed bg-gradient-to-r from-teal-600 to-cyan-600 dark:from-teal-500 dark:to-cyan-500 text-white hover:from-teal-700 hover:to-cyan-700 dark:hover:from-teal-600 dark:hover:to-cyan-600 shadow-lg hover:shadow-xl"
+              whileHover={{ scale: loading === null ? 1.02 : 1 }}
+              whileTap={{ scale: loading === null ? 0.98 : 1 }}
             >
               {loading === 'subscribe' ? 'Processing...' : 'Get Started'}
-            </button>
-          </div>
+            </motion.button>
+          </motion.div>
         </div>
 
         {/* Pricing FAQ Section */}
