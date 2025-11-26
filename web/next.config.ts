@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 // Conditionally import Sentry only if DSN is configured
-let withSentryConfig: typeof import('@sentry/nextjs').withSentryConfig | null = null;
+// Use a generic function type to avoid requiring @sentry/nextjs at compile time
+let withSentryConfig: ((config: NextConfig, options?: any) => NextConfig) | null = null;
 if (process.env.SENTRY_DSN) {
   try {
     withSentryConfig = require('@sentry/nextjs').withSentryConfig;
