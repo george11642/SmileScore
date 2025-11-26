@@ -583,14 +583,21 @@ export async function POST(request: Request) {
 
         // Call OpenAI Vision API with all photos
         console.log(`[Analysis API] Calling OpenAI Vision API for analysis ID: ${analysisId} with ${imageContents.length} image(s)`);
+        console.log(`[Analysis API] Image data preview for analysis ID ${analysisId}:`, {
+          imageCount: imageContents.length,
+          firstImageUrlLength: imageContents[0]?.image_url?.url?.length || 0,
+          firstImageUrlPrefix: imageContents[0]?.image_url?.url?.substring(0, 50) || 'N/A',
+        });
         
         // Add timeout protection for OpenAI API call
-        const openAIPromise = openai.chat.completions.create({
-          model: 'gpt-5-mini',
-          messages: [
-            {
-              role: 'system',
-              content: `You are an oral hygiene assistant. Analyze the provided images of teeth and provide a comprehensive assessment.
+        let completion;
+        try {
+          const openAIPromise = openai.chat.completions.create({
+            model: 'gpt-4o',
+            messages: [
+              {
+                role: 'system',
+                content: `You are an oral hygiene assistant. Analyze the provided images of teeth and provide a comprehensive assessment.
 
 The user may provide 1, 2, or 3 images from different angles. Analyze whatever images are provided:
 - If only 1 image: Analyze what you can see from that single angle (usually front view)
@@ -612,26 +619,40 @@ Provide:
    - recommendations: object with daily_routines (array) and weekly_routines (array) of non-medical suggestions
 
 Remember: This is NOT medical advice. Be friendly, encouraging, and always recommend seeing a dentist for any concerns. Work with whatever images are provided - even a single front view can provide valuable insights.`,
-            },
-            {
-              role: 'user',
-              content: [
-                {
-                  type: 'text',
-                  text: `Analyze the provided ${backgroundUploadedPhotos.length} image${backgroundUploadedPhotos.length > 1 ? 's' : ''} from ${backgroundUploadedPhotos.length === 1 ? 'the' : 'the following'} angle${backgroundUploadedPhotos.length > 1 ? 's' : ''}: ${backgroundUploadedPhotos.map(p => p.angle).join(', ')}. Provide a comprehensive oral hygiene assessment in the requested JSON format. ${backgroundUploadedPhotos.length > 1 ? 'Consider all angles together for the most accurate assessment.' : 'Analyze what you can see from this single angle.'}`,
-                },
-                ...imageContents,
-              ],
-            },
-          ],
-          response_format: { type: 'json_object' },
-        });
-        
-        const timeoutPromise = new Promise<never>((_, reject) => {
-          setTimeout(() => reject(new Error('OpenAI API call timed out after 60 seconds')), 60000);
-        });
-        
-        const completion = await Promise.race([openAIPromise, timeoutPromise]) as Awaited<typeof openAIPromise>;
+              },
+              {
+                role: 'user',
+                content: [
+                  {
+                    type: 'text',
+                    text: `Analyze the provided ${backgroundUploadedPhotos.length} image${backgroundUploadedPhotos.length > 1 ? 's' : ''} from ${backgroundUploadedPhotos.length === 1 ? 'the' : 'the following'} angle${backgroundUploadedPhotos.length > 1 ? 's' : ''}: ${backgroundUploadedPhotos.map(p => p.angle).join(', ')}. Provide a comprehensive oral hygiene assessment in the requested JSON format. ${backgroundUploadedPhotos.length > 1 ? 'Consider all angles together for the most accurate assessment.' : 'Analyze what you can see from this single angle.'}`,
+                  },
+                  ...imageContents,
+                ],
+              },
+            ],
+            response_format: { type: 'json_object' },
+            max_tokens: 100,
+          });
+          
+          const timeoutPromise = new Promise<never>((_, reject) => {
+            setTimeout(() => reject(new Error('OpenAI API call timed out after 60 seconds')), 60000);
+          });
+          
+          console.log(`[Analysis API] Starting OpenAI API call for analysis ID: ${analysisId}`);
+          completion = await Promise.race([openAIPromise, timeoutPromise]) as Awaited<typeof openAIPromise>;
+          console.log(`[Analysis API] OpenAI API call completed successfully for analysis ID: ${analysisId}`);
+        } catch (openAIError: any) {
+          console.error(`[Analysis API] OpenAI API error for analysis ID ${analysisId}:`, {
+            message: openAIError.message,
+            name: openAIError.name,
+            status: openAIError.status,
+            code: openAIError.code,
+            type: openAIError.type,
+            stack: openAIError.stack,
+          });
+          throw new Error(`OpenAI API error: ${openAIError.message || 'Unknown error'}`);
+        }
 
         console.log(`[Analysis API] OpenAI analysis completed for analysis ID: ${analysisId}`);
         const analysisResult = JSON.parse(completion.choices[0].message.content || '{}');
