@@ -4,6 +4,7 @@
 
 -- Policy: Allow authenticated users to upload to their own folder
 -- Users can only upload files to folders matching their user ID
+-- storage.foldername returns array where [0] is the first folder (user ID)
 CREATE POLICY "Users can upload to their own folder"
 ON storage.objects
 FOR INSERT

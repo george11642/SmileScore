@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-const ANALYSIS_LIMIT = 999; // Effectively unlimited (fair use)
+const ANALYSIS_LIMIT = 100; // Effectively unlimited (fair use)
 
 export async function checkAnalysisLimit(
   userId: string,
