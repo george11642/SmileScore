@@ -512,6 +512,28 @@ function RootNavigator() {
     }
   }, [user, loading, onboardingCompleted, firstAnalysisCompleted]);
 
+  // Navigation ref for notification handling
+  // IMPORTANT: These hooks MUST be before any early returns to follow Rules of Hooks
+  const navigationRef = useRef<NavigationContainerRef<any>>(null);
+  
+  // Set up notification listeners on mount
+  useEffect(() => {
+    setupNotificationListeners();
+    
+    return () => {
+      cleanupNotificationListeners();
+    };
+  }, []);
+  
+  // Handle navigation ref and initial notification
+  const onNavigationReady = useCallback(() => {
+    if (navigationRef.current) {
+      setNotificationNavigationRef(navigationRef.current);
+      // Check if app was opened from a notification
+      handleInitialNotification();
+    }
+  }, []);
+
   if (loading || checkingOnboarding || checkingFirstAnalysis) {
     console.log('⏳ [RootNavigator] Render: Showing loading screen', { 
       loading, 
@@ -540,27 +562,6 @@ function RootNavigator() {
     firstAnalysisCompleted,
     showing: navigationDecision,
   });
-
-  // Navigation ref for notification handling
-  const navigationRef = useRef<NavigationContainerRef<any>>(null);
-  
-  // Set up notification listeners on mount
-  useEffect(() => {
-    setupNotificationListeners();
-    
-    return () => {
-      cleanupNotificationListeners();
-    };
-  }, []);
-  
-  // Handle navigation ref and initial notification
-  const onNavigationReady = useCallback(() => {
-    if (navigationRef.current) {
-      setNotificationNavigationRef(navigationRef.current);
-      // Check if app was opened from a notification
-      handleInitialNotification();
-    }
-  }, []);
 
   return (
     <NavigationContainer 
