@@ -7,12 +7,18 @@ let redis: Redis | null = null;
  * Determines if TLS should be used for Redis connection based on URL
  */
 function shouldUseTls(url: string): boolean {
-  // Check if URL explicitly uses rediss:// protocol (TLS)
+  // If URL explicitly uses redis:// (not rediss://), don't use TLS
+  // This respects the user's explicit choice of non-TLS connection
+  if (url.startsWith('redis://')) {
+    return false;
+  }
+  
+  // If URL explicitly uses rediss:// protocol, use TLS
   if (url.startsWith('rediss://')) {
     return true;
   }
   
-  // Check for known TLS-required providers
+  // For URLs without explicit protocol, check for known TLS-required providers
   const tlsProviders = [
     'redislabs.com',
     'redis.cloud',

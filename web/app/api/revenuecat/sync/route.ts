@@ -105,7 +105,7 @@ export async function POST(request: Request) {
     // Use admin client for database operations (bypasses RLS)
     const adminClient = createAdminClient();
     
-    // Upsert subscription record
+    // Upsert subscription record (user_id has unique constraint)
     const { error } = await adminClient.from('subscriptions').upsert({
       user_id: user.id,
       tier: tier,
@@ -117,7 +117,7 @@ export async function POST(request: Request) {
       current_period_end: expirationDate,
       cancel_at_period_end: false,
     }, {
-      onConflict: 'user_id,status',
+      onConflict: 'user_id',
     });
 
     if (error) {
