@@ -140,14 +140,19 @@ export async function POST(request: Request) {
   try {
     const eventType = event.event.type;
     
-    // For TEST, PRODUCT_CHANGE, and SANDBOX events, just acknowledge receipt
-    // These are typically test/sandbox events that don't require processing
-    if (isTestEvent || isProductChangeEvent || isSandboxEvent) {
-      console.log(`[RevenueCat Webhook] ${eventType} event (environment: ${eventEnvironment}) acknowledged`);
+    // For TEST and PRODUCT_CHANGE events, just acknowledge receipt
+    // SANDBOX events are now processed to support development/testing
+    if (isTestEvent || isProductChangeEvent) {
+      console.log(`[RevenueCat Webhook] ${eventType} event (environment: ${eventEnvironment}) acknowledged (not processed)`);
       return NextResponse.json({ 
         received: true, 
-        message: `${eventType} event (environment: ${eventEnvironment}) received successfully. Note: Test/sandbox events may not include Authorization headers.` 
+        message: `${eventType} event (environment: ${eventEnvironment}) received successfully. Note: TEST/PRODUCT_CHANGE events are acknowledged but not processed.` 
       });
+    }
+    
+    // Log sandbox events for visibility
+    if (isSandboxEvent) {
+      console.log(`[RevenueCat Webhook] Processing SANDBOX event: ${eventType} for user: ${event.event.app_user_id}`);
     }
 
     const appUserId = event.event.app_user_id;

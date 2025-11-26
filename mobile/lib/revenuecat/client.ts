@@ -1,6 +1,7 @@
 import Purchases, { CustomerInfo, PurchasesOffering, PurchasesPackage } from 'react-native-purchases';
 import { Platform } from 'react-native';
 import { getApiUrl } from '../utils/apiUrl';
+import { supabase } from '../supabase/client';
 
 // Initialize RevenueCat SDK
 export const initializeRevenueCat = async (userId?: string): Promise<void> => {
@@ -166,11 +167,25 @@ export const getPackageByIdentifier = async (
 // Sync subscription to backend
 export const syncSubscriptionToBackend = async (customerInfo: CustomerInfo): Promise<void> => {
   try {
+    // Get the current session for authentication
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    
+    if (sessionError) {
+      console.error('Error getting session for sync:', sessionError);
+      throw new Error('Authentication error: Unable to get session');
+    }
+    
+    if (!session?.access_token) {
+      console.error('No active session found for subscription sync');
+      throw new Error('Authentication required: Please log in to sync subscription');
+    }
+    
     const apiUrl = getApiUrl();
     const response = await fetch(`${apiUrl}/api/revenuecat/sync`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'Authorization': `Bearer ${session.access_token}`,
       },
       body: JSON.stringify({
         customerInfo: {
@@ -183,8 +198,12 @@ export const syncSubscriptionToBackend = async (customerInfo: CustomerInfo): Pro
     });
 
     if (!response.ok) {
-      throw new Error('Failed to sync subscription to backend');
+      const errorText = await response.text();
+      console.error('Sync response error:', response.status, errorText);
+      throw new Error(`Failed to sync subscription to backend: ${response.status}`);
     }
+    
+    console.log('Subscription synced to backend successfully');
   } catch (error) {
     console.error('Error syncing subscription to backend:', error);
     throw error;
