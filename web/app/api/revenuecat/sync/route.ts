@@ -125,6 +125,33 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Failed to sync subscription' }, { status: 500 });
     }
 
+    // Auto-create affiliate record for new subscribers
+    try {
+      const { data: existingAffiliate } = await adminClient
+        .from('affiliates')
+        .select('id')
+        .eq('user_id', user.id)
+        .single();
+
+      if (!existingAffiliate) {
+        // Generate a unique referral code
+        const referralCode = Math.random().toString(36).substring(2, 10).toUpperCase();
+        
+        await adminClient.from('affiliates').insert({
+          user_id: user.id,
+          referral_code: referralCode,
+          tier: 'base',
+          commission_rate: 20.0,
+          is_active: true,
+        });
+        
+        console.log('[RevenueCat Sync] Created affiliate record for user:', user.id, 'code:', referralCode);
+      }
+    } catch (affiliateError) {
+      // Don't fail the sync if affiliate creation fails - subscription is the priority
+      console.error('[RevenueCat Sync] Error creating affiliate (non-fatal):', affiliateError);
+    }
+
     console.log('[RevenueCat Sync] Successfully synced subscription for user:', user.id, 'tier:', tier);
     return NextResponse.json({ synced: true, tier });
   } catch (error: any) {
