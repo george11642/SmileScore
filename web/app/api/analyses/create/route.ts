@@ -496,6 +496,44 @@ export async function POST(request: Request) {
 
     console.log('[Analysis API] Processing', uploadedPhotos.length, 'photo(s) with angles:', uploadedPhotos.map(p => p.angle).join(', '));
 
+    // Primary photo is the first one (usually front)
+    const primaryPhoto = uploadedPhotos[0];
+    // Remove base64Data before storing (only needed for OpenAI processing)
+    const photosForDb = uploadedPhotos.map(({ base64Data, ...photo }) => photo);
+
+    // Create analysis record early with processing status
+    console.log('[Analysis API] Creating analysis record with processing status');
+    const { data: analysisRecord, error: createError } = await supabase
+      .from('analyses')
+      .insert({
+        user_id: user.id,
+        photo_url: primaryPhoto.url,
+        photo_storage_path: primaryPhoto.storage_path,
+        photos: photosForDb,
+        score: 0, // Placeholder, will be updated
+        summary: { what_looks_good: [], needs_attention: [], concerns: [] }, // Placeholder
+        recommendations: { daily_routines: [], weekly_routines: [] }, // Placeholder
+        is_locked: isLocked,
+        status: 'processing',
+        processing_stage: 'uploading',
+      })
+      .select()
+      .single();
+
+    if (createError) {
+      console.error('[Analysis API] Failed to create analysis record:', createError);
+      return NextResponse.json({ error: createError.message }, { status: 500, headers: corsHeaders });
+    }
+
+    const analysisId = analysisRecord.id;
+    console.log('[Analysis API] Analysis record created with ID:', analysisId);
+
+    // Update status to analyzing
+    await supabase
+      .from('analyses')
+      .update({ processing_stage: 'analyzing' })
+      .eq('id', analysisId);
+
     // Prepare images for OpenAI Vision API
     const imageContents = uploadedPhotos.map(photo => ({
       type: 'image_url' as const,
@@ -552,23 +590,17 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
     const analysisResult = JSON.parse(completion.choices[0].message.content || '{}');
     console.log('[Analysis API] Analysis score:', analysisResult.score);
 
-    // Primary photo is the first one (usually front)
-    const primaryPhoto = uploadedPhotos[0];
+    // Update status to generating_recommendations
+    await supabase
+      .from('analyses')
+      .update({ processing_stage: 'generating_recommendations' })
+      .eq('id', analysisId);
 
-    // Store analysis in database
-    console.log('[Analysis API] Storing analysis in database for user:', user.id);
-    // Remove base64Data before storing (only needed for OpenAI processing)
-    const photosForDb = uploadedPhotos.map(({ base64Data, ...photo }) => photo);
-    
+    // Update analysis with results
+    console.log('[Analysis API] Updating analysis with results');
     const { data: analysis, error: dbError } = await supabase
       .from('analyses')
-      .insert({
-        user_id: user.id,
-        // Keep photo_url and photo_storage_path for backward compatibility (use first photo)
-        photo_url: primaryPhoto.url,
-        photo_storage_path: primaryPhoto.storage_path,
-        // Store all photos in new photos array (without base64Data)
-        photos: photosForDb,
+      .update({
         score: analysisResult.score || 0,
         summary: {
           what_looks_good: analysisResult.what_looks_good || [],
@@ -579,9 +611,10 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
           daily_routines: analysisResult.recommendations?.daily_routines || [],
           weekly_routines: analysisResult.recommendations?.weekly_routines || [],
         },
-        // Mark as locked if limit was reached
-        is_locked: isLocked,
+        status: 'completed',
+        processing_stage: 'completed',
       })
+      .eq('id', analysisId)
       .select()
       .single();
 
@@ -592,10 +625,15 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
         details: dbError.details,
         hint: dbError.hint,
       });
+      // Mark as failed
+      await supabase
+        .from('analyses')
+        .update({ status: 'failed' })
+        .eq('id', analysisId);
       return NextResponse.json({ error: dbError.message }, { status: 500, headers: corsHeaders });
     }
 
-    console.log('[Analysis API] Analysis created successfully - ID:', analysis.id);
+    console.log('[Analysis API] Analysis completed successfully - ID:', analysis.id);
     return NextResponse.json(analysis, { headers: corsHeaders });
   } catch (error: any) {
     console.error('[Analysis API] Unexpected error:', {
@@ -603,6 +641,32 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
       stack: error.stack,
       name: error.name,
     });
+    
+    // If we created an analysis record, mark it as failed
+    // Note: analysisId might not be in scope if error occurred before creation
+    // We'll handle this by checking if we can find a recent processing analysis for this user
+    try {
+      if (user && supabase) {
+        const { data: recentAnalysis } = await supabase
+          .from('analyses')
+          .select('id')
+          .eq('user_id', user.id)
+          .eq('status', 'processing')
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        
+        if (recentAnalysis) {
+          await supabase
+            .from('analyses')
+            .update({ status: 'failed' })
+            .eq('id', recentAnalysis.id);
+        }
+      }
+    } catch (updateError) {
+      console.error('[Analysis API] Failed to mark analysis as failed:', updateError);
+    }
+    
     return NextResponse.json({ error: error.message || 'Analysis failed' }, { status: 500, headers: corsHeaders });
   }
 }

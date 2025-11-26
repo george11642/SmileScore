@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -70,6 +70,7 @@ import { handleError } from '../utils/errorHandler';
 import { getApiUrl } from '../lib/utils/apiUrl';
 import { getRoutineSuggestion, type Analysis as AnalysisType, type RoutineSuggestion } from '../lib/routines/routineSuggestionEngine';
 import { ShareCard } from '../components/ShareCard';
+import { AnalysisLoadingScreen } from '../components/AnalysisLoadingScreen';
 import { Share2 } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
@@ -103,12 +104,27 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
   const [hasSubscription, setHasSubscription] = useState(false);
   const [photosWithSignedUrls, setPhotosWithSignedUrls] = useState<any[]>([]);
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
+  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const pollingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   useEffect(() => {
     if (id && user) {
       loadAnalysis();
       checkSubscription();
     }
+
+    // Cleanup polling on unmount
+    return () => {
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+        pollingIntervalRef.current = null;
+      }
+      if (pollingTimeoutRef.current) {
+        clearTimeout(pollingTimeoutRef.current);
+        pollingTimeoutRef.current = null;
+      }
+    };
   }, [id, user]);
 
   // Refresh subscription status when screen comes into focus
@@ -215,12 +231,23 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
       if (data) {
         console.log('Analysis loaded:', {
           id: data.id,
+          status: data.status,
+          processing_stage: data.processing_stage,
           is_locked: data.is_locked,
           hasPhotos: !!(data.photos && data.photos.length > 0),
           hasPhotoUrl: !!data.photo_url,
           photosCount: data.photos?.length || 0
         });
         setAnalysis(data);
+
+        // Check if analysis is still processing
+        // Handle backward compatibility: if status is null/undefined, assume completed
+        const analysisStatus = data.status || 'completed';
+        if (analysisStatus === 'processing' || analysisStatus === 'pending') {
+          startPolling();
+        } else if (analysisStatus === 'failed') {
+          setAnalysisError('Analysis processing failed. Please try again.');
+        }
 
         // Generate signed URLs for photos
         const photos = data.photos && Array.isArray(data.photos) && data.photos.length > 0
@@ -239,42 +266,115 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
           setSelectedPhotoIndex(0);
         }
 
-        // Load previous analysis for comparison
-        if (data.created_at && data.id) {
-          const { data: previous } = await supabase
-            .from('analyses')
-            .select('*')
-            .eq('user_id', user.id)
-            .neq('id', data.id)
-            .lt('created_at', data.created_at)
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
+        // Load previous analysis for comparison (only if analysis is completed)
+        if (data.status === 'completed') {
+          if (data.created_at && data.id) {
+            const { data: previous } = await supabase
+              .from('analyses')
+              .select('*')
+              .eq('user_id', user.id)
+              .neq('id', data.id)
+              .lt('created_at', data.created_at)
+              .order('created_at', { ascending: false })
+              .limit(1)
+              .maybeSingle();
 
-          if (previous) {
-            setPreviousAnalysis(previous);
-          }
-        } else if (data.id) {
-          // If no created_at but have ID, just get the most recent analysis that's not this one
-          const { data: previous } = await supabase
-            .from('analyses')
-            .select('*')
-            .eq('user_id', user.id)
-            .neq('id', data.id)
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
+            if (previous) {
+              setPreviousAnalysis(previous);
+            }
+          } else if (data.id) {
+            // If no created_at but have ID, just get the most recent analysis that's not this one
+            const { data: previous } = await supabase
+              .from('analyses')
+              .select('*')
+              .eq('user_id', user.id)
+              .neq('id', data.id)
+              .order('created_at', { ascending: false })
+              .limit(1)
+              .maybeSingle();
 
-          if (previous) {
-            setPreviousAnalysis(previous);
+            if (previous) {
+              setPreviousAnalysis(previous);
+            }
           }
         }
       }
     } catch (error) {
       handleError(error, 'loadAnalysis');
+      setAnalysisError('Failed to load analysis. Please try again.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const startPolling = () => {
+    // Clear any existing polling
+    if (pollingIntervalRef.current) {
+      clearInterval(pollingIntervalRef.current);
+      pollingIntervalRef.current = null;
+    }
+    if (pollingTimeoutRef.current) {
+      clearTimeout(pollingTimeoutRef.current);
+      pollingTimeoutRef.current = null;
+    }
+
+    // Set timeout for 2 minutes
+    const timeout = setTimeout(() => {
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+        pollingIntervalRef.current = null;
+      }
+      setAnalysisError('Analysis is taking longer than expected. Please refresh or try again.');
+    }, 120000); // 2 minutes
+
+    pollingTimeoutRef.current = timeout;
+
+    // Poll every 1.5 seconds
+    const interval = setInterval(async () => {
+      if (!user || !id) return;
+
+      try {
+        const { data: rawData } = await supabase
+          .from('analyses')
+          .select('status, processing_stage')
+          .eq('id', id)
+          .eq('user_id', user.id)
+          .single();
+
+        const data = Array.isArray(rawData) ? rawData[0] : rawData;
+
+        if (data) {
+          // Update analysis state with new status
+          setAnalysis((prev: any) => ({
+            ...prev,
+            status: data.status,
+            processing_stage: data.processing_stage,
+          }));
+
+          if (data.status === 'completed') {
+            // Stop polling and reload full analysis
+            clearInterval(interval);
+            clearTimeout(timeout);
+            pollingIntervalRef.current = null;
+            pollingTimeoutRef.current = null;
+            // Reload full analysis data
+            loadAnalysis();
+          } else if (data.status === 'failed') {
+            // Stop polling on failure
+            clearInterval(interval);
+            clearTimeout(timeout);
+            pollingIntervalRef.current = null;
+            pollingTimeoutRef.current = null;
+            setAnalysisError('Analysis processing failed. Please try again.');
+          }
+        }
+      } catch (error) {
+        console.error('Polling error:', error);
+        // Continue polling on error (might be temporary network issue)
+      }
+    }, 1500); // Poll every 1.5 seconds
+
+    pollingIntervalRef.current = interval;
   };
 
   const loadRoutineSuggestion = async () => {
@@ -872,6 +972,28 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
     );
   }
 
+  // Show loading screen if analysis is still processing
+  // Handle backward compatibility: if status is null/undefined, assume completed
+  const analysisStatus = analysis.status || 'completed';
+  if (analysisStatus === 'processing' || analysisStatus === 'pending') {
+    return (
+      <AnalysisLoadingScreen
+        processingStage={analysis.processing_stage || 'uploading'}
+        error={analysisError}
+      />
+    );
+  }
+
+  // Show error screen if analysis failed
+  if (analysisStatus === 'failed' || analysisError) {
+    return (
+      <AnalysisLoadingScreen
+        processingStage={null}
+        error={analysisError || 'Analysis processing failed. Please try again.'}
+      />
+    );
+  }
+
   return (
     <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
         <View style={styles.content}>
@@ -1176,6 +1298,24 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
                 )}
               </View>
               
+              {/* Contextual suggestion message */}
+              {!loadingSuggestion && routineSuggestion && routineSuggestion.showAction && !routinesAdded && (
+                <View style={styles.suggestionHeader}>
+                  <Text style={styles.suggestionIcon}>
+                    {routineSuggestion.type === 'first_analysis' ? '✨' : 
+                     routineSuggestion.type === 'new_concern' ? '⚠️' : 
+                     routineSuggestion.type === 'declining_trend' ? '📉' : '💡'}
+                  </Text>
+                  <View style={styles.suggestionTextContainer}>
+                    <Text style={[styles.suggestionMessage, { color: theme.colors.text }]}>
+                      {routineSuggestion.type === 'first_analysis' 
+                        ? 'Create a trackable routine from these recommendations to start building healthy habits.'
+                        : routineSuggestion.message}
+                    </Text>
+                  </View>
+                </View>
+              )}
+              
               {(() => {
                 const isLocked = analysis.is_locked && !hasSubscription;
                 const dailyRoutines = analysis.recommendations.daily_routines || [];
@@ -1219,129 +1359,37 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
                         <Text style={styles.unlockButtonText}>🔓 Unlock Full Recommendations</Text>
                       </TouchableOpacity>
                     )}
+                    
+                    {/* Action button when suggestion exists */}
+                    {!loadingSuggestion && routineSuggestion && routineSuggestion.showAction && !routinesAdded && (
+                      <Button
+                        onPress={handleAddToRoutines}
+                        variant="primary"
+                        size="md"
+                        loading={addingToRoutines}
+                        disabled={addingToRoutines}
+                        fullWidth
+                        style={{ marginTop: scaling.verticalScale(16) }}
+                      >
+                        {routineSuggestion.actionLabel || 'Create Your Routine'}
+                      </Button>
+                    )}
+                    
+                    {/* Concerns display */}
+                    {!loadingSuggestion && routineSuggestion && routineSuggestion.concerns && routineSuggestion.concerns.length > 0 && (
+                      <View style={[styles.concernsContainer, { borderTopColor: theme.colors.border, marginTop: scaling.verticalScale(12) }]}>
+                        <Text style={[styles.concernsTitle, { color: theme.colors.text }]}>New concerns:</Text>
+                        {routineSuggestion.concerns.map((concern, idx) => (
+                          <Text key={idx} style={[styles.concernItem, { color: theme.colors.textSecondary }]}>• {concern}</Text>
+                        ))}
+                      </View>
+                    )}
                   </>
                 );
               })()}
             </Card>
           )}
 
-          {/* Routine Suggestion - Separate Card */}
-          {!loadingSuggestion && routineSuggestion && routineSuggestion.showAction && !routinesAdded && analysis?.recommendations && hasRecommendations() && (
-            <Card variant="elevated" padding="lg" style={{ marginBottom: scaling.verticalScale(20) }}>
-              <View style={styles.suggestionHeader}>
-                <Text style={styles.suggestionIcon}>
-                  {routineSuggestion.type === 'first_analysis' ? '✨' : 
-                   routineSuggestion.type === 'new_concern' ? '⚠️' : 
-                   routineSuggestion.type === 'declining_trend' ? '📉' : '💡'}
-                </Text>
-                <View style={styles.suggestionTextContainer}>
-                  <Text style={[styles.suggestionMessage, { color: theme.colors.text }]}>
-                    {routineSuggestion.type === 'first_analysis' 
-                      ? 'Create a trackable routine from these recommendations to start building healthy habits.'
-                      : routineSuggestion.message}
-                  </Text>
-                </View>
-              </View>
-              
-              {/* Show preview of recommended routines */}
-              {(() => {
-                const isLocked = !hasSubscription;
-                const dailyRoutines = analysis.recommendations.daily_routines || [];
-                const weeklyRoutines = analysis.recommendations.weekly_routines || [];
-                
-                // For non-subscribers, show 1 item from each category, then blur the rest (consistent with Your Plan)
-                const dailyToShow = isLocked ? 1 : dailyRoutines.length;
-                const weeklyToShow = isLocked ? 1 : weeklyRoutines.length;
-                const dailyRemaining = isLocked ? dailyRoutines.length - dailyToShow : 0;
-                const weeklyRemaining = isLocked ? weeklyRoutines.length - weeklyToShow : 0;
-                const totalRemaining = dailyRemaining + weeklyRemaining;
-                
-                return (
-                  <View style={styles.routinePreviewContainer}>
-                    {dailyRoutines.length > 0 && (
-                      <View style={styles.routineSection}>
-                        <Text style={[styles.routineTitle, { color: theme.colors.text }]}>Daily Routine</Text>
-                        {dailyRoutines.map((item: string, index: number) => {
-                          const shouldBlur = isLocked && index >= dailyToShow;
-                          
-                          return (
-                            <View key={index} style={styles.listItemContainer}>
-                              <View style={[styles.bulletPoint, { backgroundColor: theme.colors.primary }]} />
-                              <Text 
-                                style={[
-                                  styles.listItemText, 
-                                  { color: theme.colors.text },
-                                  shouldBlur && styles.blurredText
-                                ]}
-                              >
-                                {item}
-                              </Text>
-                            </View>
-                          );
-                        })}
-                      </View>
-                    )}
-                    
-                    {weeklyRoutines.length > 0 && (
-                      <View style={styles.routineSection}>
-                        <Text style={[styles.routineTitle, { color: theme.colors.text }]}>Weekly Routine</Text>
-                        {weeklyRoutines.map((item: string, index: number) => {
-                          const shouldBlur = isLocked && index >= weeklyToShow;
-                          
-                          return (
-                            <View key={index} style={styles.listItemContainer}>
-                              <View style={[styles.bulletPoint, { backgroundColor: theme.colors.primary }]} />
-                              <Text 
-                                style={[
-                                  styles.listItemText, 
-                                  { color: theme.colors.text },
-                                  shouldBlur && styles.blurredText
-                                ]}
-                              >
-                                {item}
-                              </Text>
-                            </View>
-                          );
-                        })}
-                      </View>
-                    )}
-                    
-                    {isLocked && totalRemaining > 0 && (
-                      <TouchableOpacity
-                        style={[styles.unlockTeaser, { backgroundColor: theme.colors.primary + '15', borderColor: theme.colors.primary, marginTop: 8 }]}
-                        onPress={() => navigation.navigate('Pricing')}
-                      >
-                        <Text style={[styles.unlockTeaserText, { color: theme.colors.primary }]}>
-                          🔓 Unlock to see {totalRemaining} more routine{totalRemaining > 1 ? 's' : ''}
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                );
-              })()}
-              
-              <Button
-                onPress={handleAddToRoutines}
-                variant="primary"
-                size="md"
-                loading={addingToRoutines}
-                disabled={addingToRoutines}
-                fullWidth
-                style={{ marginTop: scaling.verticalScale(12) }}
-              >
-                {routineSuggestion.actionLabel || 'Create Your Routine'}
-              </Button>
-              {routineSuggestion.concerns && routineSuggestion.concerns.length > 0 && (
-                <View style={[styles.concernsContainer, { borderTopColor: theme.colors.border, marginTop: scaling.verticalScale(12) }]}>
-                  <Text style={[styles.concernsTitle, { color: theme.colors.text }]}>New concerns:</Text>
-                  {routineSuggestion.concerns.map((concern, idx) => (
-                    <Text key={idx} style={[styles.concernItem, { color: theme.colors.textSecondary }]}>• {concern}</Text>
-                  ))}
-                </View>
-              )}
-            </Card>
-          )}
-          
           {!loadingSuggestion && routineSuggestion && !routineSuggestion.showAction && (
             <Card variant="elevated" padding="lg" style={{ marginBottom: scaling.verticalScale(20) }}>
               <View style={[styles.noSuggestionContainer, { backgroundColor: theme.colors.success + '20', borderColor: theme.colors.success }]}>
