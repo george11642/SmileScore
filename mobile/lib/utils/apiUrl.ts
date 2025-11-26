@@ -9,19 +9,30 @@ import { Platform } from 'react-native';
 export function getApiUrl(): string {
   let apiUrl = process.env.EXPO_PUBLIC_APP_URL;
   
+  // Normalize smile-score.com URLs to use www to avoid redirect issues
+  const normalizeUrl = (url: string): string => {
+    if (url && url.includes('smile-score.com') && !url.includes('www.smile-score.com')) {
+      return url.replace('smile-score.com', 'www.smile-score.com');
+    }
+    return url;
+  };
+  
   // On web, use EXPO_PUBLIC_APP_URL or fall back to window.location.origin
   if (Platform.OS === 'web') {
     if (apiUrl) {
-      return apiUrl;
+      return normalizeUrl(apiUrl);
     }
     if (typeof window !== 'undefined' && window.location) {
-      return window.location.origin;
+      return normalizeUrl(window.location.origin);
     }
   }
   
   // On mobile, replace localhost with appropriate network address ONLY if it contains localhost
   if (Platform.OS !== 'web') {
     if (apiUrl) {
+      // Normalize URL first
+      apiUrl = normalizeUrl(apiUrl);
+      
       // Only replace localhost if the URL actually contains it (development mode)
       if (apiUrl.includes('localhost')) {
         // Replace localhost with network IP for mobile devices
@@ -39,8 +50,8 @@ export function getApiUrl(): string {
           apiUrl = apiUrl.replace('localhost', '10.0.0.36');
         }
       }
-      // If apiUrl doesn't contain localhost, return it as-is (production URL)
-      return apiUrl;
+      // If apiUrl doesn't contain localhost, normalize and return it (production URL)
+      return normalizeUrl(apiUrl);
     }
     
     // If no EXPO_PUBLIC_APP_URL set, this is an error in production
