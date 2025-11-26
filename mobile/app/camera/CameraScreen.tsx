@@ -490,23 +490,34 @@ export default function CameraScreen({ navigation, route }: any) {
         bodySize: JSON.stringify({ photos_data: uploadedPhotos }).length,
       });
 
+      // Create AbortController for timeout handling (AbortSignal.timeout not available in React Native)
+      const abortController = new AbortController();
+      const timeoutId = setTimeout(() => {
+        abortController.abort();
+      }, 65000); // 65 seconds (slightly longer than our timeout promise)
+
       const fetchPromise = fetch(analysisEndpoint, {
         method: 'POST',
         headers,
         body: JSON.stringify({
           photos_data: uploadedPhotos, // Now sending storage paths instead of base64
         }),
-        // Add signal for timeout handling
-        signal: AbortSignal.timeout(65000), // 65 seconds (slightly longer than our timeout promise)
-      }).catch((fetchError: any) => {
-        // Log fetch errors separately
-        console.error('❌ [CameraScreen] Fetch error:', {
-          name: fetchError.name,
-          message: fetchError.message,
-          cause: fetchError.cause,
+        signal: abortController.signal,
+      })
+        .finally(() => {
+          // Clear timeout if request completes before timeout
+          clearTimeout(timeoutId);
+        })
+        .catch((fetchError: any) => {
+          // Log fetch errors separately
+          console.error('❌ [CameraScreen] Fetch error:', {
+            name: fetchError.name,
+            message: fetchError.message,
+            cause: fetchError.cause,
+            aborted: fetchError.name === 'AbortError',
+          });
+          throw fetchError;
         });
-        throw fetchError;
-      });
 
       // Race between fetch and timeout
       const analysisResponse = await Promise.race([fetchPromise, timeoutPromise]);
