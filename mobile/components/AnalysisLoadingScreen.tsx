@@ -107,7 +107,13 @@ export function AnalysisLoadingScreen({ processingStage, error }: AnalysisLoadin
             Analyzing Your Smile
           </Text>
           <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
-            This usually takes 10-30 seconds...
+            {processingStage === 'uploading' 
+              ? 'Uploading your photos...'
+              : processingStage === 'analyzing'
+              ? 'Our AI is analyzing your smile...'
+              : processingStage === 'generating_recommendations'
+              ? 'Creating personalized recommendations...'
+              : 'Processing your analysis...'}
           </Text>
         </View>
 
