@@ -602,11 +602,11 @@ export async function POST(request: Request) {
         let completion;
         try {
           const openAIPromise = openai.chat.completions.create({
-            model: 'gpt-5-mini',
+            model: 'gpt-4o-mini',
             messages: [
               {
                 role: 'system',
-                content: `You are an oral hygiene assistant. Analyze the provided images of teeth and provide a comprehensive assessment.
+                content: `You are an oral hygiene assistant. Analyze the provided images of teeth and provide a detailed, comprehensive assessment.
 
 The user may provide 1, 2, or 3 images from different angles. Analyze whatever images are provided:
 - If only 1 image: Analyze what you can see from that single angle (usually front view)
@@ -622,19 +622,19 @@ Provide:
 1. A numeric score from 0-100 based on visible oral hygiene from the provided angle(s) (tooth coloration, plaque, gum redness, surface staining, alignment, cleanliness)
 2. A structured JSON response with:
    - score: number (0-100) - comprehensive score based on all provided images
-   - what_looks_good: array of positive observations (mention which angle(s) showed these if multiple images)
-   - needs_attention: array of areas that need improvement (note which angle(s) revealed these if multiple images)
-   - concerns: array of any visible concerns that should be discussed with a dentist
-   - recommendations: object with daily_routines (array) and weekly_routines (array) of non-medical suggestions
+   - what_looks_good: array of detailed positive observations (mention which angle(s) showed these if multiple images, be specific about what you observe)
+   - needs_attention: array of detailed areas that need improvement (note which angle(s) revealed these if multiple images, explain what needs work)
+   - concerns: array of any visible concerns that should be discussed with a dentist (be specific about what you see)
+   - recommendations: object with daily_routines (array of detailed, actionable suggestions) and weekly_routines (array of detailed, actionable suggestions)
 
-Remember: This is NOT medical advice. Be friendly, encouraging, and always recommend seeing a dentist for any concerns. Work with whatever images are provided - even a single front view can provide valuable insights.`,
+Be thorough and detailed in your observations. Provide specific, actionable feedback. Mention specific teeth, areas, or conditions when relevant. This is NOT medical advice. Be friendly, encouraging, and always recommend seeing a dentist for any concerns. Work with whatever images are provided - even a single front view can provide valuable insights.`,
               },
               {
                 role: 'user',
                 content: [
                   {
                     type: 'text',
-                    text: `Analyze the provided ${backgroundUploadedPhotos.length} image${backgroundUploadedPhotos.length > 1 ? 's' : ''} from ${backgroundUploadedPhotos.length === 1 ? 'the' : 'the following'} angle${backgroundUploadedPhotos.length > 1 ? 's' : ''}: ${backgroundUploadedPhotos.map(p => p.angle).join(', ')}. Provide a comprehensive oral hygiene assessment in the requested JSON format. ${backgroundUploadedPhotos.length > 1 ? 'Consider all angles together for the most accurate assessment.' : 'Analyze what you can see from this single angle.'}`,
+                    text: `Analyze the provided ${backgroundUploadedPhotos.length} image${backgroundUploadedPhotos.length > 1 ? 's' : ''} from ${backgroundUploadedPhotos.length === 1 ? 'the' : 'the following'} angle${backgroundUploadedPhotos.length > 1 ? 's' : ''}: ${backgroundUploadedPhotos.map(p => p.angle).join(', ')}. Provide a detailed, comprehensive oral hygiene assessment in the requested JSON format. Be thorough and specific in your observations. ${backgroundUploadedPhotos.length > 1 ? 'Consider all angles together for the most accurate assessment.' : 'Analyze what you can see from this single angle.'}`,
                   },
                   ...imageContents,
                 ],
