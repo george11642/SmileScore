@@ -602,7 +602,7 @@ export async function POST(request: Request) {
         let completion;
         try {
           const openAIPromise = openai.chat.completions.create({
-            model: 'gpt-4o-mini',
+            model: 'gpt-5-mini',
             messages: [
               {
                 role: 'system',
