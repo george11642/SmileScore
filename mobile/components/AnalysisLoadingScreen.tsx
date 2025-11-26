@@ -175,7 +175,8 @@ export function AnalysisLoadingScreen({ processingStage, error }: AnalysisLoadin
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Card variant="elevated" padding="lg" style={styles.card}>
+      <View style={styles.cardWrapper}>
+        <Card variant="elevated" padding="lg" style={styles.card}>
         <View style={styles.header}>
           <Animated.View 
             style={[
@@ -287,6 +288,7 @@ export function AnalysisLoadingScreen({ processingStage, error }: AnalysisLoadin
           })}
         </View>
       </Card>
+      </View>
     </View>
   );
 }
@@ -296,11 +298,15 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: spacing.xl,
+  },
+  cardWrapper: {
+    width: '100%',
+    maxWidth: 420,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.xl,
   },
   card: {
     width: '100%',
-    maxWidth: 420,
     borderRadius: borderRadius.xl,
   },
   header: {
