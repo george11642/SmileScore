@@ -832,8 +832,8 @@ export default function CameraScreen({ navigation, route }: any) {
             <View style={styles.processingOverlay}>
               <View style={[styles.processingCard, { backgroundColor: theme.colors.card }]}>
                 <Loader size={32} color={theme.colors.primary} />
-                <Text style={[styles.processingText, { color: theme.colors.text }]}>Analyzing your smile...</Text>
-                <Text style={[styles.processingSubtext, { color: theme.colors.textSecondary }]}>This may take a few seconds</Text>
+                <Text style={[styles.processingText, { color: theme.colors.text }]}>Uploading photos...</Text>
+                <Text style={[styles.processingSubtext, { color: theme.colors.textSecondary }]}>Preparing your analysis</Text>
               </View>
             </View>
           )}
