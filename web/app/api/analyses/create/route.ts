@@ -391,14 +391,14 @@ export async function POST(request: Request) {
         if (downloadError) {
           console.error(`[Analysis API] Download error for ${photo.angle}:`, {
             error: downloadError.message,
-            statusCode: downloadError.statusCode,
             errorCode: downloadError.error,
+            name: downloadError.name,
             path: cleanPath,
             originalPath: photo.storage_path,
           });
           return NextResponse.json({ 
             error: `Failed to download ${photo.angle} photo: ${downloadError.message}`,
-            details: downloadError.error,
+            details: downloadError.error || downloadError.message,
             path: cleanPath,
           }, { status: 500, headers: corsHeaders });
         }
