@@ -8,6 +8,10 @@ import { NextResponse } from 'next/server';
 export const runtime = 'nodejs';
 export const maxDuration = 60; // 60 seconds for OpenAI processing
 
+// Route segment config - ensure this route is accessible
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 // CORS headers - allow all origins for mobile app
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
