@@ -2,7 +2,8 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { supabase } from '../supabase/client';
 
-// Configure notification handler
+// Configure notification handler for foreground notifications
+// This controls how notifications appear when the app is in the foreground
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -12,6 +13,14 @@ Notifications.setNotificationHandler({
     shouldShowList: true,
   }),
 });
+
+// Re-export notification handler utilities for convenience
+export { 
+  setupNotificationListeners, 
+  cleanupNotificationListeners,
+  setNotificationNavigationRef,
+  handleInitialNotification 
+} from './notificationHandler';
 
 /**
  * Register for push notifications and get the Expo push token

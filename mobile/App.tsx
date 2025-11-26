@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { AuthProvider, useAuth } from './lib/auth/context';
-import { NavigationContainer, DefaultTheme as NavDefaultTheme, DarkTheme as NavDarkTheme } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme as NavDefaultTheme, DarkTheme as NavDarkTheme, NavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -41,6 +41,12 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { LightTheme, DarkTheme } from './lib/theme';
 import { initializePushNotifications } from './lib/notifications/pushToken';
 import { scheduleTaskNotifications } from './lib/notifications/scheduleNotifications';
+import { 
+  setupNotificationListeners, 
+  cleanupNotificationListeners, 
+  setNotificationNavigationRef,
+  handleInitialNotification 
+} from './lib/notifications/notificationHandler';
 import { supabase } from './lib/supabase/client';
 
 // Sentry is completely disabled in development builds to avoid constructor errors
@@ -535,8 +541,33 @@ function RootNavigator() {
     showing: navigationDecision,
   });
 
+  // Navigation ref for notification handling
+  const navigationRef = useRef<NavigationContainerRef<any>>(null);
+  
+  // Set up notification listeners on mount
+  useEffect(() => {
+    setupNotificationListeners();
+    
+    return () => {
+      cleanupNotificationListeners();
+    };
+  }, []);
+  
+  // Handle navigation ref and initial notification
+  const onNavigationReady = useCallback(() => {
+    if (navigationRef.current) {
+      setNotificationNavigationRef(navigationRef.current);
+      // Check if app was opened from a notification
+      handleInitialNotification();
+    }
+  }, []);
+
   return (
-    <NavigationContainer theme={colorScheme === 'dark' ? NavDarkTheme : NavDefaultTheme}>
+    <NavigationContainer 
+      ref={navigationRef}
+      theme={colorScheme === 'dark' ? NavDarkTheme : NavDefaultTheme}
+      onReady={onNavigationReady}
+    >
       {user ? (
         onboardingCompleted ? (
           firstAnalysisCompleted ? (
