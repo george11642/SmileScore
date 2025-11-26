@@ -24,3 +24,6 @@ if (Sentry && process.env.SENTRY_DSN) {
   });
 }
 
+// Export to make this a valid ES module
+export {};
+
