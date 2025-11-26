@@ -45,6 +45,10 @@ export async function POST(request: Request) {
   console.log('[Analysis API] Content-Length:', request.headers.get('content-length'));
   console.log('[Analysis API] User-Agent:', request.headers.get('user-agent'));
   
+  // Declare variables outside try block so they're accessible in catch block
+  let supabase: any;
+  let user: any;
+  
   try {
     
     // Debug: Log all headers to see what's being received
@@ -98,9 +102,6 @@ export async function POST(request: Request) {
       // Fallback: try direct get
       authHeader = request.headers.get('authorization') || request.headers.get('Authorization') || null;
     }
-    
-    let supabase;
-    let user;
 
     if (authHeader && authHeader.startsWith('Bearer ')) {
       // Bearer token authentication (works for both mobile and web)
