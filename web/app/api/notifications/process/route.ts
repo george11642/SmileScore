@@ -170,11 +170,11 @@ export async function POST(request: NextRequest) {
 
 async function handleProcessRequest(request: NextRequest) {
   try {
-    // Verify this is called from a trusted source (e.g., cron job with secret)
+    // Verify this is called from a trusted source (required)
     const authHeader = request.headers.get('authorization');
     const expectedSecret = process.env.CRON_SECRET;
 
-    if (expectedSecret && authHeader !== `Bearer ${expectedSecret}`) {
+    if (!expectedSecret || authHeader !== `Bearer ${expectedSecret}`) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
