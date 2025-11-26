@@ -3,6 +3,12 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { openai } from '@/lib/openai/client';
 import { enforceAnalysisLimit } from '@/lib/analysis/limits';
 import { NextResponse } from 'next/server';
+import { waitUntil } from '@vercel/functions';
+
+// Try to import after() - available in Next.js 15.1+
+// Use type assertion to make it optional if not available in this Next.js version
+import * as nextServer from 'next/server';
+const after = (nextServer as any).after as ((fn: () => Promise<any>) => void) | undefined;
 
 // Configure runtime and max duration for Vercel
 export const runtime = 'nodejs';
@@ -770,18 +776,25 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
       }
     }); // Promise created by the async IIFE with catch handler
     
-    // Use Vercel's waitUntil API to keep the function alive after response is sent
-    // This ensures the background processing completes even after the HTTP response is returned
-    if ('waitUntil' in request && typeof (request as any).waitUntil === 'function') {
-      (request as any).waitUntil(backgroundProcessing);
-      console.log('[Analysis API] Background processing wrapped in waitUntil');
-    } else {
-      // Fallback: if waitUntil is not available, log a warning but still start the background processing
+    // Use proper background processing API to keep the function alive after response is sent
+    // Try after() first (Next.js 15.1+), then fallback to waitUntil() from @vercel/functions
+    try {
+      if (typeof after === 'function') {
+        after(() => backgroundProcessing);
+        console.log('[Analysis API] Using after() for background processing');
+      } else if (typeof waitUntil === 'function') {
+        waitUntil(backgroundProcessing);
+        console.log('[Analysis API] Using waitUntil() from @vercel/functions for background processing');
+      } else {
+        throw new Error('Neither after() nor waitUntil() available');
+      }
+    } catch (error: any) {
+      // Fallback: if neither API is available, log a warning but still start the background processing
       // The processing may not complete if the function is terminated early
-      console.warn('[Analysis API] waitUntil not available on request object, background processing may be terminated early');
+      console.warn('[Analysis API] Background processing APIs not available, processing may be terminated early:', error?.message || error);
       // Start the background processing anyway (may not complete)
       backgroundProcessing.catch((error: any) => {
-        console.error('[Analysis API] Background processing failed (not wrapped in waitUntil):', error);
+        console.error('[Analysis API] Background processing failed (not wrapped in background API):', error);
       });
     }
 
