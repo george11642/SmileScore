@@ -1217,6 +1217,8 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
     const rs = scaling.scale;
     const rvs = scaling.verticalScale;
     const rms = scaling.moderateScale;
+    const safeInsetsTop = insets?.top ?? 0;
+    const safeInsetsBottom = insets?.bottom ?? 0;
     
     return StyleSheet.create({
       container: {
@@ -1229,8 +1231,8 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
       },
       content: {
         padding: rs(20),
-        paddingTop: insets.top + rvs(20),
-        paddingBottom: insets.bottom + rvs(40),
+        paddingTop: safeInsetsTop + rvs(20),
+        paddingBottom: safeInsetsBottom + rvs(40),
       },
       title: {
         fontSize: rms(28),
@@ -1646,7 +1648,7 @@ export default function RoutineCustomizationScreen({ route, navigation }: any) {
         lineHeight: rms(20),
       },
     });
-  }, [scaling, insets.top, insets.bottom]);
+  }, [scaling, insets]);
 
   if (loading) {
     return (
