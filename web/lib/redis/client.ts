@@ -16,7 +16,6 @@ export function getRedisClient(): Redis | null {
   try {
     redis = new Redis(redisUrl, {
       maxRetriesPerRequest: 3,
-      retryDelayOnFailover: 100,
       enableReadyCheck: true,
       connectTimeout: 5000,
       // TLS for Redis Labs
