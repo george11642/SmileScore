@@ -8,17 +8,23 @@ import { NextResponse } from 'next/server';
 export const runtime = 'nodejs';
 export const maxDuration = 60; // 60 seconds for OpenAI processing
 
-// CORS headers for development
+// CORS headers - allow all origins for mobile app
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  'Access-Control-Expose-Headers': 'Authorization',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS, GET',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, Accept',
+  'Access-Control-Expose-Headers': 'Authorization, Content-Type',
   'Access-Control-Allow-Credentials': 'true',
+  'Access-Control-Max-Age': '86400', // 24 hours
 };
 
-export async function OPTIONS() {
-  console.log('[Analysis API] OPTIONS preflight request received');
+export async function OPTIONS(request: Request) {
+  console.log('[Analysis API] ========== OPTIONS PREFLIGHT REQUEST ==========');
+  console.log('[Analysis API] OPTIONS request received at:', new Date().toISOString());
+  console.log('[Analysis API] Request URL:', request.url);
+  console.log('[Analysis API] Origin:', request.headers.get('origin'));
+  console.log('[Analysis API] Access-Control-Request-Method:', request.headers.get('access-control-request-method'));
+  console.log('[Analysis API] Access-Control-Request-Headers:', request.headers.get('access-control-request-headers'));
   return NextResponse.json({}, { headers: corsHeaders });
 }
 
@@ -28,9 +34,12 @@ export async function POST(request: Request) {
   console.log('[Analysis API] Request received at:', new Date().toISOString());
   console.log('[Analysis API] Request URL:', request.url);
   console.log('[Analysis API] Request method:', request.method);
+  console.log('[Analysis API] Origin:', request.headers.get('origin'));
+  console.log('[Analysis API] Referer:', request.headers.get('referer'));
   console.log('[Analysis API] Request body used:', request.bodyUsed);
   console.log('[Analysis API] Content-Type:', request.headers.get('content-type'));
   console.log('[Analysis API] Content-Length:', request.headers.get('content-length'));
+  console.log('[Analysis API] User-Agent:', request.headers.get('user-agent'));
   
   try {
     

@@ -496,6 +496,16 @@ export default function CameraScreen({ navigation, route }: any) {
         body: JSON.stringify({
           photos_data: uploadedPhotos, // Now sending storage paths instead of base64
         }),
+        // Add signal for timeout handling
+        signal: AbortSignal.timeout(65000), // 65 seconds (slightly longer than our timeout promise)
+      }).catch((fetchError: any) => {
+        // Log fetch errors separately
+        console.error('❌ [CameraScreen] Fetch error:', {
+          name: fetchError.name,
+          message: fetchError.message,
+          cause: fetchError.cause,
+        });
+        throw fetchError;
       });
 
       // Race between fetch and timeout
