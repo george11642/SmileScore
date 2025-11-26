@@ -165,7 +165,7 @@ export default function PricingPage() {
         <div className="flex justify-center mb-4 sm:mb-6">
           {/* Single Pricing Tier */}
           <motion.div
-            className="border-2 rounded-xl p-4 sm:p-5 relative bg-gradient-to-br from-white to-teal-50/30 dark:from-slate-900/95 dark:to-slate-800/95 border-teal-500 dark:border-teal-400 shadow-xl max-w-sm w-full transition-all duration-300 hover:shadow-2xl hover:border-teal-400 dark:hover:border-teal-300"
+            className="border-2 rounded-xl p-3 sm:p-4 relative bg-gradient-to-br from-white to-teal-50/30 dark:from-slate-900/95 dark:to-slate-800/95 border-teal-500 dark:border-teal-400 shadow-xl max-w-2xl w-full transition-all duration-300 hover:shadow-2xl hover:border-teal-400 dark:hover:border-teal-300"
             itemScope
             itemType="https://schema.org/Offer"
             whileHover={{ y: -4, scale: 1.01 }}
@@ -173,26 +173,37 @@ export default function PricingPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
           >
-            <div className="text-center mb-3 sm:mb-4">
-              <div className="text-2xl sm:text-3xl mb-1.5 sm:mb-2" aria-hidden="true">
-                🚀
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-2 sm:mb-3 gap-3">
+              <div className="text-center md:text-left flex-1">
+                <div className="text-2xl sm:text-3xl mb-1" aria-hidden="true">
+                  🚀
+                </div>
+                <h3 className="text-xl sm:text-2xl font-semibold mb-1 text-gray-900 dark:text-gray-100" itemProp="name">
+                  SmileScore
+                </h3>
+                <div>
+                  <span className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-gray-100" itemProp="price">
+                    {billingPeriod === 'yearly' ? PRICING.yearly.price : PRICING.monthly.price}
+                  </span>
+                  <span className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 ml-1.5 sm:ml-2" itemProp="priceCurrency" content="USD">
+                    {billingPeriod === 'yearly' ? '/year' : '/month'}
+                  </span>
+                </div>
               </div>
-              <h3 className="text-xl sm:text-2xl font-semibold mb-1.5 sm:mb-2 text-gray-900 dark:text-gray-100" itemProp="name">
-                SmileScore
-              </h3>
-              <div className="mb-3 sm:mb-4">
-                <span className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-gray-100" itemProp="price">
-                  {billingPeriod === 'yearly' ? PRICING.yearly.price : PRICING.monthly.price}
-                </span>
-                <span className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 ml-1.5 sm:ml-2" itemProp="priceCurrency" content="USD">
-                  {billingPeriod === 'yearly' ? '/year' : '/month'}
-                </span>
-              </div>
+              <motion.button
+                onClick={handleSubscribe}
+                disabled={loading !== null}
+                className="w-full md:w-auto text-center px-4 sm:px-6 py-2 sm:py-2.5 rounded-lg text-sm sm:text-base font-semibold transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed bg-gradient-to-r from-teal-600 to-cyan-600 dark:from-teal-500 dark:to-cyan-500 text-white hover:from-teal-700 hover:to-cyan-700 dark:hover:from-teal-600 dark:hover:to-cyan-600 shadow-lg hover:shadow-xl"
+                whileHover={{ scale: loading === null ? 1.02 : 1 }}
+                whileTap={{ scale: loading === null ? 0.98 : 1 }}
+              >
+                {loading === 'subscribe' ? 'Processing...' : 'Get Started'}
+              </motion.button>
             </div>
-            <ul className="space-y-2 mb-4 sm:mb-5">
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-0">
               {features.map((feature, idx) => (
                 <li key={idx} className="flex items-start">
-                  <span className="text-green-500 dark:text-green-400 mr-2 text-base sm:text-lg flex-shrink-0 mt-0.5">✓</span>
+                  <span className="text-green-500 dark:text-green-400 mr-2 text-sm sm:text-base flex-shrink-0 mt-0.5">✓</span>
                   <div className="flex-1 min-w-0">
                     <span className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 font-medium block">{feature.text}</span>
                     <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 leading-relaxed">{feature.description}</p>
@@ -200,15 +211,6 @@ export default function PricingPage() {
                 </li>
               ))}
             </ul>
-            <motion.button
-              onClick={handleSubscribe}
-              disabled={loading !== null}
-              className="w-full text-center px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg text-sm sm:text-base font-semibold transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed bg-gradient-to-r from-teal-600 to-cyan-600 dark:from-teal-500 dark:to-cyan-500 text-white hover:from-teal-700 hover:to-cyan-700 dark:hover:from-teal-600 dark:hover:to-cyan-600 shadow-lg hover:shadow-xl"
-              whileHover={{ scale: loading === null ? 1.02 : 1 }}
-              whileTap={{ scale: loading === null ? 0.98 : 1 }}
-            >
-              {loading === 'subscribe' ? 'Processing...' : 'Get Started'}
-            </motion.button>
           </motion.div>
         </div>
 
