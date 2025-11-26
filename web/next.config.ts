@@ -1,5 +1,14 @@
-import { withSentryConfig } from '@sentry/nextjs';
 import type { NextConfig } from "next";
+
+// Conditionally import Sentry only if DSN is configured
+let withSentryConfig: typeof import('@sentry/nextjs').withSentryConfig | null = null;
+if (process.env.SENTRY_DSN) {
+  try {
+    withSentryConfig = require('@sentry/nextjs').withSentryConfig;
+  } catch (error) {
+    console.warn('@sentry/nextjs not installed, skipping Sentry configuration');
+  }
+}
 
 const nextConfig: NextConfig = {
   images: {
@@ -53,8 +62,8 @@ const nextConfig: NextConfig = {
   },
 };
 
-// Wrap with Sentry if DSN is configured
-const sentryConfig = process.env.SENTRY_DSN
+// Wrap with Sentry if DSN is configured and package is available
+const sentryConfig = process.env.SENTRY_DSN && withSentryConfig
   ? withSentryConfig(nextConfig, {
       // For all available options, see:
       // https://github.com/getsentry/sentry-webpack-plugin#options
