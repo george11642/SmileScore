@@ -528,24 +528,28 @@ export async function POST(request: Request) {
     const analysisId = analysisRecord.id;
     console.log('[Analysis API] Analysis record created with ID:', analysisId);
 
-    // Update status to analyzing
-    await supabase
-      .from('analyses')
-      .update({ processing_stage: 'analyzing' })
-      .eq('id', analysisId);
+    // Return the analysis immediately so the client can show loading screen
+    // Process the analysis asynchronously in the background
+    (async () => {
+      try {
+        // Update status to analyzing
+        await supabase
+          .from('analyses')
+          .update({ processing_stage: 'analyzing' })
+          .eq('id', analysisId);
 
-    // Prepare images for OpenAI Vision API
-    const imageContents = uploadedPhotos.map(photo => ({
-      type: 'image_url' as const,
-      image_url: {
-        url: `data:image/jpeg;base64,${photo.base64Data}`,
-      },
-    }));
+        // Prepare images for OpenAI Vision API
+        const imageContents = uploadedPhotos.map(photo => ({
+          type: 'image_url' as const,
+          image_url: {
+            url: `data:image/jpeg;base64,${photo.base64Data}`,
+          },
+        }));
 
-    // Call OpenAI Vision API with all photos
-    console.log('[Analysis API] Calling OpenAI Vision API with', imageContents.length, 'images');
-    const completion = await openai.chat.completions.create({
-      model: 'gpt-5-mini',
+        // Call OpenAI Vision API with all photos
+        console.log('[Analysis API] Calling OpenAI Vision API with', imageContents.length, 'images');
+        const completion = await openai.chat.completions.create({
+          model: 'gpt-5-mini',
       messages: [
         {
           role: 'system',
@@ -625,16 +629,31 @@ Remember: This is NOT medical advice. Be friendly, encouraging, and always recom
         details: dbError.details,
         hint: dbError.hint,
       });
-      // Mark as failed
+        // Mark as failed
+        await supabase
+          .from('analyses')
+          .update({ status: 'failed' })
+          .eq('id', analysisId);
+        return; // Exit async function, don't return HTTP response here
+      }
+
+      console.log('[Analysis API] Analysis completed successfully - ID:', analysis.id);
+    } catch (processError: any) {
+      console.error('[Analysis API] Error processing analysis in background:', processError);
+      // Mark analysis as failed
       await supabase
         .from('analyses')
-        .update({ status: 'failed' })
+        .update({ 
+          status: 'failed',
+          error_message: processError.message || 'Analysis processing failed'
+        })
         .eq('id', analysisId);
-      return NextResponse.json({ error: dbError.message }, { status: 500, headers: corsHeaders });
     }
+    })(); // Execute async function immediately without awaiting
 
-    console.log('[Analysis API] Analysis completed successfully - ID:', analysis.id);
-    return NextResponse.json(analysis, { headers: corsHeaders });
+    // Return the analysis record immediately with processing status
+    console.log('[Analysis API] Returning analysis immediately with processing status');
+    return NextResponse.json(analysisRecord, { headers: corsHeaders });
   } catch (error: any) {
     console.error('[Analysis API] Unexpected error:', {
       message: error.message,
