@@ -3,6 +3,26 @@ import Redis from 'ioredis';
 // Redis client singleton
 let redis: Redis | null = null;
 
+/**
+ * Determines if TLS should be used for Redis connection based on URL
+ */
+function shouldUseTls(url: string): boolean {
+  // Check if URL explicitly uses rediss:// protocol (TLS)
+  if (url.startsWith('rediss://')) {
+    return true;
+  }
+  
+  // Check for known TLS-required providers
+  const tlsProviders = [
+    'redislabs.com',
+    'redis.cloud',
+    'upstash.io',
+    'redis-cloud',
+  ];
+  
+  return tlsProviders.some(provider => url.includes(provider));
+}
+
 export function getRedisClient(): Redis | null {
   if (redis) return redis;
   
@@ -14,12 +34,15 @@ export function getRedisClient(): Redis | null {
   }
   
   try {
+    const useTls = shouldUseTls(redisUrl);
+    
     redis = new Redis(redisUrl, {
       maxRetriesPerRequest: 3,
       enableReadyCheck: true,
       connectTimeout: 5000,
-      // TLS for Redis Labs
-      tls: redisUrl.includes('redislabs.com') ? {} : undefined,
+      // TLS configuration for providers that require it
+      // rejectUnauthorized: false is needed for some Redis providers' self-signed certificates
+      tls: useTls ? { rejectUnauthorized: false } : undefined,
     });
     
     redis.on('error', (err) => {
