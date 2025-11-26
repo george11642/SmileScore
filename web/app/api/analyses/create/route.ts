@@ -593,7 +593,7 @@ export async function POST(request: Request) {
         let completion;
         try {
           const openAIPromise = openai.chat.completions.create({
-            model: 'gpt-4o',
+            model: 'gpt-4o-mini',
             messages: [
               {
                 role: 'system',
