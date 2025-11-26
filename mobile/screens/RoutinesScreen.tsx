@@ -946,7 +946,7 @@ export default function RoutinesScreen({ navigation }: any) {
       {/* Action Buttons - Moved outside tabs for better layout */}
       {routines.length > 0 && (
         <View style={[styles.actionBar, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }]}>
-          {isPro && (
+          {hasSubscription && (
             <TouchableOpacity
               style={[styles.actionButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
               onPress={() => navigation.navigate('RoutineCustomization')}

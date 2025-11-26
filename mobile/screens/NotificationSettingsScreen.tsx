@@ -19,6 +19,12 @@ import { LightTheme, DarkTheme } from '../lib/theme';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useResponsive } from '../utils/useResponsive';
 import { responsiveBorderRadius } from '../utils/responsiveStyles';
+import { GlassView } from '../components/ui/GlassView';
+import { PremiumCard } from '../components/ui/PremiumCard';
+import { HapticButton } from '../components/ui/HapticButton';
+import { MotiView } from 'moti';
+import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
 
 /**
  * Convert 24-hour format (HH:MM) to 12-hour format (h:MM AM/PM)
@@ -74,6 +80,21 @@ export default function NotificationSettingsScreen() {
   const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
+  const isDark = colorScheme === 'dark';
+  
+  const toggleScale = useSharedValue(1);
+  
+  const handleToggle = (value: boolean, setter: (val: boolean) => void) => {
+    toggleScale.value = withSpring(1.1, { damping: 10 }, () => {
+      toggleScale.value = withSpring(1, { damping: 10 });
+    });
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setter(value);
+  };
+  
+  const toggleAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: toggleScale.value }],
+  }));
   const [loading, setLoading] = useState(true);
   const [enableTaskReminders, setEnableTaskReminders] = useState(true);
   const [enableStreakReminders, setEnableStreakReminders] = useState(true);
@@ -153,6 +174,11 @@ export default function NotificationSettingsScreen() {
     }
   };
 
+  // Guard against undefined scaling during initial render
+  if (!scaling) {
+    return null;
+  }
+
   const styles = useMemo(() => {
     const rs = scaling.scale;
     const rvs = scaling.verticalScale;
@@ -181,20 +207,6 @@ export default function NotificationSettingsScreen() {
       title: {
         fontSize: rms(28),
         fontWeight: '700',
-      },
-      section: {
-        borderRadius: responsiveBorderRadius(16),
-        padding: rs(20),
-        marginBottom: rvs(20),
-        ...(Platform.OS === 'web'
-          ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-          : {
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: rvs(2) },
-              shadowOpacity: 0.1,
-              shadowRadius: rvs(4),
-              elevation: 3,
-            }),
       },
       sectionTitle: {
         fontSize: rms(18),
@@ -264,85 +276,128 @@ export default function NotificationSettingsScreen() {
   }
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]} showsVerticalScrollIndicator={false}>
+      {/* Glass Header */}
+      <GlassView
+        intensity={isDark ? 20 : 15}
+        style={{
+          paddingTop: insets.top + 20,
+          paddingBottom: 20,
+          paddingHorizontal: scaling.scale(20),
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.border + '40',
+        }}
+      >
+        <MotiView
+          from={{ opacity: 0, translateY: -10 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500 }}
+        >
+          <View style={styles.header}>
+            <Bell size={32} color={theme.colors.primary} />
+            <Text style={[styles.title, { color: theme.colors.text }]}>Notification Settings</Text>
+          </View>
+        </MotiView>
+      </GlassView>
+
       <View style={styles.content}>
-        <View style={styles.header}>
-          <Bell size={32} color={theme.colors.primary} />
-          <Text style={[styles.title, { color: theme.colors.text }]}>Notification Settings</Text>
-        </View>
-
         {/* Reminder Types */}
-        <View style={[styles.section, { backgroundColor: theme.colors.card }]}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Reminder Types</Text>
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500, delay: 100 }}
+        >
+          <PremiumCard variant="glass" style={{ marginBottom: scaling.verticalScale(20) }}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Reminder Types</Text>
 
-          <View style={styles.settingRow}>
-            <View style={styles.settingInfo}>
-              <Text style={[styles.settingLabel, { color: theme.colors.text }]}>Task Reminders</Text>
-              <Text style={[styles.settingDesc, { color: theme.colors.textSecondary }]}>
-                Get reminded about your daily routines at scheduled times (e.g., brush teeth at 8 AM)
-              </Text>
+            <View style={styles.settingRow}>
+              <View style={styles.settingInfo}>
+                <Text style={[styles.settingLabel, { color: theme.colors.text }]}>Task Reminders</Text>
+                <Text style={[styles.settingDesc, { color: theme.colors.textSecondary }]}>
+                  Get reminded about your daily routines at scheduled times (e.g., brush teeth at 8 AM)
+                </Text>
+              </View>
+              <Animated.View style={toggleAnimatedStyle}>
+                <Switch
+                  value={enableTaskReminders}
+                  onValueChange={(val) => handleToggle(val, setEnableTaskReminders)}
+                  trackColor={{ false: '#767577', true: theme.colors.primary }}
+                />
+              </Animated.View>
             </View>
-            <Switch
-              value={enableTaskReminders}
-              onValueChange={setEnableTaskReminders}
-              trackColor={{ false: '#767577', true: theme.colors.primary }}
-            />
-          </View>
 
-          <View style={styles.settingRow}>
-            <View style={styles.settingInfo}>
-              <Text style={[styles.settingLabel, { color: theme.colors.text }]}>Streak Reminders</Text>
-              <Text style={[styles.settingDesc, { color: theme.colors.textSecondary }]}>
-                Notifications to maintain your streak
-              </Text>
+            <View style={styles.settingRow}>
+              <View style={styles.settingInfo}>
+                <Text style={[styles.settingLabel, { color: theme.colors.text }]}>Streak Reminders</Text>
+                <Text style={[styles.settingDesc, { color: theme.colors.textSecondary }]}>
+                  Notifications to maintain your streak
+                </Text>
+              </View>
+              <Animated.View style={toggleAnimatedStyle}>
+                <Switch
+                  value={enableStreakReminders}
+                  onValueChange={(val) => handleToggle(val, setEnableStreakReminders)}
+                  trackColor={{ false: '#767577', true: theme.colors.primary }}
+                />
+              </Animated.View>
             </View>
-            <Switch
-              value={enableStreakReminders}
-              onValueChange={setEnableStreakReminders}
-              trackColor={{ false: '#767577', true: theme.colors.primary }}
-            />
-          </View>
 
-          <View style={styles.settingRow}>
-            <View style={styles.settingInfo}>
-              <Text style={[styles.settingLabel, { color: theme.colors.text }]}>Analysis Reminders</Text>
-              <Text style={[styles.settingDesc, { color: theme.colors.textSecondary }]}>
-                Monthly check-in reminders
-              </Text>
+            <View style={styles.settingRow}>
+              <View style={styles.settingInfo}>
+                <Text style={[styles.settingLabel, { color: theme.colors.text }]}>Analysis Reminders</Text>
+                <Text style={[styles.settingDesc, { color: theme.colors.textSecondary }]}>
+                  Monthly check-in reminders
+                </Text>
+              </View>
+              <Animated.View style={toggleAnimatedStyle}>
+                <Switch
+                  value={enableAnalysisReminders}
+                  onValueChange={(val) => handleToggle(val, setEnableAnalysisReminders)}
+                  trackColor={{ false: '#767577', true: theme.colors.primary }}
+                />
+              </Animated.View>
             </View>
-            <Switch
-              value={enableAnalysisReminders}
-              onValueChange={setEnableAnalysisReminders}
-              trackColor={{ false: '#767577', true: theme.colors.primary }}
-            />
-          </View>
-        </View>
+          </PremiumCard>
+        </MotiView>
 
         {/* Smart Features */}
-        <View style={[styles.section, { backgroundColor: theme.colors.card }]}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Smart Features</Text>
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500, delay: 200 }}
+        >
+          <PremiumCard variant="glass" style={{ marginBottom: scaling.verticalScale(20) }}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Smart Features</Text>
 
-          <View style={styles.settingRow}>
-            <View style={styles.settingInfo}>
-              <Text style={[styles.settingLabel, { color: theme.colors.text }]}>Adaptive Timing</Text>
-              <Text style={[styles.settingDesc, { color: theme.colors.textSecondary }]}>
-                Learn your habits and send reminders at optimal times
-              </Text>
+            <View style={styles.settingRow}>
+              <View style={styles.settingInfo}>
+                <Text style={[styles.settingLabel, { color: theme.colors.text }]}>Adaptive Timing</Text>
+                <Text style={[styles.settingDesc, { color: theme.colors.textSecondary }]}>
+                  Learn your habits and send reminders at optimal times
+                </Text>
+              </View>
+              <Animated.View style={toggleAnimatedStyle}>
+                <Switch
+                  value={adaptiveTiming}
+                  onValueChange={(val) => handleToggle(val, setAdaptiveTiming)}
+                  trackColor={{ false: '#767577', true: theme.colors.primary }}
+                />
+              </Animated.View>
             </View>
-            <Switch
-              value={adaptiveTiming}
-              onValueChange={setAdaptiveTiming}
-              trackColor={{ false: '#767577', true: theme.colors.primary }}
-            />
-          </View>
-        </View>
+          </PremiumCard>
+        </MotiView>
 
         {/* Quiet Hours */}
-        <View style={[styles.section, { backgroundColor: theme.colors.card }]}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Quiet Hours</Text>
-          <Text style={[styles.settingDesc, { color: theme.colors.textSecondary, marginBottom: 16 }]}>
-            No notifications will be sent during these hours
-          </Text>
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500, delay: 300 }}
+        >
+          <PremiumCard variant="glass" style={{ marginBottom: scaling.verticalScale(20) }}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Quiet Hours</Text>
+            <Text style={[styles.settingDesc, { color: theme.colors.textSecondary, marginBottom: 16 }]}>
+              No notifications will be sent during these hours
+            </Text>
 
           <View style={styles.timeRow}>
             <TouchableOpacity
@@ -365,62 +420,68 @@ export default function NotificationSettingsScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Time Pickers */}
-          {showStartTimePicker && (
-            <DateTimePicker
-              value={startTimePickerValue}
-              mode="time"
-              is24Hour={false}
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              onChange={(event, selectedTime) => {
-                if (Platform.OS === 'android') {
-                  setShowStartTimePicker(false);
-                }
-                if (selectedTime) {
-                  const time24 = dateToTimeString(selectedTime);
-                  setQuietHoursStart(time24);
-                  setStartTimePickerValue(selectedTime);
-                  if (Platform.OS === 'ios') {
+            {/* Time Pickers */}
+            {showStartTimePicker && (
+              <DateTimePicker
+                value={startTimePickerValue}
+                mode="time"
+                is24Hour={false}
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={(event, selectedTime) => {
+                  if (Platform.OS === 'android') {
                     setShowStartTimePicker(false);
                   }
-                } else if (Platform.OS === 'ios') {
-                  setShowStartTimePicker(false);
-                }
-              }}
-            />
-          )}
+                  if (selectedTime) {
+                    const time24 = dateToTimeString(selectedTime);
+                    setQuietHoursStart(time24);
+                    setStartTimePickerValue(selectedTime);
+                    if (Platform.OS === 'ios') {
+                      setShowStartTimePicker(false);
+                    }
+                  } else if (Platform.OS === 'ios') {
+                    setShowStartTimePicker(false);
+                  }
+                }}
+              />
+            )}
 
-          {showEndTimePicker && (
-            <DateTimePicker
-              value={endTimePickerValue}
-              mode="time"
-              is24Hour={false}
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              onChange={(event, selectedTime) => {
-                if (Platform.OS === 'android') {
-                  setShowEndTimePicker(false);
-                }
-                if (selectedTime) {
-                  const time24 = dateToTimeString(selectedTime);
-                  setQuietHoursEnd(time24);
-                  setEndTimePickerValue(selectedTime);
-                  if (Platform.OS === 'ios') {
+            {showEndTimePicker && (
+              <DateTimePicker
+                value={endTimePickerValue}
+                mode="time"
+                is24Hour={false}
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={(event, selectedTime) => {
+                  if (Platform.OS === 'android') {
                     setShowEndTimePicker(false);
                   }
-                } else if (Platform.OS === 'ios') {
-                  setShowEndTimePicker(false);
-                }
-              }}
-            />
-          )}
-        </View>
+                  if (selectedTime) {
+                    const time24 = dateToTimeString(selectedTime);
+                    setQuietHoursEnd(time24);
+                    setEndTimePickerValue(selectedTime);
+                    if (Platform.OS === 'ios') {
+                      setShowEndTimePicker(false);
+                    }
+                  } else if (Platform.OS === 'ios') {
+                    setShowEndTimePicker(false);
+                  }
+                }}
+              />
+            )}
+          </PremiumCard>
+        </MotiView>
 
-        <TouchableOpacity
-          style={[styles.saveButton, { backgroundColor: theme.colors.primary }]}
-          onPress={savePreferences}
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500, delay: 400 }}
         >
-          <Text style={styles.saveButtonText}>Save Preferences</Text>
-        </TouchableOpacity>
+          <HapticButton
+            title="Save Preferences"
+            onPress={savePreferences}
+            size="lg"
+          />
+        </MotiView>
       </View>
     </ScrollView>
   );

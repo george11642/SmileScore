@@ -6,7 +6,6 @@ import {
   ScrollView,
   ActivityIndicator,
   Platform,
-  TouchableOpacity,
 } from 'react-native';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
@@ -15,6 +14,10 @@ import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
 import { useResponsive } from '../utils/useResponsive';
 import { responsiveBorderRadius } from '../utils/responsiveStyles';
+import { PremiumCard } from '../components/ui/PremiumCard';
+import { GlassView } from '../components/ui/GlassView';
+import { HapticButton } from '../components/ui/HapticButton';
+import { MotiView } from 'moti';
 
 // Simple HTML parser for educational content
 const parseHTMLContent = (html: string, theme: any, styles: any) => {
@@ -277,10 +280,17 @@ export default function ContentDetailScreen({ route, navigation }: any) {
     return subscriptionTier === 'pro';
   };
 
+  // Guard against undefined scaling during initial render
+  if (!scaling) {
+    return null;
+  }
+
+  // Create scaling shortcuts for use in JSX
+  const rs = scaling.scale;
+  const rvs = scaling.verticalScale;
+  const rms = scaling.moderateScale;
+
   const styles = useMemo(() => {
-    const rs = scaling.scale;
-    const rvs = scaling.verticalScale;
-    const rms = scaling.moderateScale;
     
     return StyleSheet.create({
       container: {
@@ -296,10 +306,12 @@ export default function ContentDetailScreen({ route, navigation }: any) {
         alignItems: 'center',
         paddingHorizontal: rs(16),
         paddingVertical: rvs(12),
+        paddingTop: insets.top + rvs(12),
         borderBottomWidth: 1,
       },
       backButtonHeader: {
         marginRight: rs(16),
+        padding: 0,
       },
       headerContent: {
         flexDirection: 'row',
@@ -326,6 +338,7 @@ export default function ContentDetailScreen({ route, navigation }: any) {
       },
       content: {
         padding: rs(20),
+        paddingTop: rvs(20),
         paddingBottom: insets.bottom + rvs(40),
       },
       titleSection: {
@@ -349,20 +362,6 @@ export default function ContentDetailScreen({ route, navigation }: any) {
         fontWeight: '600',
         textTransform: 'uppercase',
         letterSpacing: 0.5,
-      },
-      contentSection: {
-        borderRadius: responsiveBorderRadius(16),
-        padding: rs(20),
-        marginBottom: rvs(24),
-        ...(Platform.OS === 'web'
-          ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-          : {
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: rvs(2) },
-              shadowOpacity: 0.1,
-              shadowRadius: rvs(4),
-              elevation: 3,
-            }),
       },
       contentText: {
         fontSize: rms(16),
@@ -411,20 +410,6 @@ export default function ContentDetailScreen({ route, navigation }: any) {
         marginBottom: rvs(20),
         fontStyle: 'italic',
       },
-      lockedContainer: {
-        borderRadius: responsiveBorderRadius(16),
-        padding: rs(40),
-        alignItems: 'center',
-        ...(Platform.OS === 'web'
-          ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-          : {
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: rvs(2) },
-              shadowOpacity: 0.1,
-              shadowRadius: rvs(4),
-              elevation: 3,
-            }),
-      },
       lockedTitle: {
         fontSize: rms(24),
         fontWeight: '700',
@@ -437,23 +422,6 @@ export default function ContentDetailScreen({ route, navigation }: any) {
         marginBottom: rvs(24),
         lineHeight: rms(24),
       },
-      upgradeButton: {
-        paddingHorizontal: rs(24),
-        paddingVertical: rvs(12),
-        borderRadius: responsiveBorderRadius(12),
-      },
-      upgradeButtonText: {
-        color: '#fff',
-        fontSize: rms(16),
-        fontWeight: '600',
-      },
-      completionBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: rvs(12),
-        borderRadius: responsiveBorderRadius(12),
-        gap: rs(8),
-      },
       completionText: {
         fontSize: rms(14),
         fontWeight: '600',
@@ -461,16 +429,6 @@ export default function ContentDetailScreen({ route, navigation }: any) {
       errorText: {
         fontSize: rms(18),
         marginBottom: rvs(20),
-      },
-      backButton: {
-        paddingHorizontal: rs(24),
-        paddingVertical: rvs(12),
-        borderRadius: responsiveBorderRadius(12),
-      },
-      backButtonText: {
-        color: '#fff',
-        fontSize: rms(16),
-        fontWeight: '600',
       },
     });
   }, [scaling, insets.bottom]);
@@ -487,12 +445,14 @@ export default function ContentDetailScreen({ route, navigation }: any) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
         <Text style={[styles.errorText, { color: theme.colors.text }]}>Content not found</Text>
-        <TouchableOpacity
-          style={[styles.backButton, { backgroundColor: theme.colors.primary }]}
+        <HapticButton
+          title="Go Back"
+          variant="primary"
+          size="lg"
           onPress={() => navigation.goBack()}
-        >
-          <Text style={styles.backButtonText}>Go Back</Text>
-        </TouchableOpacity>
+          gradientColors={theme.gradients.primary}
+          style={{ marginTop: rvs(20) }}
+        />
       </View>
     );
   }
@@ -501,14 +461,18 @@ export default function ContentDetailScreen({ route, navigation }: any) {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background, paddingTop: insets.top }]}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }]}>
-        <TouchableOpacity
-          style={styles.backButtonHeader}
+      {/* Glass Header */}
+      <GlassView
+        intensity={Platform.OS === 'ios' ? 80 : 0}
+        style={[styles.header, { borderBottomColor: theme.colors.border }]}
+      >
+        <HapticButton
+          variant="ghost"
+          size="sm"
           onPress={() => navigation.goBack()}
-        >
-          <ArrowLeft size={24} color={theme.colors.text} />
-        </TouchableOpacity>
+          style={styles.backButtonHeader}
+          icon={<ArrowLeft size={24} color={theme.colors.text} />}
+        />
         <View style={styles.headerContent}>
           {content.content_type === 'article' ? (
             <BookOpen size={24} color={theme.colors.primary} />
@@ -516,70 +480,112 @@ export default function ContentDetailScreen({ route, navigation }: any) {
             <Video size={24} color={theme.colors.primary} />
           )}
           {content.is_pro_only && (
-            <View style={styles.proBadge}>
-              <Lock size={12} color="#fff" />
-              <Text style={styles.proBadgeText}>Pro</Text>
-            </View>
+            <PremiumCard
+              variant="default"
+              style={{ paddingHorizontal: rs(8), paddingVertical: rvs(4), marginLeft: rs(8) }}
+              gradientColors={theme.gradients.primary}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: rs(4) }}>
+                <Lock size={12} color="#fff" />
+                <Text style={styles.proBadgeText}>Pro</Text>
+              </View>
+            </PremiumCard>
           )}
         </View>
-      </View>
+      </GlassView>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
         {!accessible ? (
-          <View style={[styles.lockedContainer, { backgroundColor: theme.colors.card }]}>
-            <Lock size={48} color={theme.colors.textSecondary} />
-            <Text style={[styles.lockedTitle, { color: theme.colors.text }]}>
-              Pro Content
-            </Text>
-            <Text style={[styles.lockedText, { color: theme.colors.textSecondary }]}>
-              This content is available for Pro subscribers only. Upgrade to access advanced educational content.
-            </Text>
-            <TouchableOpacity
-              style={[styles.upgradeButton, { backgroundColor: theme.colors.primary }]}
-              onPress={() => navigation.navigate('Pricing')}
+          <MotiView
+            from={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ type: 'timing', duration: 500 }}
+          >
+            <PremiumCard
+              variant="default"
+              style={{ alignItems: 'center', padding: rs(40) }}
             >
-              <Text style={styles.upgradeButtonText}>Upgrade to Pro</Text>
-            </TouchableOpacity>
-          </View>
+              <Lock size={48} color={theme.colors.textSecondary} />
+              <Text style={[styles.lockedTitle, { color: theme.colors.text }]}>
+                Pro Content
+              </Text>
+              <Text style={[styles.lockedText, { color: theme.colors.textSecondary }]}>
+                This content is available for Pro subscribers only. Upgrade to access advanced educational content.
+              </Text>
+              <HapticButton
+                title="Upgrade to Pro"
+                variant="primary"
+                size="lg"
+                onPress={() => navigation.navigate('Pricing')}
+                gradientColors={theme.gradients.primary}
+                style={{ marginTop: rvs(24) }}
+              />
+            </PremiumCard>
+          </MotiView>
         ) : (
           <>
             {/* Title and Category */}
-            <View style={styles.titleSection}>
-              <Text style={[styles.title, { color: theme.colors.text }]}>{content.title}</Text>
-              <View style={styles.categoryBadge}>
-                <Text style={[styles.categoryText, { color: theme.colors.primary }]}>
-                  {categories.find((c) => c.value === content.category)?.label || content.category}
-                </Text>
+            <MotiView
+              from={{ opacity: 0, translateY: -10 }}
+              animate={{ opacity: 1, translateY: 0 }}
+              transition={{ type: 'timing', duration: 500 }}
+            >
+              <View style={styles.titleSection}>
+                <Text style={[styles.title, { color: theme.colors.text }]}>{content.title}</Text>
+                <PremiumCard
+                  variant="outline"
+                  style={{ alignSelf: 'flex-start', paddingHorizontal: rs(12), paddingVertical: rvs(6), marginTop: rvs(12) }}
+                >
+                  <Text style={[styles.categoryText, { color: theme.colors.primary }]}>
+                    {categories.find((c) => c.value === content.category)?.label || content.category}
+                  </Text>
+                </PremiumCard>
               </View>
-            </View>
+            </MotiView>
 
             {/* Content */}
-            <View style={[styles.contentSection, { backgroundColor: theme.colors.card }]}>
-              {content.content_type === 'video' ? (
-                <View style={styles.videoPlaceholder}>
-                  <Video size={48} color={theme.colors.textSecondary} />
-                  <Text style={[styles.videoPlaceholderText, { color: theme.colors.textSecondary }]}>
-                    Video content coming soon
-                  </Text>
-                  <Text style={[styles.contentText, { color: theme.colors.text }]}>
-                    {content.content}
-                  </Text>
-                </View>
-              ) : (
-                <View>
-                  {parseHTMLContent(content.content, theme, styles)}
-                </View>
-              )}
-            </View>
+            <MotiView
+              from={{ opacity: 0, translateY: 20 }}
+              animate={{ opacity: 1, translateY: 0 }}
+              transition={{ type: 'timing', duration: 500, delay: 200 }}
+            >
+              <PremiumCard variant="default" style={{ marginBottom: rvs(24) }}>
+                {content.content_type === 'video' ? (
+                  <View style={styles.videoPlaceholder}>
+                    <Video size={48} color={theme.colors.textSecondary} />
+                    <Text style={[styles.videoPlaceholderText, { color: theme.colors.textSecondary }]}>
+                      Video content coming soon
+                    </Text>
+                    <Text style={[styles.contentText, { color: theme.colors.text }]}>
+                      {content.content}
+                    </Text>
+                  </View>
+                ) : (
+                  <View>
+                    {parseHTMLContent(content.content, theme, styles)}
+                  </View>
+                )}
+              </PremiumCard>
+            </MotiView>
 
             {/* Completion Badge */}
             {viewed && (
-              <View style={[styles.completionBadge, { backgroundColor: theme.colors.success + '20' }]}>
-                <CheckCircle2 size={20} color={theme.colors.success} />
-                <Text style={[styles.completionText, { color: theme.colors.success }]}>
-                  Marked as completed
-                </Text>
-              </View>
+              <MotiView
+                from={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: 'spring', delay: 400 }}
+              >
+                <PremiumCard
+                  variant="default"
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: rs(8), padding: rvs(12) }}
+                  gradientColors={theme.gradients.success}
+                >
+                  <CheckCircle2 size={20} color="#fff" />
+                  <Text style={[styles.completionText, { color: '#fff' }]}>
+                    Marked as completed
+                  </Text>
+                </PremiumCard>
+              </MotiView>
             )}
           </>
         )}

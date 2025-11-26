@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   ActivityIndicator,
   Platform,
   Alert,
@@ -34,6 +33,11 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import * as Print from 'expo-print';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { PremiumCard } from '../components/ui/PremiumCard';
+import { GlassView } from '../components/ui/GlassView';
+import { HapticButton } from '../components/ui/HapticButton';
+import { MotiView } from 'moti';
+import { GlassInput } from '../components/ui/GlassInput';
 
 type Tab = 'reports' | 'appointments' | 'checklist';
 
@@ -362,175 +366,317 @@ export default function DentistScreen() {
     );
   };
 
+  // Guard against undefined scaling during initial render
+  if (!scaling) {
+    return null;
+  }
+
+  // Create scaling shortcuts for use in JSX
+  const rs = scaling.scale;
+  const rvs = scaling.verticalScale;
+  const rms = scaling.moderateScale;
+
+  const styles = useMemo(() => {
+    return StyleSheet.create({
+      container: {
+        flex: 1,
+      },
+      header: {
+        padding: rs(20),
+        paddingBottom: rvs(12),
+        paddingTop: insets.top + rvs(12),
+        borderBottomWidth: 1,
+      },
+      title: {
+        fontSize: rms(28),
+        fontWeight: '700',
+        marginBottom: rvs(8),
+      },
+      subtitle: {
+        fontSize: rms(16),
+      },
+      tabContainer: {
+        flexDirection: 'row',
+        borderBottomWidth: 1,
+        paddingHorizontal: rs(8),
+        paddingVertical: rvs(8),
+        gap: rs(8),
+      },
+      tab: {
+        flex: 1,
+        borderRadius: responsiveBorderRadius(12),
+      },
+      content: {
+        flex: 1,
+        padding: rs(20),
+      },
+      cardTitle: {
+        fontSize: rms(20),
+        fontWeight: '600',
+        marginBottom: rvs(8),
+      },
+      cardDesc: {
+        fontSize: rms(14),
+        marginBottom: rvs(20),
+        lineHeight: rms(20),
+      },
+      buttonRow: {
+        flexDirection: 'row',
+        gap: rs(12),
+        marginTop: rvs(8),
+      },
+      sectionHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+      },
+      formTitle: {
+        fontSize: rms(18),
+        fontWeight: '600',
+        marginBottom: rvs(16),
+      },
+      formActions: {
+        flexDirection: 'row',
+        gap: rs(12),
+        marginTop: rvs(8),
+      },
+      appointmentHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+      },
+      appointmentInfo: {
+        flex: 1,
+      },
+      appointmentDentist: {
+        fontSize: rms(18),
+        fontWeight: '600',
+        marginBottom: rvs(4),
+      },
+      appointmentDate: {
+        fontSize: rms(14),
+        marginBottom: rvs(4),
+      },
+      appointmentNotes: {
+        fontSize: rms(14),
+        marginTop: rvs(8),
+        fontStyle: 'italic',
+      },
+      emptyText: {
+        textAlign: 'center',
+        padding: rs(20),
+        fontSize: rms(14),
+      },
+      centerContainer: {
+        padding: rs(40),
+        alignItems: 'center',
+      },
+      checklistCategory: {
+        fontSize: rms(16),
+        fontWeight: '600',
+        marginBottom: rvs(12),
+        textTransform: 'capitalize',
+      },
+      checklistItem: {
+        paddingVertical: rvs(12),
+        borderBottomWidth: 1,
+        borderBottomColor: theme.colors.border,
+        marginBottom: rvs(8),
+      },
+      checklistText: {
+        flex: 1,
+        fontSize: rms(15),
+      },
+      checklistTextChecked: {
+        textDecorationLine: 'line-through',
+        opacity: 0.6,
+      },
+    });
+  }, [scaling, insets.top, theme, rs, rvs, rms]);
+
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background, paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: theme.colors.text }]}>Dentist Integration</Text>
-        <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
-          Export reports and track appointments
-        </Text>
-      </View>
+      {/* Glass Header */}
+      <GlassView
+        intensity={Platform.OS === 'ios' ? 80 : 0}
+        style={styles.header}
+      >
+        <MotiView
+          from={{ opacity: 0, translateY: -10 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500 }}
+        >
+          <Text style={[styles.title, { color: theme.colors.text }]}>Dentist Integration</Text>
+          <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
+            Export reports and track appointments
+          </Text>
+        </MotiView>
+      </GlassView>
 
       {/* Tabs */}
-      <View style={[styles.tabContainer, { backgroundColor: theme.colors.card }]}>
-        <TouchableOpacity
-          style={[styles.tab, activeTab === 'reports' && styles.activeTab]}
+      <GlassView
+        intensity={Platform.OS === 'ios' ? 20 : 0}
+        style={[styles.tabContainer, { borderBottomColor: theme.colors.border }]}
+      >
+        <HapticButton
+          title="Reports"
+          variant={activeTab === 'reports' ? 'primary' : 'ghost'}
+          size="sm"
           onPress={() => setActiveTab('reports')}
-        >
-          <FileText size={20} color={activeTab === 'reports' ? theme.colors.primary : theme.colors.textSecondary} />
-          <Text
-            style={[
-              styles.tabText,
-              { color: activeTab === 'reports' ? theme.colors.primary : theme.colors.textSecondary },
-            ]}
-          >
-            Reports
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tab, activeTab === 'appointments' && styles.activeTab]}
+          icon={<FileText size={20} color={activeTab === 'reports' ? '#fff' : theme.colors.textSecondary} />}
+          textStyle={{ color: activeTab === 'reports' ? '#fff' : theme.colors.textSecondary }}
+          style={[styles.tab, activeTab === 'reports' && { backgroundColor: theme.colors.primary }]}
+          gradientColors={activeTab === 'reports' ? theme.gradients.primary : undefined}
+        />
+        <HapticButton
+          title="Appointments"
+          variant={activeTab === 'appointments' ? 'primary' : 'ghost'}
+          size="sm"
           onPress={() => setActiveTab('appointments')}
-        >
-          <Calendar size={20} color={activeTab === 'appointments' ? theme.colors.primary : theme.colors.textSecondary} />
-          <Text
-            style={[
-              styles.tabText,
-              { color: activeTab === 'appointments' ? theme.colors.primary : theme.colors.textSecondary },
-            ]}
-          >
-            Appointments
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tab, activeTab === 'checklist' && styles.activeTab]}
+          icon={<Calendar size={20} color={activeTab === 'appointments' ? '#fff' : theme.colors.textSecondary} />}
+          textStyle={{ color: activeTab === 'appointments' ? '#fff' : theme.colors.textSecondary }}
+          style={[styles.tab, activeTab === 'appointments' && { backgroundColor: theme.colors.primary }]}
+          gradientColors={activeTab === 'appointments' ? theme.gradients.primary : undefined}
+        />
+        <HapticButton
+          title="Checklist"
+          variant={activeTab === 'checklist' ? 'primary' : 'ghost'}
+          size="sm"
           onPress={() => setActiveTab('checklist')}
-        >
-          <ClipboardList
-            size={20}
-            color={activeTab === 'checklist' ? theme.colors.primary : theme.colors.textSecondary}
-          />
-          <Text
-            style={[
-              styles.tabText,
-              { color: activeTab === 'checklist' ? theme.colors.primary : theme.colors.textSecondary },
-            ]}
-          >
-            Checklist
-          </Text>
-        </TouchableOpacity>
-      </View>
+          icon={<ClipboardList size={20} color={activeTab === 'checklist' ? '#fff' : theme.colors.textSecondary} />}
+          textStyle={{ color: activeTab === 'checklist' ? '#fff' : theme.colors.textSecondary }}
+          style={[styles.tab, activeTab === 'checklist' && { backgroundColor: theme.colors.primary }]}
+          gradientColors={activeTab === 'checklist' ? theme.gradients.primary : undefined}
+        />
+      </GlassView>
 
       <ScrollView 
         style={styles.content}
-        contentContainerStyle={{ paddingTop: insets.top + scaling.verticalScale(20), paddingBottom: insets.bottom + scaling.verticalScale(20) }}
+        contentContainerStyle={{ paddingTop: rvs(20), paddingBottom: insets.bottom + rvs(20) }}
       >
         {activeTab === 'reports' && (
-          <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
-            <Text style={[styles.cardTitle, { color: theme.colors.text }]}>Generate Report</Text>
-            <Text style={[styles.cardDesc, { color: theme.colors.textSecondary }]}>
-              Create a comprehensive PDF report of your analysis history
-            </Text>
-            <View style={styles.buttonRow}>
-              <TouchableOpacity
-                style={[styles.button, { backgroundColor: theme.colors.primary }]}
-                onPress={handleGeneratePDF}
-                disabled={generating}
-              >
-                {generating ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <>
-                    <Download size={20} color="#fff" />
-                    <Text style={styles.buttonText}>Generate PDF</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.button, styles.buttonOutline, { borderColor: theme.colors.primary }]}
-                onPress={handleShare}
-              >
-                <Share2 size={20} color={theme.colors.primary} />
-                <Text style={[styles.buttonTextOutline, { color: theme.colors.primary }]}>Share</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+          <MotiView
+            from={{ opacity: 0, translateY: 20 }}
+            animate={{ opacity: 1, translateY: 0 }}
+            transition={{ type: 'timing', duration: 500 }}
+          >
+            <PremiumCard variant="default" style={{ marginBottom: rvs(16) }}>
+              <Text style={[styles.cardTitle, { color: theme.colors.text }]}>Generate Report</Text>
+              <Text style={[styles.cardDesc, { color: theme.colors.textSecondary }]}>
+                Create a comprehensive PDF report of your analysis history
+              </Text>
+              <View style={styles.buttonRow}>
+                <HapticButton
+                  title="Generate PDF"
+                  variant="primary"
+                  size="md"
+                  onPress={handleGeneratePDF}
+                  loading={generating}
+                  disabled={generating}
+                  icon={<Download size={20} color="#fff" />}
+                  gradientColors={theme.gradients.primary}
+                  style={{ flex: 1 }}
+                />
+                <HapticButton
+                  title="Share"
+                  variant="outline"
+                  size="md"
+                  onPress={handleShare}
+                  icon={<Share2 size={20} color={theme.colors.primary} />}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            </PremiumCard>
+          </MotiView>
         )}
 
         {activeTab === 'appointments' && (
           <>
-            <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
-              <View style={styles.sectionHeader}>
-                <Text style={[styles.cardTitle, { color: theme.colors.text }]}>Appointments</Text>
-                <TouchableOpacity
-                  style={[styles.addButton, { backgroundColor: theme.colors.primary }]}
-                  onPress={() => setShowAppointmentForm(true)}
-                >
-                  <Plus size={18} color="#fff" />
-                  <Text style={styles.addButtonText}>Add</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
+            <MotiView
+              from={{ opacity: 0, translateY: 20 }}
+              animate={{ opacity: 1, translateY: 0 }}
+              transition={{ type: 'timing', duration: 500 }}
+            >
+              <PremiumCard variant="default" style={{ marginBottom: rvs(16) }}>
+                <View style={styles.sectionHeader}>
+                  <Text style={[styles.cardTitle, { color: theme.colors.text }]}>Appointments</Text>
+                  <HapticButton
+                    title="Add"
+                    variant="primary"
+                    size="sm"
+                    onPress={() => setShowAppointmentForm(true)}
+                    icon={<Plus size={18} color="#fff" />}
+                    gradientColors={theme.gradients.primary}
+                  />
+                </View>
+              </PremiumCard>
+            </MotiView>
 
             {showAppointmentForm && (
-              <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
-                <Text style={[styles.formTitle, { color: theme.colors.text }]}>New Appointment</Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
-                  placeholder="Dentist Name"
-                  placeholderTextColor={theme.colors.textSecondary}
-                  value={newAppointment.dentist_name}
-                  onChangeText={(text) => setNewAppointment({ ...newAppointment, dentist_name: text })}
-                />
-                <TouchableOpacity
-                  style={[styles.dateButton, { backgroundColor: theme.colors.background }]}
-                  onPress={() => setShowDatePicker(true)}
-                >
-                  <Calendar size={18} color={theme.colors.primary} />
-                  <Text style={[styles.dateButtonText, { color: theme.colors.text }]}>
-                    Date: {newAppointment.appointment_date.toLocaleDateString()}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.dateButton, { backgroundColor: theme.colors.background }]}
-                  onPress={() => setShowTimePicker(true)}
-                >
-                  <Calendar size={18} color={theme.colors.primary} />
-                  <Text style={[styles.dateButtonText, { color: theme.colors.text }]}>
-                    Time: {newAppointment.appointment_time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </Text>
-                </TouchableOpacity>
-                <TextInput
-                  style={[styles.input, styles.textArea, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
-                  placeholder="Notes (optional)"
-                  placeholderTextColor={theme.colors.textSecondary}
-                  value={newAppointment.notes}
-                  onChangeText={(text) => setNewAppointment({ ...newAppointment, notes: text })}
-                  multiline
-                  numberOfLines={3}
-                />
-                <View style={styles.formActions}>
-                  <TouchableOpacity
-                    style={[styles.formButton, { backgroundColor: theme.colors.primary }]}
-                    onPress={saveAppointment}
-                  >
-                    <Text style={styles.formButtonText}>Save</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.formButton, styles.cancelButton, { borderColor: theme.colors.border }]}
-                    onPress={() => {
-                      setShowAppointmentForm(false);
-                      setNewAppointment({
-                        dentist_name: '',
-                        appointment_date: new Date(),
-                        appointment_time: new Date(),
-                        notes: '',
-                      });
-                    }}
-                  >
-                    <Text style={[styles.formButtonText, { color: theme.colors.textSecondary }]}>Cancel</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
+              <MotiView
+                from={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: 'spring', damping: 15 }}
+              >
+                <PremiumCard variant="default" style={{ marginBottom: rvs(16) }}>
+                  <Text style={[styles.formTitle, { color: theme.colors.text }]}>New Appointment</Text>
+                  <GlassInput
+                    placeholder="Dentist Name"
+                    value={newAppointment.dentist_name}
+                    onChangeText={(text) => setNewAppointment({ ...newAppointment, dentist_name: text })}
+                    style={{ marginBottom: rvs(12) }}
+                  />
+                  <HapticButton
+                    title={`Date: ${newAppointment.appointment_date.toLocaleDateString()}`}
+                    variant="secondary"
+                    size="md"
+                    onPress={() => setShowDatePicker(true)}
+                    icon={<Calendar size={18} color={theme.colors.primary} />}
+                    style={{ marginBottom: rvs(12) }}
+                  />
+                  <HapticButton
+                    title={`Time: ${newAppointment.appointment_time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
+                    variant="secondary"
+                    size="md"
+                    onPress={() => setShowTimePicker(true)}
+                    icon={<Calendar size={18} color={theme.colors.primary} />}
+                    style={{ marginBottom: rvs(12) }}
+                  />
+                  <GlassInput
+                    placeholder="Notes (optional)"
+                    value={newAppointment.notes}
+                    onChangeText={(text) => setNewAppointment({ ...newAppointment, notes: text })}
+                    multiline
+                    numberOfLines={3}
+                    style={{ marginBottom: rvs(12), minHeight: rvs(80) }}
+                  />
+                  <View style={styles.formActions}>
+                    <HapticButton
+                      title="Save"
+                      variant="primary"
+                      size="md"
+                      onPress={saveAppointment}
+                      gradientColors={theme.gradients.primary}
+                      style={{ flex: 1 }}
+                    />
+                    <HapticButton
+                      title="Cancel"
+                      variant="outline"
+                      size="md"
+                      onPress={() => {
+                        setShowAppointmentForm(false);
+                        setNewAppointment({
+                          dentist_name: '',
+                          appointment_date: new Date(),
+                          appointment_time: new Date(),
+                          notes: '',
+                        });
+                      }}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                </PremiumCard>
+              </MotiView>
             )}
 
             {loadingAppointments ? (
@@ -538,36 +684,44 @@ export default function DentistScreen() {
                 <ActivityIndicator size="large" color={theme.colors.primary} />
               </View>
             ) : appointments.length === 0 ? (
-              <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
+              <PremiumCard variant="default">
                 <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
                   No appointments scheduled
                 </Text>
-              </View>
+              </PremiumCard>
             ) : (
-              appointments.map((appointment) => (
-                <View key={appointment.id} style={[styles.card, { backgroundColor: theme.colors.card }]}>
-                  <View style={styles.appointmentHeader}>
-                    <View style={styles.appointmentInfo}>
-                      <Text style={[styles.appointmentDentist, { color: theme.colors.text }]}>
-                        {appointment.dentist_name}
-                      </Text>
-                      <Text style={[styles.appointmentDate, { color: theme.colors.textSecondary }]}>
-                        {new Date(appointment.appointment_date).toLocaleDateString()} at {appointment.appointment_time}
-                      </Text>
-                      {appointment.notes && (
-                        <Text style={[styles.appointmentNotes, { color: theme.colors.textSecondary }]}>
-                          {appointment.notes}
+              appointments.map((appointment, index) => (
+                <MotiView
+                  key={appointment.id}
+                  from={{ opacity: 0, translateX: -20 }}
+                  animate={{ opacity: 1, translateX: 0 }}
+                  transition={{ type: 'timing', duration: 400, delay: index * 100 }}
+                >
+                  <PremiumCard variant="default" style={{ marginBottom: rvs(16) }}>
+                    <View style={styles.appointmentHeader}>
+                      <View style={styles.appointmentInfo}>
+                        <Text style={[styles.appointmentDentist, { color: theme.colors.text }]}>
+                          {appointment.dentist_name}
                         </Text>
-                      )}
+                        <Text style={[styles.appointmentDate, { color: theme.colors.textSecondary }]}>
+                          {new Date(appointment.appointment_date).toLocaleDateString()} at {appointment.appointment_time}
+                        </Text>
+                        {appointment.notes && (
+                          <Text style={[styles.appointmentNotes, { color: theme.colors.textSecondary }]}>
+                            {appointment.notes}
+                          </Text>
+                        )}
+                      </View>
+                      <HapticButton
+                        variant="ghost"
+                        size="sm"
+                        onPress={() => deleteAppointment(appointment.id)}
+                        icon={<Trash2 size={18} color={theme.colors.notification} />}
+                        style={{ padding: 0 }}
+                      />
                     </View>
-                    <TouchableOpacity
-                      onPress={() => deleteAppointment(appointment.id)}
-                      style={styles.deleteAppointmentButton}
-                    >
-                      <Trash2 size={18} color={theme.colors.notification} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
+                  </PremiumCard>
+                </MotiView>
               ))
             )}
 
@@ -604,12 +758,18 @@ export default function DentistScreen() {
 
         {activeTab === 'checklist' && (
           <>
-            <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
-              <Text style={[styles.cardTitle, { color: theme.colors.text }]}>Pre-Visit Checklist</Text>
-              <Text style={[styles.cardDesc, { color: theme.colors.textSecondary }]}>
-                Prepare for your dental visit with a personalized checklist based on your recent analyses
-              </Text>
-            </View>
+            <MotiView
+              from={{ opacity: 0, translateY: 20 }}
+              animate={{ opacity: 1, translateY: 0 }}
+              transition={{ type: 'timing', duration: 500 }}
+            >
+              <PremiumCard variant="default" style={{ marginBottom: rvs(16) }}>
+                <Text style={[styles.cardTitle, { color: theme.colors.text }]}>Pre-Visit Checklist</Text>
+                <Text style={[styles.cardDesc, { color: theme.colors.textSecondary }]}>
+                  Prepare for your dental visit with a personalized checklist based on your recent analyses
+                </Text>
+              </PremiumCard>
+            </MotiView>
 
             {loadingChecklist ? (
               <View style={styles.centerContainer}>
@@ -617,38 +777,55 @@ export default function DentistScreen() {
               </View>
             ) : (
               <>
-                {['preparation', 'questions', 'documents'].map((category) => {
+                {['preparation', 'questions', 'documents'].map((category, catIndex) => {
                   const categoryItems = checklist.filter((item) => item.category === category);
                   if (categoryItems.length === 0) return null;
 
                   return (
-                    <View key={category} style={[styles.card, { backgroundColor: theme.colors.card }]}>
-                      <Text style={[styles.checklistCategory, { color: theme.colors.text }]}>
-                        {category.charAt(0).toUpperCase() + category.slice(1)}
-                      </Text>
-                      {categoryItems.map((item) => (
-                        <TouchableOpacity
-                          key={item.id}
-                          style={styles.checklistItem}
-                          onPress={() => toggleChecklistItem(item.id)}
-                        >
-                          {item.checked ? (
-                            <CheckCircle size={24} color={theme.colors.success} />
-                          ) : (
-                            <Circle size={24} color={theme.colors.textSecondary} />
-                          )}
-                          <Text
-                            style={[
-                              styles.checklistText,
-                              { color: theme.colors.text },
-                              item.checked && styles.checklistTextChecked,
-                            ]}
+                    <MotiView
+                      key={category}
+                      from={{ opacity: 0, translateY: 20 }}
+                      animate={{ opacity: 1, translateY: 0 }}
+                      transition={{ type: 'timing', duration: 500, delay: catIndex * 100 }}
+                    >
+                      <PremiumCard variant="default" style={{ marginBottom: rvs(16) }}>
+                        <Text style={[styles.checklistCategory, { color: theme.colors.text }]}>
+                          {category.charAt(0).toUpperCase() + category.slice(1)}
+                        </Text>
+                        {categoryItems.map((item, itemIndex) => (
+                          <MotiView
+                            key={item.id}
+                            from={{ opacity: 0, translateX: -10 }}
+                            animate={{ opacity: 1, translateX: 0 }}
+                            transition={{ type: 'timing', duration: 300, delay: itemIndex * 50 }}
                           >
-                            {item.text}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
+                            <HapticButton
+                              variant="ghost"
+                              size="sm"
+                              onPress={() => toggleChecklistItem(item.id)}
+                              style={styles.checklistItem}
+                            >
+                              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                                {item.checked ? (
+                                  <CheckCircle size={24} color={theme.colors.success} />
+                                ) : (
+                                  <Circle size={24} color={theme.colors.textSecondary} />
+                                )}
+                                <Text
+                                  style={[
+                                    styles.checklistText,
+                                    { color: theme.colors.text, marginLeft: rs(12) },
+                                    item.checked && styles.checklistTextChecked,
+                                  ]}
+                                >
+                                  {item.text}
+                                </Text>
+                              </View>
+                            </HapticButton>
+                          </MotiView>
+                        ))}
+                      </PremiumCard>
+                    </MotiView>
                   );
                 })}
               </>
@@ -659,218 +836,4 @@ export default function DentistScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    padding: 20,
-    paddingBottom: 12,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-  },
-  tabContainer: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
-  tab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
-    gap: 8,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  activeTab: {
-    borderBottomColor: '#667eea',
-  },
-  tabText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  content: {
-    flex: 1,
-    padding: 20,
-  },
-  card: {
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 16,
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)' }
-      : {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.1,
-          shadowRadius: 4,
-          elevation: 3,
-        }),
-  },
-  cardTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  cardDesc: {
-    fontSize: 14,
-    marginBottom: 20,
-    lineHeight: 20,
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  button: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 12,
-    gap: 8,
-  },
-  buttonOutline: {
-    backgroundColor: 'transparent',
-    borderWidth: 2,
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  buttonTextOutline: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  addButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    gap: 6,
-  },
-  addButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  formTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 16,
-  },
-  input: {
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 12,
-    fontSize: 16,
-  },
-  textArea: {
-    height: 80,
-    textAlignVertical: 'top',
-  },
-  dateButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 12,
-    gap: 8,
-  },
-  dateButtonText: {
-    fontSize: 16,
-  },
-  formActions: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 8,
-  },
-  formButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  cancelButton: {
-    backgroundColor: 'transparent',
-    borderWidth: 2,
-  },
-  formButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  appointmentHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  appointmentInfo: {
-    flex: 1,
-  },
-  appointmentDentist: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  appointmentDate: {
-    fontSize: 14,
-    marginBottom: 4,
-  },
-  appointmentNotes: {
-    fontSize: 14,
-    marginTop: 8,
-    fontStyle: 'italic',
-  },
-  deleteAppointmentButton: {
-    padding: 8,
-  },
-  emptyText: {
-    textAlign: 'center',
-    padding: 20,
-    fontSize: 14,
-  },
-  centerContainer: {
-    padding: 40,
-    alignItems: 'center',
-  },
-  checklistCategory: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 12,
-    textTransform: 'capitalize',
-  },
-  checklistItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    gap: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
-  checklistText: {
-    flex: 1,
-    fontSize: 15,
-  },
-  checklistTextChecked: {
-    textDecorationLine: 'line-through',
-    opacity: 0.6,
-  },
-});
 

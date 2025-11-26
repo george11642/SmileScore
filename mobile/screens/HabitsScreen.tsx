@@ -28,12 +28,21 @@ import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Skeleton } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
+import { PremiumCard } from '../components/ui/PremiumCard';
+import { GlassView } from '../components/ui/GlassView';
+import { MotiView } from 'moti';
+import { AnimatedText } from '../components/ui/AnimatedText';
 
 export default function HabitsScreen({ navigation }: any) {
   const { user } = useAuth();
   const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
+  
+  // Guard against undefined scaling during initial render
+  if (!scaling) {
+    return null;
+  }
   
   // Create scaling shortcuts for use in JSX
   const rs = scaling.scale;
@@ -458,50 +467,71 @@ export default function HabitsScreen({ navigation }: any) {
 
           {/* Overall Stats */}
           <View style={styles.statsRow}>
-            <Card variant="elevated" padding="md" style={{ flex: 1, alignItems: 'center' }}>
-              <View style={[styles.iconContainer, { backgroundColor: theme.colors.primaryLight + '20', width: rs(48), height: rvs(48), borderRadius: responsiveBorderRadius(14), justifyContent: 'center', alignItems: 'center', marginBottom: rvs(12) }]}>
-                <BarChart3 size={24} color={theme.colors.primary} />
-              </View>
-              <Text style={[styles.statValue, { color: theme.colors.primary }]}>
-                {totalHabits}
-              </Text>
-              <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
-                Habits Tracked
-              </Text>
-            </Card>
-            <Card variant="elevated" padding="md" style={{ flex: 1, alignItems: 'center' }}>
-              <View style={[styles.iconContainer, { backgroundColor: '#8b5cf6' + '20', width: rs(48), height: rvs(48), borderRadius: responsiveBorderRadius(14), justifyContent: 'center', alignItems: 'center', marginBottom: rvs(12) }]}>
-                <TrendingUp size={24} color="#8b5cf6" />
-              </View>
-              <Text style={[styles.statValue, { color: '#8b5cf6' }]}>
-                {avgCompletion}%
-              </Text>
-              <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
-                Avg Completion
-              </Text>
-            </Card>
-            <Card variant="elevated" padding="md" style={{ flex: 1, alignItems: 'center' }}>
-              {bestHabit && (
-                <>
-                  <View style={[styles.iconContainer, { backgroundColor: theme.colors.accentLight, width: rs(48), height: rvs(48), borderRadius: responsiveBorderRadius(14), justifyContent: 'center', alignItems: 'center', marginBottom: rvs(12) }]}>
-                    <Award size={24} color={theme.colors.accent} />
-                  </View>
-                  <Text
-                    style={[styles.statLabel, { 
-                      color: theme.colors.textSecondary, 
-                      marginTop: scaling.verticalScale(4),
-                      fontSize: scaling.moderateScale(10),
-                      textAlign: 'center',
-                    }]}
-                    numberOfLines={2}
-                    adjustsFontSizeToFit={true}
-                    minimumFontScale={0.7}
-                  >
-                    {bestHabit.normalizedName}
-                  </Text>
-                </>
-              )}
-            </Card>
+            <MotiView
+              from={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ type: 'spring', delay: 100 }}
+            >
+              <PremiumCard variant="default" style={{ flex: 1, alignItems: 'center' }}>
+                <View style={[styles.iconContainer, { backgroundColor: theme.colors.primaryLight + '20', width: rs(48), height: rvs(48), borderRadius: responsiveBorderRadius(14), justifyContent: 'center', alignItems: 'center', marginBottom: rvs(12) }]}>
+                  <BarChart3 size={24} color={theme.colors.primary} />
+                </View>
+                <AnimatedText
+                  value={totalHabits}
+                  style={[styles.statValue, { color: theme.colors.primary }]}
+                />
+                <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
+                  Habits Tracked
+                </Text>
+              </PremiumCard>
+            </MotiView>
+            <MotiView
+              from={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ type: 'spring', delay: 200 }}
+            >
+              <PremiumCard variant="default" style={{ flex: 1, alignItems: 'center' }}>
+                <View style={[styles.iconContainer, { backgroundColor: '#8b5cf6' + '20', width: rs(48), height: rvs(48), borderRadius: responsiveBorderRadius(14), justifyContent: 'center', alignItems: 'center', marginBottom: rvs(12) }]}>
+                  <TrendingUp size={24} color="#8b5cf6" />
+                </View>
+                <AnimatedText
+                  value={avgCompletion}
+                  style={[styles.statValue, { color: '#8b5cf6' }]}
+                  formatter={(val) => `${val}%`}
+                />
+                <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
+                  Avg Completion
+                </Text>
+              </PremiumCard>
+            </MotiView>
+            <MotiView
+              from={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ type: 'spring', delay: 300 }}
+            >
+              <PremiumCard variant="default" style={{ flex: 1, alignItems: 'center' }}>
+                {bestHabit && (
+                  <>
+                    <View style={[styles.iconContainer, { backgroundColor: theme.colors.accentLight, width: rs(48), height: rvs(48), borderRadius: responsiveBorderRadius(14), justifyContent: 'center', alignItems: 'center', marginBottom: rvs(12) }]}>
+                      <Award size={24} color={theme.colors.accent} />
+                    </View>
+                    <Text
+                      style={[styles.statLabel, { 
+                        color: theme.colors.textSecondary, 
+                        marginTop: rvs(4),
+                        fontSize: rms(10),
+                        textAlign: 'center',
+                      }]}
+                      numberOfLines={2}
+                      adjustsFontSizeToFit={true}
+                      minimumFontScale={0.7}
+                    >
+                      {bestHabit.normalizedName}
+                    </Text>
+                  </>
+                )}
+              </PremiumCard>
+            </MotiView>
           </View>
 
           {/* Impact Analysis Section */}
@@ -511,12 +541,13 @@ export default function HabitsScreen({ navigation }: any) {
                 Top Impact Habits
               </Text>
               {topImpacts.map((impact, index) => (
-                <Card
+                <MotiView
                   key={index}
-                  variant="elevated"
-                  padding="lg"
-                  style={{ marginBottom: rvs(16) }}
+                  from={{ opacity: 0, translateY: 20 }}
+                  animate={{ opacity: 1, translateY: 0 }}
+                  transition={{ type: 'timing', duration: 400, delay: index * 100 }}
                 >
+                  <PremiumCard variant="default" style={{ marginBottom: rvs(16) }}>
                   <View style={styles.impactHeader}>
                     <Text style={[styles.impactTitle, { color: theme.colors.text }]}>
                       {impact.normalizedName}
@@ -549,7 +580,8 @@ export default function HabitsScreen({ navigation }: any) {
                       </View>
                     )}
                   </View>
-                </Card>
+                  </PremiumCard>
+                </MotiView>
               ))}
             </>
           )}
@@ -561,12 +593,13 @@ export default function HabitsScreen({ navigation }: any) {
           {habits.map((habit, index) => {
             const impact = habitImpacts.find(h => h.normalizedName === habit.normalizedName);
             return (
-              <Card
+              <MotiView
                 key={index}
-                variant="elevated"
-                padding="lg"
-                style={{ marginBottom: rvs(16) }}
+                from={{ opacity: 0, translateY: 20 }}
+                animate={{ opacity: 1, translateY: 0 }}
+                transition={{ type: 'timing', duration: 400, delay: index * 50 }}
               >
+                <PremiumCard variant="default" style={{ marginBottom: rvs(16) }}>
                 <View style={styles.habitHeader}>
                   <Text style={[styles.habitName, { color: theme.colors.text }]}>
                     {habit.normalizedName}
@@ -607,7 +640,8 @@ export default function HabitsScreen({ navigation }: any) {
                 {selectedHabit === habit.normalizedName && habitHistory.length > 0 && (
                   renderMiniChart(habitHistory, scaling.scale, scaling.verticalScale)
                 )}
-              </Card>
+                </PremiumCard>
+              </MotiView>
             );
           })}
 
@@ -618,12 +652,13 @@ export default function HabitsScreen({ navigation }: any) {
                 Personalized Insights
               </Text>
               {insights.map((insight, index) => (
-                <Card
+                <MotiView
                   key={index}
-                  variant="elevated"
-                  padding="lg"
-                  style={{ marginBottom: rvs(16), flexDirection: 'row', alignItems: 'flex-start' }}
+                  from={{ opacity: 0, translateX: -20 }}
+                  animate={{ opacity: 1, translateX: 0 }}
+                  transition={{ type: 'timing', duration: 400, delay: index * 100 }}
                 >
+                  <PremiumCard variant="default" style={{ marginBottom: rvs(16), flexDirection: 'row', alignItems: 'flex-start' }}>
                   <View style={[styles.insightIcon, { backgroundColor: theme.colors.accentLight, borderRadius: responsiveBorderRadius(12), padding: rs(10), marginRight: rs(12) }]}>
                     <Lightbulb size={24} color={theme.colors.accent} />
                   </View>
@@ -635,7 +670,8 @@ export default function HabitsScreen({ navigation }: any) {
                       {insight.description}
                     </Text>
                   </View>
-                </Card>
+                  </PremiumCard>
+                </MotiView>
               ))}
             </>
           )}

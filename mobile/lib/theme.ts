@@ -21,6 +21,7 @@ export const typography = {
   xl: { fontSize: 24, lineHeight: 32, fontWeight: '700' as const },
   '2xl': { fontSize: 28, lineHeight: 36, fontWeight: '700' as const },
   '3xl': { fontSize: 32, lineHeight: 40, fontWeight: '800' as const },
+  '4xl': { fontSize: 40, lineHeight: 48, fontWeight: '800' as const },
 } as const;
 
 // Design System - Border Radius
@@ -31,6 +32,7 @@ export const borderRadius = {
   lg: 16,
   xl: 20,
   '2xl': 24,
+  '3xl': 32,
   full: 9999,
 } as const;
 
@@ -64,6 +66,29 @@ export const shadows = {
     shadowRadius: 12,
     elevation: 8,
   },
+  xl: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.2,
+    shadowRadius: 16,
+    elevation: 12,
+  },
+} as const;
+
+// Design System - Animation
+export const animation = {
+  duration: {
+    fast: 200,
+    normal: 300,
+    slow: 500,
+  },
+  easing: {
+    easeInOut: 'ease-in-out',
+  },
+  scale: {
+    pressed: 0.96,
+    active: 0.98,
+  }
 } as const;
 
 export const LightTheme = {
@@ -92,10 +117,28 @@ export const LightTheme = {
     info: '#3b82f6',
     infoLight: '#dbeafe',
   },
+  gradients: {
+    primary: ['#667eea', '#764ba2'],
+    success: ['#10b981', '#059669'],
+    surface: ['rgba(255,255,255,0.8)', 'rgba(255,255,255,0.4)'],
+    glass: ['rgba(255,255,255,0.7)', 'rgba(255,255,255,0.3)'],
+  },
+  glass: {
+    intensity: {
+      sm: 10,
+      md: 20,
+      lg: 30,
+    },
+    colors: {
+      light: 'rgba(255,255,255,0.6)',
+      dark: 'rgba(0,0,0,0.4)',
+    }
+  },
   spacing,
   typography,
   borderRadius,
   shadows,
+  animation,
 };
 
 export const DarkTheme = {
@@ -124,11 +167,28 @@ export const DarkTheme = {
     info: '#60a5fa',
     infoLight: '#1e3a8a',
   },
+  gradients: {
+    primary: ['#818cf8', '#6366f1'],
+    success: ['#34d399', '#10b981'],
+    surface: ['rgba(30,41,59,0.8)', 'rgba(30,41,59,0.4)'],
+    glass: ['rgba(30,41,59,0.7)', 'rgba(30,41,59,0.3)'],
+  },
+  glass: {
+    intensity: {
+      sm: 10,
+      md: 20,
+      lg: 30,
+    },
+    colors: {
+      light: 'rgba(255,255,255,0.1)',
+      dark: 'rgba(0,0,0,0.6)',
+    }
+  },
   spacing,
   typography,
   borderRadius,
   shadows,
+  animation,
 };
 
 export type Theme = typeof LightTheme;
-

@@ -451,7 +451,7 @@ export default function CameraScreen({ navigation, route }: any) {
 
           console.log(`✅ [CameraScreen] Photo ${index + 1} uploaded to ${fileName}`);
           return {
-            storage_path: `user-photos/${fileName}`,
+            storage_path: fileName,
             angle: photo.angle,
           };
         })
