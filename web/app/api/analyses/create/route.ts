@@ -530,16 +530,19 @@ export async function POST(request: Request) {
 
     // Return the analysis immediately so the client can show loading screen
     // Process the analysis asynchronously in the background
+    // Capture variables needed for background processing
+    const backgroundSupabase = supabase;
+    const backgroundUploadedPhotos = uploadedPhotos;
     (async () => {
       try {
         // Update status to analyzing
-        await supabase
+        await backgroundSupabase
           .from('analyses')
           .update({ processing_stage: 'analyzing' })
           .eq('id', analysisId);
 
         // Prepare images for OpenAI Vision API
-        const imageContents = uploadedPhotos.map(photo => ({
+        const imageContents = backgroundUploadedPhotos.map(photo => ({
           type: 'image_url' as const,
           image_url: {
             url: `data:image/jpeg;base64,${photo.base64Data}`,
@@ -550,10 +553,10 @@ export async function POST(request: Request) {
         console.log('[Analysis API] Calling OpenAI Vision API with', imageContents.length, 'images');
         const completion = await openai.chat.completions.create({
           model: 'gpt-5-mini',
-      messages: [
-        {
-          role: 'system',
-          content: `You are an oral hygiene assistant. Analyze the provided images of teeth and provide a comprehensive assessment.
+          messages: [
+            {
+              role: 'system',
+              content: `You are an oral hygiene assistant. Analyze the provided images of teeth and provide a comprehensive assessment.
 
 The user may provide 1, 2, or 3 images from different angles. Analyze whatever images are provided:
 - If only 1 image: Analyze what you can see from that single angle (usually front view)
@@ -575,80 +578,81 @@ Provide:
    - recommendations: object with daily_routines (array) and weekly_routines (array) of non-medical suggestions
 
 Remember: This is NOT medical advice. Be friendly, encouraging, and always recommend seeing a dentist for any concerns. Work with whatever images are provided - even a single front view can provide valuable insights.`,
-        },
-        {
-          role: 'user',
-          content: [
-            {
-              type: 'text',
-              text: `Analyze the provided ${uploadedPhotos.length} image${uploadedPhotos.length > 1 ? 's' : ''} from ${uploadedPhotos.length === 1 ? 'the' : 'the following'} angle${uploadedPhotos.length > 1 ? 's' : ''}: ${uploadedPhotos.map(p => p.angle).join(', ')}. Provide a comprehensive oral hygiene assessment in the requested JSON format. ${uploadedPhotos.length > 1 ? 'Consider all angles together for the most accurate assessment.' : 'Analyze what you can see from this single angle.'}`,
             },
-            ...imageContents,
+            {
+              role: 'user',
+              content: [
+                {
+                  type: 'text',
+                  text: `Analyze the provided ${backgroundUploadedPhotos.length} image${backgroundUploadedPhotos.length > 1 ? 's' : ''} from ${backgroundUploadedPhotos.length === 1 ? 'the' : 'the following'} angle${backgroundUploadedPhotos.length > 1 ? 's' : ''}: ${backgroundUploadedPhotos.map(p => p.angle).join(', ')}. Provide a comprehensive oral hygiene assessment in the requested JSON format. ${backgroundUploadedPhotos.length > 1 ? 'Consider all angles together for the most accurate assessment.' : 'Analyze what you can see from this single angle.'}`,
+                },
+                ...imageContents,
+              ],
+            },
           ],
-        },
-      ],
-      response_format: { type: 'json_object' },
-    });
+          response_format: { type: 'json_object' },
+        });
 
-    console.log('[Analysis API] OpenAI analysis completed');
-    const analysisResult = JSON.parse(completion.choices[0].message.content || '{}');
-    console.log('[Analysis API] Analysis score:', analysisResult.score);
+        console.log('[Analysis API] OpenAI analysis completed');
+        const analysisResult = JSON.parse(completion.choices[0].message.content || '{}');
+        console.log('[Analysis API] Analysis score:', analysisResult.score);
 
-    // Update status to generating_recommendations
-    await supabase
-      .from('analyses')
-      .update({ processing_stage: 'generating_recommendations' })
-      .eq('id', analysisId);
-
-    // Update analysis with results
-    console.log('[Analysis API] Updating analysis with results');
-    const { data: analysis, error: dbError } = await supabase
-      .from('analyses')
-      .update({
-        score: analysisResult.score || 0,
-        summary: {
-          what_looks_good: analysisResult.what_looks_good || [],
-          needs_attention: analysisResult.needs_attention || [],
-          concerns: analysisResult.concerns || [],
-        },
-        recommendations: {
-          daily_routines: analysisResult.recommendations?.daily_routines || [],
-          weekly_routines: analysisResult.recommendations?.weekly_routines || [],
-        },
-        status: 'completed',
-        processing_stage: 'completed',
-      })
-      .eq('id', analysisId)
-      .select()
-      .single();
-
-    if (dbError) {
-      console.error('[Analysis API] Database error:', {
-        error: dbError.message,
-        code: dbError.code,
-        details: dbError.details,
-        hint: dbError.hint,
-      });
-        // Mark as failed
-        await supabase
+        // Update status to generating_recommendations
+        await backgroundSupabase
           .from('analyses')
-          .update({ status: 'failed' })
+          .update({ processing_stage: 'generating_recommendations' })
           .eq('id', analysisId);
-        return; // Exit async function, don't return HTTP response here
-      }
 
-      console.log('[Analysis API] Analysis completed successfully - ID:', analysis.id);
-    } catch (processError: any) {
-      console.error('[Analysis API] Error processing analysis in background:', processError);
-      // Mark analysis as failed
-      await supabase
-        .from('analyses')
-        .update({ 
-          status: 'failed',
-          error_message: processError.message || 'Analysis processing failed'
-        })
-        .eq('id', analysisId);
-    }
+        // Update analysis with results
+        console.log('[Analysis API] Updating analysis with results');
+        const { data: analysis, error: dbError } = await backgroundSupabase
+          .from('analyses')
+          .update({
+            score: analysisResult.score || 0,
+            summary: {
+              what_looks_good: analysisResult.what_looks_good || [],
+              needs_attention: analysisResult.needs_attention || [],
+              concerns: analysisResult.concerns || [],
+            },
+            recommendations: {
+              daily_routines: analysisResult.recommendations?.daily_routines || [],
+              weekly_routines: analysisResult.recommendations?.weekly_routines || [],
+            },
+            status: 'completed',
+            processing_stage: 'completed',
+          })
+          .eq('id', analysisId)
+          .select()
+          .single();
+
+        if (dbError) {
+          console.error('[Analysis API] Database error:', {
+            error: dbError.message,
+            code: dbError.code,
+            details: dbError.details,
+            hint: dbError.hint,
+          });
+          // Mark as failed
+          await backgroundSupabase
+            .from('analyses')
+            .update({ status: 'failed' })
+            .eq('id', analysisId);
+          return; // Exit async function, don't return HTTP response here
+        }
+
+        console.log('[Analysis API] Analysis completed successfully - ID:', analysis.id);
+      } catch (processError: any) {
+        console.error('[Analysis API] Error processing analysis in background:', processError);
+        console.error('[Analysis API] Error stack:', processError.stack);
+        // Mark analysis as failed
+        await backgroundSupabase
+          .from('analyses')
+          .update({ 
+            status: 'failed',
+            error_message: processError.message || 'Analysis processing failed'
+          })
+          .eq('id', analysisId);
+      }
     })(); // Execute async function immediately without awaiting
 
     // Return the analysis record immediately with processing status
