@@ -4,6 +4,11 @@
       "maxDuration": 60
     }
   },
-  "crons": []
+  "crons": [
+    {
+      "path": "/api/notifications/process",
+      "schedule": "3-58/5 * * * *"
+    }
+  ]
 }
 
