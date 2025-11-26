@@ -558,7 +558,7 @@ export default function PricingScreen({ navigation }: any) {
         <View style={styles.footerLinks}>
           <TouchableOpacity 
             onPress={async () => {
-              const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://smile-score.com';
+              const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://www.smile-score.com';
               const privacyUrl = `${appUrl}/privacy`;
               try {
                 const canOpen = await Linking.canOpenURL(privacyUrl);
@@ -578,7 +578,7 @@ export default function PricingScreen({ navigation }: any) {
           <Text style={[styles.footerSeparator, { color: theme.colors.textSecondary }]}> • </Text>
           <TouchableOpacity 
             onPress={async () => {
-              const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://smile-score.com';
+              const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://www.smile-score.com';
               const termsUrl = `${appUrl}/terms`;
               try {
                 const canOpen = await Linking.canOpenURL(termsUrl);

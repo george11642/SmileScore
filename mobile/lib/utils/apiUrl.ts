@@ -35,7 +35,7 @@ export function getApiUrl(): string {
           // Note: In production builds, this should never be reached if EXPO_PUBLIC_APP_URL is set correctly
           console.warn('iOS development: localhost detected. Ensure EXPO_PUBLIC_APP_URL is set for production.');
           // For development, you'll need to set this to your local network IP
-          // For production, EXPO_PUBLIC_APP_URL should be set to https://smile-score.com
+          // For production, EXPO_PUBLIC_APP_URL should be set to https://www.smile-score.com
           apiUrl = apiUrl.replace('localhost', '10.0.0.36');
         }
       }
@@ -56,11 +56,11 @@ export function getApiUrl(): string {
     } else {
       // Production: EXPO_PUBLIC_APP_URL should always be set
       console.error('EXPO_PUBLIC_APP_URL is not set in production!');
-      return 'https://smile-score.com'; // Production fallback
+      return 'https://www.smile-score.com'; // Production fallback - use www to avoid redirect
     }
   }
   
   // Fallback
-  return apiUrl || (__DEV__ ? 'http://localhost:3000' : 'https://smile-score.com');
+  return apiUrl || (__DEV__ ? 'http://localhost:3000' : 'https://www.smile-score.com');
 }
 
