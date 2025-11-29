@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, Alert, Linking, ActivityIndicator } from 'react-native';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
-import { Trophy, FileText, ShoppingBag, BookOpen, Bell, Settings, BarChart3, Users, LogOut } from 'lucide-react-native';
+import { Trophy, FileText, ShoppingBag, BookOpen, Bell, Settings, BarChart3, Users, LogOut, Trash2 } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
 import { useResponsive } from '../utils/useResponsive';
@@ -77,6 +77,50 @@ export default function ProfileScreen({ navigation }: any) {
     } finally {
       setCheckingSubscription(false);
     }
+  };
+
+  const handleDeleteAccount = async () => {
+    Alert.alert(
+      'Delete Account',
+      'Are you sure you want to delete your account? This action cannot be undone and all your data will be permanently lost.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const apiUrl = getApiUrl();
+              const { data: { session } } = await supabase.auth.getSession();
+              
+              if (!session) {
+                Alert.alert('Error', 'Please sign in to delete your account');
+                return;
+              }
+
+              const response = await fetch(`${apiUrl}/api/profile/delete`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Authorization': `Bearer ${session.access_token}`,
+                },
+              });
+
+              if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || 'Failed to delete account');
+              }
+
+              // Sign out after successful deletion
+              await handleSignOut();
+            } catch (error: any) {
+              console.error('Error deleting account:', error);
+              Alert.alert('Error', error.message || 'Failed to delete account');
+            }
+          },
+        },
+      ]
+    );
   };
 
   const handleSignOut = async () => {
@@ -523,6 +567,20 @@ export default function ProfileScreen({ navigation }: any) {
             gradientColors={['#ef4444', '#dc2626']}
             style={styles.dangerButton}
           />
+
+          <TouchableOpacity 
+            onPress={handleDeleteAccount}
+            style={{ 
+              marginTop: scaling.verticalScale(16), 
+              alignItems: 'center', 
+              padding: scaling.verticalScale(8) 
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', opacity: 0.6 }}>
+              <Trash2 size={16} color={theme.colors.text} style={{ marginRight: 8 }} />
+              <Text style={{ color: theme.colors.text, fontSize: scaling.moderateScale(14) }}>Delete Account</Text>
+            </View>
+          </TouchableOpacity>
         </MotiView>
       </View>
     </ScrollView>

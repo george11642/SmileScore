@@ -110,7 +110,6 @@ export async function POST(request: Request) {
       user_id: user.id,
       tier: tier,
       status: 'active',
-      revenuecat_subscription_id: transactionId,
       revenuecat_customer_id: customerInfo.originalAppUserId,
       payment_provider: 'revenuecat',
       current_period_start: purchaseDate,
