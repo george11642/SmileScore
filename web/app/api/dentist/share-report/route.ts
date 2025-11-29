@@ -74,6 +74,10 @@ export async function POST(request: NextRequest) {
       </html>
     `;
 
+    if (!resend) {
+      return NextResponse.json({ error: 'Email service not configured' }, { status: 500 });
+    }
+
     await resend.emails.send({
       from: FROM_EMAIL,
       to: recipientEmail,

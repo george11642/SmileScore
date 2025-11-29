@@ -1,10 +1,17 @@
 import { resend, FROM_EMAIL } from '@/lib/resend/client';
 import { emailTemplates } from './templates';
 
+function assertResend() {
+  if (!resend) {
+    throw new Error('Email service not configured - RESEND_API_KEY is missing');
+  }
+  return resend;
+}
+
 export async function sendWelcomeEmail(email: string, name: string) {
   try {
     const template = emailTemplates.welcome(name);
-    await resend.emails.send({
+    await assertResend().emails.send({
       from: FROM_EMAIL,
       to: email,
       subject: template.subject,
@@ -23,7 +30,7 @@ export async function sendSubscriptionConfirmation(
 ) {
   try {
     const template = emailTemplates.subscriptionConfirmation(tier, amount);
-    await resend.emails.send({
+    await assertResend().emails.send({
       from: FROM_EMAIL,
       to: email,
       subject: template.subject,
@@ -38,7 +45,7 @@ export async function sendSubscriptionConfirmation(
 export async function sendReferralSuccessEmail(email: string, referredUserName: string) {
   try {
     const template = emailTemplates.referralSuccess(referredUserName);
-    await resend.emails.send({
+    await assertResend().emails.send({
       from: FROM_EMAIL,
       to: email,
       subject: template.subject,
@@ -57,7 +64,7 @@ export async function sendCommissionTierUpgradeEmail(
 ) {
   try {
     const template = emailTemplates.commissionTierUpgrade(newTier, newRate);
-    await resend.emails.send({
+    await assertResend().emails.send({
       from: FROM_EMAIL,
       to: email,
       subject: template.subject,
@@ -76,7 +83,7 @@ export async function sendPayoutNotificationEmail(
 ) {
   try {
     const template = emailTemplates.payoutNotification(amount, method);
-    await resend.emails.send({
+    await assertResend().emails.send({
       from: FROM_EMAIL,
       to: email,
       subject: template.subject,
@@ -91,7 +98,7 @@ export async function sendPayoutNotificationEmail(
 export async function sendPasswordResetEmail(email: string, resetUrl: string) {
   try {
     const template = emailTemplates.passwordReset(resetUrl);
-    await resend.emails.send({
+    await assertResend().emails.send({
       from: FROM_EMAIL,
       to: email,
       subject: template.subject,
