@@ -1,3 +1,4 @@
+import 'server-only';
 import { Resend } from 'resend';
 
 // Ensure the API key is available
