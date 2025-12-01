@@ -156,6 +156,14 @@ export default function PricingScreen({ navigation }: any) {
         letterSpacing: -0.3,
         lineHeight: rms(24),
       },
+      pricingOptionSubPrice: {
+        fontSize: rms(13),
+        fontWeight: '600',
+        letterSpacing: -0.2,
+        lineHeight: rms(18),
+        opacity: 0.75,
+        marginTop: rvs(4),
+      },
       savingsBadge: {
         paddingHorizontal: rs(12),
         paddingVertical: rvs(6),
@@ -530,7 +538,10 @@ export default function PricingScreen({ navigation }: any) {
                 <View style={styles.pricingOptionLeft}>
                   <Text style={[styles.pricingOptionLabel, { color: billingPeriod === 'yearly' ? '#fff' : theme.colors.text }]}>Annual</Text>
                   <Text style={[styles.pricingOptionPrice, { color: billingPeriod === 'yearly' ? '#fff' : theme.colors.text }]}>
-                    {getDisplayPrice('yearly')}/yr ({getMonthlyEquivalent()}/mo)
+                    {getDisplayPrice('yearly')}/yr
+                  </Text>
+                  <Text style={[styles.pricingOptionSubPrice, { color: billingPeriod === 'yearly' ? '#fff' : theme.colors.text }]}>
+                    Just {getMonthlyEquivalent()}/mo
                   </Text>
                 </View>
                 <View style={[styles.savingsBadge, { backgroundColor: billingPeriod === 'yearly' ? 'rgba(255,255,255,0.3)' : theme.colors.primary }]}>
@@ -613,15 +624,15 @@ export default function PricingScreen({ navigation }: any) {
                 if (canOpen) {
                   await Linking.openURL(termsUrl);
                 } else {
-                  Alert.alert('Error', 'Unable to open terms of service');
+                  Alert.alert('Error', 'Unable to open Terms of Use');
                 }
               } catch (error) {
-                console.error('Error opening terms of service:', error);
-                Alert.alert('Error', 'Failed to open terms of service');
+                console.error('Error opening Terms of Use:', error);
+                Alert.alert('Error', 'Failed to open Terms of Use');
               }
             }}
           >
-            <Text style={[styles.footerLink, { color: theme.colors.textSecondary }]}>Terms of service</Text>
+            <Text style={[styles.footerLink, { color: theme.colors.textSecondary }]}>Terms of Use (EULA)</Text>
           </TouchableOpacity>
         </View>
       </View>

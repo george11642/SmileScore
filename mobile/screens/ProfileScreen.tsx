@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, Alert, Linking, ActivityIndicator } from 'react-native';
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
-import { Trophy, FileText, ShoppingBag, BookOpen, Bell, Settings, BarChart3, Users, LogOut, Trash2 } from 'lucide-react-native';
+import { Trophy, FileText, ShoppingBag, BookOpen, Bell, Settings, BarChart3, Users, LogOut, Trash2, Shield, HelpCircle } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
 import { useResponsive } from '../utils/useResponsive';
@@ -255,6 +255,38 @@ export default function ProfileScreen({ navigation }: any) {
     }
   };
 
+  const handleOpenPrivacyPolicy = async () => {
+    try {
+      const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://www.smile-score.com';
+      const privacyUrl = `${appUrl}/privacy`;
+      const canOpen = await Linking.canOpenURL(privacyUrl);
+      if (canOpen) {
+        await Linking.openURL(privacyUrl);
+      } else {
+        Alert.alert('Error', 'Unable to open Privacy Policy');
+      }
+    } catch (error) {
+      console.error('Error opening privacy policy:', error);
+      Alert.alert('Error', 'Failed to open Privacy Policy');
+    }
+  };
+
+  const handleOpenTermsOfUse = async () => {
+    try {
+      const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://www.smile-score.com';
+      const termsUrl = `${appUrl}/terms`;
+      const canOpen = await Linking.canOpenURL(termsUrl);
+      if (canOpen) {
+        await Linking.openURL(termsUrl);
+      } else {
+        Alert.alert('Error', 'Unable to open Terms of Use');
+      }
+    } catch (error) {
+      console.error('Error opening Terms of Use:', error);
+      Alert.alert('Error', 'Failed to open Terms of Use');
+    }
+  };
+
   const menuItems = [
     { icon: Trophy, label: 'Achievements', screen: 'Achievements', color: '#f59e0b', gradient: ['#f59e0b', '#d97706'] },
     { icon: FileText, label: 'Dentist Integration', screen: 'Dentist', color: '#667eea', gradient: theme.gradients.primary },
@@ -267,6 +299,27 @@ export default function ProfileScreen({ navigation }: any) {
   const additionalMenuItems = [
     { icon: BarChart3, label: 'Progress & Analytics', screen: 'Progress', color: '#667eea', gradient: theme.gradients.primary },
     { icon: Users, label: 'Affiliate Dashboard', screen: 'AffiliateDashboard', color: '#764ba2', gradient: ['#764ba2', '#5b21b6'] },
+  ];
+
+  // Legal and support menu items
+  const legalMenuItems = [
+    { icon: Shield, label: 'Privacy Policy', onPress: handleOpenPrivacyPolicy, color: '#3b82f6', gradient: ['#3b82f6', '#1d4ed8'] },
+    { icon: FileText, label: 'Terms of Use (EULA)', onPress: handleOpenTermsOfUse, color: '#06b6d4', gradient: ['#06b6d4', '#0891b2'] },
+    { icon: HelpCircle, label: 'Contact Support', onPress: async () => {
+      try {
+        const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://www.smile-score.com';
+        const supportUrl = `${appUrl}/support`;
+        const canOpen = await Linking.canOpenURL(supportUrl);
+        if (canOpen) {
+          await Linking.openURL(supportUrl);
+        } else {
+          Alert.alert('Error', 'Unable to open Support');
+        }
+      } catch (error) {
+        console.error('Error opening support:', error);
+        Alert.alert('Error', 'Failed to open Support');
+      }
+    }, color: '#8b5cf6', gradient: ['#8b5cf6', '#6d28d9'] },
   ];
 
   const styles = useMemo(() => {
@@ -531,6 +584,64 @@ export default function ProfileScreen({ navigation }: any) {
                     navigation.navigate(item.screen);
                   }}
                   delay={(menuItems.length + index) * 50}
+                  gradientColors={isDark ? [theme.colors.card, theme.colors.cardSecondary] : undefined}
+                  style={{ marginBottom: scaling.verticalScale(12) }}
+                >
+                  <View style={styles.menuItem}>
+                    <LinearGradient
+                      colors={item.gradient}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={[styles.menuIconContainer, { overflow: 'hidden' }]}
+                    >
+                      <Animated.View style={[{ flex: 1, justifyContent: 'center', alignItems: 'center' }, iconAnimatedStyle]}>
+                        <Icon size={24} color="#ffffff" />
+                      </Animated.View>
+                    </LinearGradient>
+                    <Text style={[styles.menuLabel, { color: theme.colors.text }]}>{item.label}</Text>
+                  </View>
+                </PremiumCard>
+              </MotiView>
+            );
+          })}
+        </View>
+
+        {/* Legal & Support Section */}
+        <View style={styles.menuSection}>
+          <MotiView
+            from={{ opacity: 0, translateY: 10 }}
+            animate={{ opacity: 1, translateY: 0 }}
+            transition={{ type: 'timing', duration: 500, delay: 500 }}
+          >
+            <LinearGradient
+              colors={['#667eea', '#764ba2']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{
+                paddingHorizontal: scaling.scale(16),
+                paddingVertical: scaling.verticalScale(12),
+                borderRadius: responsiveBorderRadius(12),
+                marginBottom: scaling.verticalScale(16),
+              }}
+            >
+              <Text style={[styles.sectionTitle, { color: '#ffffff', fontWeight: '700' }]}>Legal & Support</Text>
+            </LinearGradient>
+          </MotiView>
+          {legalMenuItems.map((item, index) => {
+            const Icon = item.icon;
+            return (
+              <MotiView
+                key={item.label}
+                from={{ opacity: 0, translateX: -20 }}
+                animate={{ opacity: 1, translateX: 0 }}
+                transition={{ type: 'timing', duration: 400, delay: 550 + index * 50 }}
+              >
+                <PremiumCard
+                  onPress={() => {
+                    handleIconPress();
+                    item.onPress();
+                  }}
+                  delay={index * 50}
                   gradientColors={isDark ? [theme.colors.card, theme.colors.cardSecondary] : undefined}
                   style={{ marginBottom: scaling.verticalScale(12) }}
                 >
