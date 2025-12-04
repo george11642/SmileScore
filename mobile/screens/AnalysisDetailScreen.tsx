@@ -476,6 +476,22 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
     );
   };
 
+  // Helper function to normalize items that may be strings or objects with {angles, observation}
+  const getItemText = (item: string | { angles?: string; observation?: string } | any): string => {
+    if (typeof item === 'string') {
+      return item;
+    }
+    if (item && typeof item === 'object') {
+      // Handle object format: {angles, observation}
+      if (item.observation) {
+        return item.observation;
+      }
+      // Fallback: try to stringify or return empty
+      return String(item);
+    }
+    return '';
+  };
+
   const styles = useMemo(() => {
     const rs = scaling.scale;
     const rvs = scaling.verticalScale;
@@ -1231,10 +1247,10 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
                 
                 return (
                   <>
-                    {analysis.summary.what_looks_good.slice(0, itemsToShow).map((item: string, index: number) => (
+                    {analysis.summary.what_looks_good.slice(0, itemsToShow).map((item: string | { angles?: string; observation?: string } | any, index: number) => (
                       <View key={index} style={styles.listItemContainer}>
                         <Text style={[styles.checkIcon, { color: theme.colors.success }]}>✓</Text>
-                        <Text style={[styles.listItemText, { color: theme.colors.text }]}>{item}</Text>
+                        <Text style={[styles.listItemText, { color: theme.colors.text }]}>{getItemText(item)}</Text>
                       </View>
                     ))}
                     {isLocked && remainingCount > 0 && (
@@ -1265,10 +1281,10 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
                 
                 return (
                   <>
-                    {analysis.summary.needs_attention.slice(0, itemsToShow).map((item: string, index: number) => (
+                    {analysis.summary.needs_attention.slice(0, itemsToShow).map((item: string | { angles?: string; observation?: string } | any, index: number) => (
                       <View key={index} style={styles.listItemContainer}>
                         <Text style={[styles.alertIcon, { color: theme.colors.accent }]}>!</Text>
-                        <Text style={[styles.listItemText, { color: theme.colors.text }]}>{item}</Text>
+                        <Text style={[styles.listItemText, { color: theme.colors.text }]}>{getItemText(item)}</Text>
                       </View>
                     ))}
                     {isLocked && remainingCount > 0 && (
