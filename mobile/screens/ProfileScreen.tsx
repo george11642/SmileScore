@@ -287,6 +287,31 @@ export default function ProfileScreen({ navigation }: any) {
     }
   };
 
+  const handleOpenExternalLink = async (url: string, label: string) => {
+    try {
+      const canOpen = await Linking.canOpenURL(url);
+      if (canOpen) {
+        await Linking.openURL(url);
+      } else {
+        Alert.alert('Error', `Unable to open ${label}`);
+      }
+    } catch (error) {
+      console.error(`Error opening link for ${label}:`, error);
+      Alert.alert('Error', `Failed to open ${label}`);
+    }
+  };
+
+  const citationLinks = [
+    {
+      label: 'American Dental Association – MouthHealthy',
+      url: 'https://www.mouthhealthy.org/',
+    },
+    {
+      label: 'NIH MedlinePlus – Dental Health',
+      url: 'https://medlineplus.gov/dentalhealth.html',
+    },
+  ];
+
   const menuItems = [
     { icon: Trophy, label: 'Achievements', screen: 'Achievements', color: '#f59e0b', gradient: ['#f59e0b', '#d97706'] },
     { icon: FileText, label: 'Dentist Integration', screen: 'Dentist', color: '#667eea', gradient: theme.gradients.primary },
@@ -604,6 +629,54 @@ export default function ProfileScreen({ navigation }: any) {
               </MotiView>
             );
           })}
+        </View>
+
+        {/* Medical Sources & Citations */}
+        <View style={styles.menuSection}>
+          <MotiView
+            from={{ opacity: 0, translateY: 10 }}
+            animate={{ opacity: 1, translateY: 0 }}
+            transition={{ type: 'timing', duration: 500, delay: 450 }}
+          >
+            <LinearGradient
+              colors={['#0ea5e9', '#6366f1']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{
+                paddingHorizontal: scaling.scale(16),
+                paddingVertical: scaling.verticalScale(12),
+                borderRadius: responsiveBorderRadius(12),
+                marginBottom: scaling.verticalScale(16),
+              }}
+            >
+              <Text style={[styles.sectionTitle, { color: '#ffffff', fontWeight: '700' }]}>Medical Sources & Citations</Text>
+            </LinearGradient>
+          </MotiView>
+          <MotiView
+            from={{ opacity: 0, translateX: -20 }}
+            animate={{ opacity: 1, translateX: 0 }}
+            transition={{ type: 'timing', duration: 400, delay: 500 }}
+          >
+            <PremiumCard
+              gradientColors={isDark ? [theme.colors.card, theme.colors.cardSecondary] : undefined}
+              style={{ marginBottom: scaling.verticalScale(12) }}
+            >
+              {citationLinks.map((link) => (
+                <TouchableOpacity
+                  key={link.url}
+                  onPress={() => handleOpenExternalLink(link.url, link.label)}
+                  style={{ paddingVertical: scaling.verticalScale(6) }}
+                >
+                  <Text style={[styles.menuLabel, { color: theme.colors.text, textDecorationLine: 'underline' }]} numberOfLines={2}>
+                    {link.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+              <Text style={[styles.label, { color: theme.colors.muted, marginTop: scaling.verticalScale(8) }]}>
+                Sources for oral health recommendations shown in the app.
+              </Text>
+            </PremiumCard>
+          </MotiView>
         </View>
 
         {/* Legal & Support Section */}
