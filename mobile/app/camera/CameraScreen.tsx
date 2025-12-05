@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, Image, Dimensions, Animated, Platform } from 'react-native';
-import { Camera, Flashlight, RotateCcw, Loader, Sparkles } from 'lucide-react-native';
+import { Camera, Flashlight, RotateCcw, Loader, Sparkles, Image as ImageIcon } from 'lucide-react-native';
 import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../../lib/supabase/client';
 import { useAuth } from '../../lib/auth/context';
 import { handleError } from '../../utils/errorHandler';
@@ -247,6 +248,7 @@ export default function CameraScreen({ navigation, route }: any) {
   const [uploading, setUploading] = useState(false);
   const [flashMode, setFlashMode] = useState<'on' | 'off'>('off');
   const [isTakingPhoto, setIsTakingPhoto] = useState(false);
+  const [isPickingPhoto, setIsPickingPhoto] = useState(false);
   const [countdown, setCountdown] = useState(0);
   const cameraRef = useRef<CameraView>(null);
   const { user } = useAuth();
@@ -803,6 +805,51 @@ export default function CameraScreen({ navigation, route }: any) {
     }
   };
 
+  const pickPhotoFromLibrary = async () => {
+    if (isTakingPhoto || isPickingPhoto) return;
+
+    try {
+      setIsPickingPhoto(true);
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission needed', 'Please allow photo library access to upload a picture.');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.8,
+      });
+
+      if (result.canceled || !result.assets?.length) {
+        return;
+      }
+
+      const selected = result.assets[0];
+      if (!selected.uri) {
+        Alert.alert('Error', 'Could not load selected image.');
+        return;
+      }
+
+      const updatedPhotos = capturedPhotos.filter(p => p.angle !== currentAngle);
+      updatedPhotos.push({ uri: selected.uri, angle: currentAngle });
+      setCapturedPhotos(updatedPhotos);
+
+      // Animate photo capture to keep UX consistent
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: Platform.OS !== 'web',
+      }).start();
+    } catch (error) {
+      console.error('pickPhotoFromLibrary error:', error);
+      Alert.alert('Error', 'Failed to pick photo from library');
+    } finally {
+      setIsPickingPhoto(false);
+    }
+  };
+
   if (capturedPhoto) {
     const angleLabel = currentAngle ? currentAngle.charAt(0).toUpperCase() + currentAngle.slice(1) : '';
     
@@ -994,7 +1041,17 @@ export default function CameraScreen({ navigation, route }: any) {
           </TouchableOpacity>
         </Animated.View>
 
-        <View style={styles.controlButton} />
+        <TouchableOpacity
+          style={[styles.controlButton, isPickingPhoto && styles.captureButtonDisabled]}
+          onPress={pickPhotoFromLibrary}
+          disabled={isPickingPhoto}
+        >
+          {isPickingPhoto ? (
+            <ActivityIndicator color="#fff" size="small" />
+          ) : (
+            <ImageIcon size={24} color="#fff" />
+          )}
+        </TouchableOpacity>
       </View>
     </View>
   );
