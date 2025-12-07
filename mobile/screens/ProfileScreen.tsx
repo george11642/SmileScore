@@ -183,68 +183,28 @@ export default function ProfileScreen({ navigation }: any) {
       return;
     }
 
-    // Mobile: Open native subscription management
-    try {
-      setManagingSubscription(true);
-      
-      // For iOS, try to open App Store subscription management
-      if (Platform.OS === 'ios') {
-        // iOS subscription management URL
-        const url = 'https://apps.apple.com/account/subscriptions';
-        const canOpen = await Linking.canOpenURL(url);
-        if (canOpen) {
-          await Linking.openURL(url);
-        } else {
-          // Fallback: Show instructions
-          Alert.alert(
-            'Manage Subscription',
-            'To manage your subscription:\n\n1. Open Settings\n2. Tap your name at the top\n3. Tap Subscriptions\n4. Find SmileScore and manage your subscription',
-            [{ text: 'OK' }]
-          );
-        }
-      } else {
-        // Android: Open Play Store subscription management
-        // Try to open Play Store subscriptions page
-        const packageName = 'com.smilescore.app'; // Update with actual package name
-        const playStoreUrl = `https://play.google.com/store/account/subscriptions?package=${packageName}&sku=${packageName}`;
-        
-        try {
-          const canOpen = await Linking.canOpenURL(playStoreUrl);
-          if (canOpen) {
-            await Linking.openURL(playStoreUrl);
-          } else {
-            // Fallback: Open Play Store app
-            const playStoreAppUrl = `market://details?id=${packageName}`;
-            const canOpenApp = await Linking.canOpenURL(playStoreAppUrl);
-            if (canOpenApp) {
-              await Linking.openURL(playStoreAppUrl);
-            } else {
-              // Final fallback: Show instructions
-              Alert.alert(
-                'Manage Subscription',
-                'To manage your subscription:\n\n1. Open Google Play Store\n2. Tap Menu (☰)\n3. Tap Subscriptions\n4. Find SmileScore and manage your subscription',
-                [{ text: 'OK' }]
-              );
-            }
-          }
-        } catch (linkError) {
-          // Fallback: Show instructions
-          Alert.alert(
-            'Manage Subscription',
-            'To manage your subscription:\n\n1. Open Google Play Store\n2. Tap Menu (☰)\n3. Tap Subscriptions\n4. Find SmileScore and manage your subscription',
-            [{ text: 'OK' }]
-          );
-        }
-      }
-    } catch (error: any) {
-      console.error('Error opening subscription management:', error);
+    // Mobile: Show native subscription management instructions
+    // Apple requires that subscription management happens through native iOS Settings
+    // We cannot open external App Store URLs per App Store guidelines
+    setManagingSubscription(true);
+    
+    if (Platform.OS === 'ios') {
+      // iOS: Show instructions to use native Settings app
       Alert.alert(
-        'Error',
-        'Failed to open subscription management. Please use your device\'s App Store or Google Play Store settings to manage your subscription.'
+        'Manage Subscription',
+        'To manage your subscription:\n\n1. Open Settings\n2. Tap your name at the top\n3. Tap Subscriptions\n4. Find SmileScore and manage your subscription\n\nYou can cancel, modify, or view your subscription details there.',
+        [{ text: 'OK' }]
       );
-    } finally {
-      setManagingSubscription(false);
+    } else {
+      // Android: Show instructions to use Play Store app
+      Alert.alert(
+        'Manage Subscription',
+        'To manage your subscription:\n\n1. Open Google Play Store app\n2. Tap Menu (☰)\n3. Tap Subscriptions\n4. Find SmileScore and manage your subscription\n\nYou can cancel, modify, or view your subscription details there.',
+        [{ text: 'OK' }]
+      );
     }
+    
+    setManagingSubscription(false);
   };
 
   const handleSubscriptionPress = () => {
