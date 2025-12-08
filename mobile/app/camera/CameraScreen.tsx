@@ -579,25 +579,31 @@ export default function CameraScreen({ navigation, route }: any) {
         const analysisData = await analysisResponse.json();
         console.log('Analysis completed successfully:', analysisData);
         
-        // If this is the first analysis, mark it as completed
-        if (isFirstTime && user) {
-          try {
-            await supabase
-              .from('profiles')
-              .update({ first_analysis_completed: true })
-              .eq('id', user.id);
-          } catch (error) {
-            console.error('Error marking first analysis as completed:', error);
-            // Don't block navigation if this fails
-          }
-        }
-        
-        // Navigate to celebration screen for first time, otherwise to detail
+        // Navigate FIRST before updating database to prevent navigator stack changes
         if (isFirstTime) {
-          navigation.navigate('FirstAnalysisCelebration', { 
+          console.log('🎉 [CameraScreen] Navigating to FirstAnalysisCelebration with:', {
             analysisId: analysisData.id,
             score: analysisData.score,
           });
+          
+          // Use replace to ensure navigation happens even if stack changes
+          try {
+            navigation.replace('FirstAnalysisCelebration', { 
+              analysisId: analysisData.id,
+              score: analysisData.score,
+            });
+            console.log('✅ [CameraScreen] Navigation to FirstAnalysisCelebration completed');
+          } catch (navError) {
+            console.error('❌ [CameraScreen] Navigation error:', navError);
+            // Fallback: try navigate instead
+            navigation.navigate('FirstAnalysisCelebration', { 
+              analysisId: analysisData.id,
+              score: analysisData.score,
+            });
+          }
+          
+          // Note: Database update happens in FirstAnalysisCelebration screen after it mounts
+          // This ensures navigation completes before RootNavigator switches stacks
         } else {
           navigation.navigate('AnalysisDetail', { id: analysisData.id });
         }
@@ -974,15 +980,6 @@ export default function CameraScreen({ navigation, route }: any) {
             </TouchableOpacity>
           </View>
 
-          {/* Countdown Display */}
-          {countdown > 0 && (
-            <Animated.View style={[styles.countdownContainer, {
-              transform: [{ scale: scaleAnim }]
-            }]}>
-              <Text style={styles.countdownText}>{countdown}</Text>
-            </Animated.View>
-          )}
-
           {/* Progress Indicator */}
           <View style={styles.progressContainer}>
             <Text style={styles.progressText}>
@@ -1005,6 +1002,14 @@ export default function CameraScreen({ navigation, route }: any) {
           {/* Camera Guide */}
           <View style={styles.guideContainer}>
             <View style={styles.frameGuide}>
+              {/* Countdown Display - centered inside the frame guide */}
+              {countdown > 0 && (
+                <Animated.View style={[styles.countdownContainer, {
+                  transform: [{ scale: scaleAnim }]
+                }]}>
+                  <Text style={styles.countdownText}>{countdown}</Text>
+                </Animated.View>
+              )}
               <View style={styles.cornerTL} />
               <View style={styles.cornerTR} />
               <View style={styles.cornerBL} />
@@ -1080,7 +1085,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: '50%',
     left: '50%',
-    transform: [{ translateX: -50 }, { translateY: -50 }],
+    marginTop: -50, // Half of height (100/2)
+    marginLeft: -50, // Half of width (100/2)
     backgroundColor: 'rgba(0,0,0,0.8)',
     borderRadius: 50,
     width: 100,
@@ -1088,6 +1094,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 10,
+    // Ensure it's centered within the frameGuide box
   },
   countdownText: {
     color: '#fff',

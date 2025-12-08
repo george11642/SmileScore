@@ -375,9 +375,9 @@ export default function OnboardingScreen() {
       >
         <View style={styles.header}>
           <MotiView
-            from={{ opacity: 0, translateY: -10 }}
-            animate={{ opacity: 1, translateY: 0 }}
-            transition={{ type: 'timing', duration: 500 }}
+            from={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ type: 'timing', duration: 200 }}
           >
             <Text style={[styles.headerTitle, { color: theme.colors.text }]}>
               {getStepTitle()}
@@ -398,21 +398,21 @@ export default function OnboardingScreen() {
           key={`step-${step}-subtitle`}
           from={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ type: 'timing', duration: 300 }}
+          transition={{ type: 'timing', duration: 150 }}
         >
           <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
             {getStepSubtitle()}
           </Text>
         </MotiView>
 
-        <AnimatePresence mode="wait">
+        <AnimatePresence>
           {step === 0 && (
             <MotiView
               key="step-0"
-              from={{ opacity: 0, translateX: 50 }}
-              animate={{ opacity: 1, translateX: 0 }}
-              exit={{ opacity: 0, translateX: -50 }}
-              transition={{ type: 'spring', damping: 20 }}
+              from={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ type: 'timing', duration: 200 }}
             >
               <PremiumCard variant="default" style={{ padding: 24 }}>
                 <Info size={20} color={theme.colors.primary} style={{ marginBottom: 12 }} />
@@ -437,10 +437,10 @@ export default function OnboardingScreen() {
           {step === 1 && (
             <MotiView
               key="step-1"
-              from={{ opacity: 0, translateX: 50 }}
-              animate={{ opacity: 1, translateX: 0 }}
-              exit={{ opacity: 0, translateX: -50 }}
-              transition={{ type: 'spring', damping: 20 }}
+              from={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ type: 'timing', duration: 200 }}
             >
               {AGE_RANGES.map((range, index) => (
                 <PremiumCard
@@ -449,7 +449,6 @@ export default function OnboardingScreen() {
                   gradientColors={ageRange === range.value ? theme.gradients.glass : undefined}
                   onPress={() => setAgeRange(range.value)}
                   style={styles.optionCard}
-                  delay={index * 50}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <Text style={{ color: theme.colors.text, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 16 }}>
@@ -465,10 +464,10 @@ export default function OnboardingScreen() {
           {step === 2 && (
             <MotiView
               key="step-2"
-              from={{ opacity: 0, translateX: 50 }}
-              animate={{ opacity: 1, translateX: 0 }}
-              exit={{ opacity: 0, translateX: -50 }}
-              transition={{ type: 'spring', damping: 20 }}
+              from={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ type: 'timing', duration: 200 }}
             >
               {SENSITIVITY_CONCERNS.map((concern, index) => (
                 <PremiumCard
@@ -476,7 +475,6 @@ export default function OnboardingScreen() {
                   variant={sensitivityConcerns.includes(concern.value) ? 'default' : 'outline'}
                   onPress={() => toggleSelection(sensitivityConcerns, setSensitivityConcerns, concern.value)}
                   style={styles.optionCard}
-                  delay={index * 50}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                     <View style={{ flex: 1 }}>
@@ -497,10 +495,10 @@ export default function OnboardingScreen() {
           {step === 3 && (
             <MotiView
               key="step-3"
-              from={{ opacity: 0, translateX: 50 }}
-              animate={{ opacity: 1, translateX: 0 }}
-              exit={{ opacity: 0, translateX: -50 }}
-              transition={{ type: 'spring', damping: 20 }}
+              from={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ type: 'timing', duration: 200 }}
             >
               <View style={styles.gridContainer}>
                 {GOALS.map((goal, index) => (
@@ -509,7 +507,6 @@ export default function OnboardingScreen() {
                     variant={goals.includes(goal.value) ? 'default' : 'outline'}
                     onPress={() => toggleSelection(goals, setGoals, goal.value)}
                     style={{ width: '48%', marginBottom: 0 }}
-                    delay={index * 50}
                   >
                     <View style={{ alignItems: 'center', gap: 8, paddingVertical: 12 }}>
                       <Text style={{ fontSize: 32 }}>{goal.icon}</Text>
@@ -531,10 +528,10 @@ export default function OnboardingScreen() {
           {step === 4 && (
             <MotiView
               key="step-4"
-              from={{ opacity: 0, translateX: 50 }}
-              animate={{ opacity: 1, translateX: 0 }}
-              exit={{ opacity: 0, translateX: -50 }}
-              transition={{ type: 'spring', damping: 20 }}
+              from={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ type: 'timing', duration: 200 }}
             >
               <Text style={[styles.sectionLabel, { color: theme.colors.text }]}>Brushing Frequency</Text>
               {BRUSHING_FREQUENCY.map((freq, i) => (
@@ -543,7 +540,6 @@ export default function OnboardingScreen() {
                   variant={brushingFrequency === freq.value ? 'default' : 'outline'}
                   onPress={() => setBrushingFrequency(freq.value)}
                   style={styles.optionCard}
-                  delay={i * 50}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -562,7 +558,6 @@ export default function OnboardingScreen() {
                   variant={flossingFrequency === freq.value ? 'default' : 'outline'}
                   onPress={() => setFlossingFrequency(freq.value)}
                   style={styles.optionCard}
-                  delay={150 + i * 50}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -579,7 +574,6 @@ export default function OnboardingScreen() {
                 variant={mouthwashUsage ? 'default' : 'outline'}
                 onPress={() => setMouthwashUsage(!mouthwashUsage)}
                 style={styles.optionCard}
-                delay={350}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <Text style={{ color: theme.colors.text, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 16 }}>Do you use mouthwash?</Text>
@@ -588,7 +582,7 @@ export default function OnboardingScreen() {
               </PremiumCard>
               
               {mouthwashUsage && (
-                <MotiView from={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 60 }} transition={{ type: 'timing' }}>
+                <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ type: 'timing', duration: 150 }}>
                   <TextInput
                     style={[styles.input, { marginTop: 8, marginBottom: 12 }]}
                     value={mouthwashFrequency}
@@ -603,7 +597,6 @@ export default function OnboardingScreen() {
                 variant={tongueCleaning ? 'default' : 'outline'}
                 onPress={() => setTongueCleaning(!tongueCleaning)}
                 style={styles.optionCard}
-                delay={400}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <Text style={{ color: theme.colors.text, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 16 }}>Do you clean your tongue?</Text>
@@ -616,10 +609,10 @@ export default function OnboardingScreen() {
           {step === 5 && (
             <MotiView
               key="step-5"
-              from={{ opacity: 0, translateX: 50 }}
-              animate={{ opacity: 1, translateX: 0 }}
-              exit={{ opacity: 0, translateX: -50 }}
-              transition={{ type: 'spring', damping: 20 }}
+              from={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ type: 'timing', duration: 200 }}
             >
               <Text style={[styles.sectionLabel, { color: theme.colors.text }]}>Toothbrush Type</Text>
               {TOOTHBRUSH_TYPE.map((type, i) => (
@@ -628,7 +621,6 @@ export default function OnboardingScreen() {
                   variant={toothbrushType === type.value ? 'default' : 'outline'}
                   onPress={() => setToothbrushType(type.value)}
                   style={styles.optionCard}
-                  delay={i * 50}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -647,7 +639,6 @@ export default function OnboardingScreen() {
                   variant={toothpastePreferences.includes(pref.value) ? 'default' : 'outline'}
                   onPress={() => toggleSelection(toothpastePreferences, setToothpastePreferences, pref.value)}
                   style={styles.optionCard}
-                  delay={150 + i * 50}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -664,18 +655,12 @@ export default function OnboardingScreen() {
           {step === 6 && (
             <MotiView
               key="step-6"
-              from={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ type: 'spring', damping: 15 }}
+              from={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ type: 'timing', duration: 200 }}
             >
               <View style={styles.completionContainer}>
-                <MotiView
-                  from={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ type: 'spring', delay: 200 }}
-                >
-                  <CheckCircle size={80} color={theme.colors.primary} />
-                </MotiView>
+                <CheckCircle size={80} color={theme.colors.primary} />
                 <Text style={{ 
                   fontSize: 24, 
                   fontFamily: 'PlusJakartaSans_700Bold', 

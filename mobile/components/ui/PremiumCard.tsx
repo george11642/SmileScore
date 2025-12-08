@@ -35,10 +35,16 @@ export function PremiumCard({
   const translateY = useSharedValue(20);
 
   React.useEffect(() => {
-    // Simple staggered entry animation
+    // Skip animation if delay is 0 (for onboarding to reduce animations)
+    if (delay === 0) {
+      opacity.value = 1;
+      translateY.value = 0;
+      return;
+    }
+    // Simple staggered entry animation only if delay is provided
     const timeout = setTimeout(() => {
-      opacity.value = withTiming(1, { duration: 500 });
-      translateY.value = withSpring(0, { damping: 15 });
+      opacity.value = withTiming(1, { duration: 300 });
+      translateY.value = withTiming(0, { duration: 300 });
     }, delay);
     return () => clearTimeout(timeout);
   }, [delay]);
