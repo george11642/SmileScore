@@ -35,7 +35,7 @@ import NotificationSettingsScreen from './screens/NotificationSettingsScreen';
 import ProgressScreen from './screens/ProgressScreen';
 import AffiliateDashboardScreen from './screens/AffiliateDashboardScreen';
 import RoutineCustomizationScreen from './screens/RoutineCustomizationScreen';
-import { Home, BarChart3, Calendar, User, CheckSquare } from 'lucide-react-native';
+import { Home, BarChart3, Calendar, User, CheckSquare, Sparkles } from 'lucide-react-native';
 import { View, ActivityIndicator, StyleSheet, useColorScheme, Platform } from 'react-native';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LightTheme, DarkTheme } from './lib/theme';
@@ -132,6 +132,13 @@ function MainTabs() {
         component={HabitsScreen}
         options={{
           tabBarIcon: ({ color, size }) => <CheckSquare size={size} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="Pricing"
+        component={PricingScreen}
+        options={{
+          tabBarIcon: ({ color, size }) => <Sparkles size={size} color={color} />,
         }}
       />
       <Tab.Screen

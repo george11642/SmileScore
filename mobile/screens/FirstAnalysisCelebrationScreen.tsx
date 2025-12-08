@@ -51,7 +51,30 @@ export default function FirstAnalysisCelebrationScreen() {
 
   useEffect(() => {
     loadAnalysis();
-  }, [analysisId]);
+    
+    // Mark first analysis as completed after screen loads to ensure navigation completed first
+    if (user) {
+      // Small delay to ensure screen is fully mounted
+      const timer = setTimeout(async () => {
+        try {
+          const { error } = await supabase
+            .from('profiles')
+            .update({ first_analysis_completed: true })
+            .eq('id', user.id);
+          
+          if (error) {
+            console.error('❌ [FirstAnalysisCelebration] Error marking first analysis as completed:', error);
+          } else {
+            console.log('✅ [FirstAnalysisCelebration] Marked first analysis as completed');
+          }
+        } catch (error) {
+          console.error('❌ [FirstAnalysisCelebration] Exception marking first analysis as completed:', error);
+        }
+      }, 500);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [analysisId, user]);
 
   useEffect(() => {
     if (analysis) {

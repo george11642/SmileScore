@@ -434,7 +434,12 @@ export default function PricingScreen({ navigation }: any) {
           {
             text: 'OK',
             onPress: () => {
-              navigation.goBack();
+              // If we're in a tab navigator, navigate to Dashboard instead of going back
+              if (navigation.getParent()?.getState()?.type === 'tab') {
+                navigation.navigate('Dashboard');
+              } else {
+                navigation.goBack();
+              }
             },
           },
         ]
