@@ -541,28 +541,32 @@ function RootNavigator() {
     }
   }, []);
 
+  // Loading timeout hook - MUST be before any conditional returns (Rules of Hooks)
+  useEffect(() => {
+    if (!loading && !checkingOnboarding && !checkingFirstAnalysis) {
+      return; // Not loading, no timeout needed
+    }
+    
+    const timeout = setTimeout(() => {
+      if (checkingOnboarding) {
+        console.warn('⚠️ [RootNavigator] Loading timeout - forcing onboarding check to complete');
+        setCheckingOnboarding(false);
+      }
+      if (checkingFirstAnalysis) {
+        console.warn('⚠️ [RootNavigator] Loading timeout - forcing first analysis check to complete');
+        setCheckingFirstAnalysis(false);
+      }
+    }, 5000); // 5 second timeout
+    
+    return () => clearTimeout(timeout);
+  }, [loading, checkingOnboarding, checkingFirstAnalysis]);
+
   if (loading || checkingOnboarding || checkingFirstAnalysis) {
     console.log('⏳ [RootNavigator] Render: Showing loading screen', { 
       loading, 
       checkingOnboarding, 
       checkingFirstAnalysis 
     });
-    
-    // Add timeout to prevent infinite loading
-    useEffect(() => {
-      const timeout = setTimeout(() => {
-        if (checkingOnboarding) {
-          console.warn('⚠️ [RootNavigator] Loading timeout - forcing onboarding check to complete');
-          setCheckingOnboarding(false);
-        }
-        if (checkingFirstAnalysis) {
-          console.warn('⚠️ [RootNavigator] Loading timeout - forcing first analysis check to complete');
-          setCheckingFirstAnalysis(false);
-        }
-      }, 5000); // 5 second timeout
-      
-      return () => clearTimeout(timeout);
-    }, [checkingOnboarding, checkingFirstAnalysis]);
     
     return (
       <View style={[styles.loadingContainer, { backgroundColor: '#ffffff' }]}>
