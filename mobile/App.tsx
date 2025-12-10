@@ -608,7 +608,7 @@ function RootNavigator() {
 }
 
 function App() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
@@ -616,8 +616,16 @@ function App() {
     PlusJakartaSans_800ExtraBold,
   });
 
+  if (fontError) {
+    console.error('Font loading error:', fontError);
+  }
+
   if (!fontsLoaded) {
-    return null; 
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' }}>
+        <ActivityIndicator size="large" />
+      </View>
+    );
   }
 
   return (
