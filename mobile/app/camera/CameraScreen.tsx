@@ -596,10 +596,10 @@ export default function CameraScreen({ navigation, route }: any) {
           } catch (navError) {
             console.error('❌ [CameraScreen] Navigation error:', navError);
             // Fallback: try navigate instead
-            navigation.navigate('FirstAnalysisCelebration', { 
-              analysisId: analysisData.id,
-              score: analysisData.score,
-            });
+          navigation.navigate('FirstAnalysisCelebration', { 
+            analysisId: analysisData.id,
+            score: analysisData.score,
+          });
           }
           
           // Note: Database update happens in FirstAnalysisCelebration screen after it mounts
