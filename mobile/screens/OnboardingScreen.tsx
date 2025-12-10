@@ -660,7 +660,7 @@ export default function OnboardingScreen() {
               transition={{ type: 'timing', duration: 200 }}
             >
               <View style={styles.completionContainer}>
-                <CheckCircle size={80} color={theme.colors.primary} />
+                  <CheckCircle size={80} color={theme.colors.primary} />
                 <Text style={{ 
                   fontSize: 24, 
                   fontFamily: 'PlusJakartaSans_700Bold', 
