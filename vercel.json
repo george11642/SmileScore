@@ -9,6 +9,11 @@
       "path": "/api/notifications/process",
       "schedule": "*/5 * * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "main": true
+    }
+  }
 }
 
