@@ -36,7 +36,7 @@ import ProgressScreen from './screens/ProgressScreen';
 import AffiliateDashboardScreen from './screens/AffiliateDashboardScreen';
 import RoutineCustomizationScreen from './screens/RoutineCustomizationScreen';
 import { Home, BarChart3, Calendar, User, CheckSquare, Sparkles } from 'lucide-react-native';
-import { View, ActivityIndicator, StyleSheet, useColorScheme, Platform } from 'react-native';
+import { View, ActivityIndicator, StyleSheet, useColorScheme, Platform, Text } from 'react-native';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LightTheme, DarkTheme } from './lib/theme';
 import { initializePushNotifications } from './lib/notifications/pushToken';
@@ -618,26 +618,43 @@ function App() {
 
   if (fontError) {
     console.error('Font loading error:', fontError);
+    // Continue even if fonts fail to load
   }
 
+  // Show loading screen while fonts load
   if (!fontsLoaded) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' }}>
-        <ActivityIndicator size="large" />
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#ffffff' }}>
+        <ActivityIndicator size="large" color="#667eea" />
+        <Text style={{ marginTop: 16, color: '#666', fontSize: 14 }}>Loading fonts...</Text>
       </View>
     );
   }
 
-  return (
-    <ErrorBoundary>
-      <SafeAreaProvider>
-        <AuthProvider>
-          <StatusBar style={Platform.OS === 'ios' ? 'dark' : 'auto'} />
-          <RootNavigator />
-        </AuthProvider>
-      </SafeAreaProvider>
-    </ErrorBoundary>
-  );
+  try {
+    return (
+      <ErrorBoundary>
+        <SafeAreaProvider>
+          <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
+            <AuthProvider>
+              <StatusBar style={Platform.OS === 'ios' ? 'dark' : 'auto'} />
+              <RootNavigator />
+            </AuthProvider>
+          </View>
+        </SafeAreaProvider>
+      </ErrorBoundary>
+    );
+  } catch (error) {
+    console.error('App render error:', error);
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#ffffff', padding: 20 }}>
+        <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 10, color: '#333' }}>App Error</Text>
+        <Text style={{ fontSize: 14, color: '#666', textAlign: 'center' }}>
+          {error instanceof Error ? error.message : 'Unknown error occurred'}
+        </Text>
+      </View>
+    );
+  }
 }
 
 // Only wrap with Sentry in production builds (not development/Expo Go)
