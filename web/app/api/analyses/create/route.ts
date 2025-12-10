@@ -675,7 +675,7 @@ Be thorough and detailed in your observations. Provide specific, actionable feed
 
         console.log(`[Analysis API] OpenAI analysis completed for analysis ID: ${analysisId}`);
         const analysisResult = JSON.parse(completion.choices[0].message.content || '{}');
-        console.log(`[Analysis API] Raw AI score for ID ${analysisId}:`, analysisResult.score, `(ends in ${analysisResult.score % 10})`);
+        console.log(`[Analysis API] 🎯 RAW AI SCORE for ID ${analysisId}:`, analysisResult.score, `(ends in ${(analysisResult.score || 0) % 10}) - WILL BE ADJUSTED IF NEEDED`);
         console.log(`[Analysis API] Analysis result summary for ID ${analysisId}:`, {
           hasScore: !!analysisResult.score,
           whatLooksGoodCount: analysisResult.what_looks_good?.length || 0,
@@ -794,7 +794,7 @@ Be thorough and detailed in your observations. Provide specific, actionable feed
           }
         }
         
-        console.log(`[Analysis API] ✅✅✅ FINAL score for ID ${analysisId}: ${finalScore} (ends in ${finalScore % 10})`);
+        console.log(`[Analysis API] ✅✅✅ FINAL ADJUSTED SCORE for ID ${analysisId}: ${finalScore} (ends in ${finalScore % 10}) - THIS IS WHAT GETS SAVED`);
         
         const { data: analysis, error: dbError } = await backgroundSupabase
           .from('analyses')
