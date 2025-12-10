@@ -1,0 +1,17 @@
+{
+  "name": "smilescore-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SmileScore - AI-powered oral hygiene guidance",
+  "workspaces": [
+    "web",
+    "mobile"
+  ],
+  "dependencies": {
+    "next": "16.0.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
+
