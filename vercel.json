@@ -9,6 +9,6 @@
       "path": "/api/notifications/process",
       "schedule": "*/5 * * * *"
     }
-  ],
+  ]
 }
 
