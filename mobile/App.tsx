@@ -35,8 +35,8 @@ import NotificationSettingsScreen from './screens/NotificationSettingsScreen';
 import ProgressScreen from './screens/ProgressScreen';
 import AffiliateDashboardScreen from './screens/AffiliateDashboardScreen';
 import RoutineCustomizationScreen from './screens/RoutineCustomizationScreen';
-import { Home, BarChart3, Calendar, User, CheckSquare, Sparkles } from 'lucide-react-native';
-import { View, ActivityIndicator, StyleSheet, useColorScheme, Platform, Text } from 'react-native';
+import { Home, BarChart3, Calendar, User, CheckSquare } from 'lucide-react-native';
+import { View, ActivityIndicator, StyleSheet, useColorScheme, Platform } from 'react-native';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LightTheme, DarkTheme } from './lib/theme';
 import { initializePushNotifications } from './lib/notifications/pushToken';
@@ -48,7 +48,6 @@ import {
   handleInitialNotification 
 } from './lib/notifications/notificationHandler';
 import { supabase } from './lib/supabase/client';
-import * as Linking from 'expo-linking';
 
 // Sentry is completely disabled in development builds to avoid constructor errors
 // Only initialize in production builds (not dev builds or Expo Go)
@@ -133,13 +132,6 @@ function MainTabs() {
         component={HabitsScreen}
         options={{
           tabBarIcon: ({ color, size }) => <CheckSquare size={size} color={color} />,
-        }}
-      />
-      <Tab.Screen
-        name="Pricing"
-        component={PricingScreen}
-        options={{
-          tabBarIcon: ({ color, size }) => <Sparkles size={size} color={color} />,
         }}
       />
       <Tab.Screen
@@ -523,56 +515,6 @@ function RootNavigator() {
   // Navigation ref for notification handling
   // IMPORTANT: These hooks MUST be before any early returns to follow Rules of Hooks
   const navigationRef = useRef<NavigationContainerRef<any>>(null);
-
-  // Handle universal/app links that deliver Supabase session tokens after email confirmation.
-  const handleAuthLink = useCallback(
-    async (url: string) => {
-      const parsed = Linking.parse(url);
-      const path = parsed?.path || '';
-
-      // We only care about the confirmation path coming from the email redirect.
-      if (!path.startsWith('app-auth/confirm')) {
-        return;
-      }
-
-      const accessToken = parsed.queryParams?.access_token;
-      const refreshToken = parsed.queryParams?.refresh_token;
-
-      if (typeof accessToken !== 'string' || typeof refreshToken !== 'string') {
-        console.warn('Deep link missing auth tokens:', { path, query: parsed.queryParams });
-        return;
-      }
-
-      const { error } = await supabase.auth.setSession({
-        access_token: accessToken,
-        refresh_token: refreshToken,
-      });
-
-      if (error) {
-        console.error('Failed to set session from deep link:', error);
-      } else {
-        console.log('✅ Session restored from email confirmation deep link');
-      }
-    },
-    []
-  );
-
-  // Process initial URL (cold start) and any subsequent deep links.
-  useEffect(() => {
-    Linking.getInitialURL()
-      .then((url) => {
-        if (url) {
-          handleAuthLink(url);
-        }
-      })
-      .catch((err) => console.error('Error getting initial URL:', err));
-
-    const subscription = Linking.addEventListener('url', ({ url }) => {
-      handleAuthLink(url);
-    });
-
-    return () => subscription.remove();
-  }, [handleAuthLink]);
   
   // Set up notification listeners on mount
   useEffect(() => {
@@ -592,37 +534,15 @@ function RootNavigator() {
     }
   }, []);
 
-  // Loading timeout hook - MUST be before any conditional returns (Rules of Hooks)
-  useEffect(() => {
-    if (!loading && !checkingOnboarding && !checkingFirstAnalysis) {
-      return; // Not loading, no timeout needed
-    }
-    
-    const timeout = setTimeout(() => {
-      if (checkingOnboarding) {
-        console.warn('⚠️ [RootNavigator] Loading timeout - forcing onboarding check to complete');
-        setCheckingOnboarding(false);
-      }
-      if (checkingFirstAnalysis) {
-        console.warn('⚠️ [RootNavigator] Loading timeout - forcing first analysis check to complete');
-        setCheckingFirstAnalysis(false);
-      }
-    }, 5000); // 5 second timeout
-    
-    return () => clearTimeout(timeout);
-  }, [loading, checkingOnboarding, checkingFirstAnalysis]);
-
   if (loading || checkingOnboarding || checkingFirstAnalysis) {
     console.log('⏳ [RootNavigator] Render: Showing loading screen', { 
       loading, 
       checkingOnboarding, 
       checkingFirstAnalysis 
     });
-    
     return (
-      <View style={[styles.loadingContainer, { backgroundColor: '#ffffff' }]}>
+      <View style={[styles.loadingContainer, { backgroundColor: colorScheme === 'dark' ? '#000' : '#fff' }]}>
         <ActivityIndicator size="large" color="#667eea" />
-        <Text style={{ marginTop: 16, color: '#666', fontSize: 14 }}>Loading...</Text>
       </View>
     );
   }
@@ -681,7 +601,7 @@ function RootNavigator() {
 }
 
 function App() {
-  const [fontsLoaded, fontError] = useFonts({
+  const [fontsLoaded] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
@@ -689,45 +609,20 @@ function App() {
     PlusJakartaSans_800ExtraBold,
   });
 
-  if (fontError) {
-    console.error('Font loading error:', fontError);
-    // Continue even if fonts fail to load
-  }
-
-  // Show loading screen while fonts load
   if (!fontsLoaded) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#ffffff' }}>
-        <ActivityIndicator size="large" color="#667eea" />
-        <Text style={{ marginTop: 16, color: '#666', fontSize: 14 }}>Loading fonts...</Text>
-      </View>
-    );
+    return null; 
   }
 
-  try {
-    return (
-      <ErrorBoundary>
-        <SafeAreaProvider>
-          <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
-            <AuthProvider>
-              <StatusBar style={Platform.OS === 'ios' ? 'dark' : 'auto'} />
-              <RootNavigator />
-            </AuthProvider>
-          </View>
-        </SafeAreaProvider>
-      </ErrorBoundary>
-    );
-  } catch (error) {
-    console.error('App render error:', error);
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#ffffff', padding: 20 }}>
-        <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 10, color: '#333' }}>App Error</Text>
-        <Text style={{ fontSize: 14, color: '#666', textAlign: 'center' }}>
-          {error instanceof Error ? error.message : 'Unknown error occurred'}
-        </Text>
-      </View>
-    );
-  }
+  return (
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <StatusBar style={Platform.OS === 'ios' ? 'dark' : 'auto'} />
+          <RootNavigator />
+        </AuthProvider>
+      </SafeAreaProvider>
+    </ErrorBoundary>
+  );
 }
 
 // Only wrap with Sentry in production builds (not development/Expo Go)
