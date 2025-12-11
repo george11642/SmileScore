@@ -48,6 +48,7 @@ import {
   handleInitialNotification 
 } from './lib/notifications/notificationHandler';
 import { supabase } from './lib/supabase/client';
+import * as Linking from 'expo-linking';
 
 // Sentry is completely disabled in development builds to avoid constructor errors
 // Only initialize in production builds (not dev builds or Expo Go)
@@ -515,6 +516,56 @@ function RootNavigator() {
   // Navigation ref for notification handling
   // IMPORTANT: These hooks MUST be before any early returns to follow Rules of Hooks
   const navigationRef = useRef<NavigationContainerRef<any>>(null);
+
+  // Handle universal/app links that deliver Supabase session tokens after email confirmation.
+  const handleAuthLink = useCallback(
+    async (url: string) => {
+      const parsed = Linking.parse(url);
+      const path = parsed?.path || '';
+
+      // We only care about the confirmation path coming from the email redirect.
+      if (!path.startsWith('app-auth/confirm')) {
+        return;
+      }
+
+      const accessToken = parsed.queryParams?.access_token;
+      const refreshToken = parsed.queryParams?.refresh_token;
+
+      if (typeof accessToken !== 'string' || typeof refreshToken !== 'string') {
+        console.warn('Deep link missing auth tokens:', { path, query: parsed.queryParams });
+        return;
+      }
+
+      const { error } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+
+      if (error) {
+        console.error('Failed to set session from deep link:', error);
+      } else {
+        console.log('✅ Session restored from email confirmation deep link');
+      }
+    },
+    []
+  );
+
+  // Process initial URL (cold start) and any subsequent deep links.
+  useEffect(() => {
+    Linking.getInitialURL()
+      .then((url) => {
+        if (url) {
+          handleAuthLink(url);
+        }
+      })
+      .catch((err) => console.error('Error getting initial URL:', err));
+
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      handleAuthLink(url);
+    });
+
+    return () => subscription.remove();
+  }, [handleAuthLink]);
   
   // Set up notification listeners on mount
   useEffect(() => {
