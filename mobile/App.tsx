@@ -1,5 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, useCallback, useRef } from 'react';
+import * as Linking from 'expo-linking';
 import { AuthProvider, useAuth } from './lib/auth/context';
 import { NavigationContainer, DefaultTheme as NavDefaultTheme, DarkTheme as NavDarkTheme, NavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -525,6 +526,74 @@ function RootNavigator() {
     };
   }, []);
   
+  const handleDeepLink = useCallback(async (url: string) => {
+    try {
+      const parsed = Linking.parse(url);
+      const params: Record<string, string> = {};
+
+      // Collect query params
+      if (parsed.queryParams) {
+        Object.entries(parsed.queryParams).forEach(([key, value]) => {
+          if (typeof value === 'string') {
+            params[key] = value;
+          }
+        });
+      }
+
+      // Collect fragment params (Supabase uses hash fragments for tokens)
+      const hash = url.split('#')[1];
+      if (hash) {
+        hash.split('&').forEach((part: string) => {
+          if (!part) return;
+          const [key, value] = part.split('=');
+          if (key) {
+            params[key] = decodeURIComponent(value ?? '');
+          }
+        });
+      }
+
+      const accessToken = params['access_token'];
+      const refreshToken = params['refresh_token'];
+
+      if (accessToken && refreshToken) {
+        console.log('🔑 [DeepLink] Setting session from email confirmation');
+        const { error } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
+
+        if (error) {
+          console.error('❌ [DeepLink] Failed to set session from link:', error);
+        } else {
+          console.log('✅ [DeepLink] Session set from deep link');
+        }
+      } else {
+        console.log('ℹ️ [DeepLink] No tokens found in URL, skipping session set');
+      }
+    } catch (error) {
+      console.error('❌ [DeepLink] Error handling deep link:', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    const init = async () => {
+      const initialUrl = await Linking.getInitialURL();
+      if (initialUrl) {
+        await handleDeepLink(initialUrl);
+      }
+    };
+
+    init();
+
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      handleDeepLink(url);
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [handleDeepLink]);
+
   // Handle navigation ref and initial notification
   const onNavigationReady = useCallback(() => {
     if (navigationRef.current) {
