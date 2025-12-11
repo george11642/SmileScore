@@ -4,6 +4,7 @@
     "slug": "smilescore",
     "owner": "smilescore",
     "version": "1.0.7",
+    "scheme": "smilescore",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
