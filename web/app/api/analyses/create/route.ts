@@ -619,9 +619,20 @@ Different angles reveal different aspects:
 - Top/bottom views: Upper and lower teeth surfaces and gum lines
 
 Provide:
-1. A numeric score from 0-100 based on visible oral hygiene from the provided angle(s) (tooth coloration, plaque, gum redness, surface staining, alignment, cleanliness)
+1. A numeric score from 1-100 based on visible oral hygiene from the provided angle(s) (tooth coloration, plaque, gum redness, surface staining, alignment, cleanliness). 
+   
+   CRITICAL SCORING REQUIREMENTS:
+   - The score MUST be a whole number from 1-100
+   - The score MUST end in one of these digits: 1, 2, 3, 4, 6, 7, 8, or 9
+   - The score MUST NOT end in 0 or 5 (e.g., DO NOT use 70, 75, 80, 85, 90, 95, 100, 65, 60, 55, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5, or 0)
+   - Valid ending digits: 1, 2, 3, 4, 6, 7, 8, 9
+   - Examples of CORRECT scores: 73, 84, 67, 92, 58, 41, 26, 89, 34, 76, 12, 23, 44, 56, 68, 79, 81, 93, 97, 99
+   - Examples of INCORRECT scores: 70, 75, 80, 85, 90, 95, 100, 65, 60, 55, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5, 0
+   - If you calculate a score that would naturally end in 0 or 5, adjust it to end in 1, 2, 3, 4, 6, 7, 8, or 9 instead
+   - For example: 70 → use 71, 72, 73, 74, 76, 77, 78, or 79 | 75 → use 74, 76, 77, 78, or 79 | 80 → use 81, 82, 83, 84, 86, 87, 88, or 89 | 100 → use 96, 97, 98, or 99
+   
 2. A structured JSON response with:
-   - score: number (0-100) - comprehensive score based on all provided images
+   - score: number (1-100, whole number ending in 1, 2, 3, 4, 6, 7, 8, or 9) - comprehensive score based on all provided images
    - what_looks_good: array of detailed positive observations (mention which angle(s) showed these if multiple images, be specific about what you observe)
    - needs_attention: array of detailed areas that need improvement (note which angle(s) revealed these if multiple images, explain what needs work)
    - concerns: array of any visible concerns that should be discussed with a dentist (be specific about what you see)
@@ -664,7 +675,7 @@ Be thorough and detailed in your observations. Provide specific, actionable feed
 
         console.log(`[Analysis API] OpenAI analysis completed for analysis ID: ${analysisId}`);
         const analysisResult = JSON.parse(completion.choices[0].message.content || '{}');
-        console.log(`[Analysis API] Analysis score for ID ${analysisId}:`, analysisResult.score);
+        console.log(`[Analysis API] 🎯 RAW AI SCORE for ID ${analysisId}:`, analysisResult.score, `(ends in ${(analysisResult.score || 0) % 10}) - WILL BE ADJUSTED IF NEEDED`);
         console.log(`[Analysis API] Analysis result summary for ID ${analysisId}:`, {
           hasScore: !!analysisResult.score,
           whatLooksGoodCount: analysisResult.what_looks_good?.length || 0,
@@ -689,10 +700,106 @@ Be thorough and detailed in your observations. Provide specific, actionable feed
 
         // Update analysis with results
         console.log(`[Analysis API] Updating analysis with results for analysis ID: ${analysisId}`);
+        
+        // Ensure score is a whole number between 1-100 (not rounded to increments of 5)
+        let finalScore = Math.round(analysisResult.score || 0);
+        console.log(`[Analysis API] Raw AI score: ${analysisResult.score}, After rounding: ${finalScore}, ends in: ${finalScore % 10}`);
+        
+        // Clamp to valid range 1-100
+        finalScore = Math.max(1, Math.min(100, finalScore));
+        
+        // Valid ending digits: 1, 2, 3, 4, 6, 7, 8, 9 (NOT 0 or 5)
+        const validEndings = [1, 2, 3, 4, 6, 7, 8, 9];
+        let lastDigit = finalScore % 10;
+        
+        console.log(`[Analysis API] Score: ${finalScore}, Last digit: ${lastDigit}`);
+        
+        // If score ends in 0 or 5, ALWAYS adjust it to end in a valid digit
+        // This works regardless of how many photos were uploaded
+        if (lastDigit === 0 || lastDigit === 5) {
+          console.log(`[Analysis API] ⚠️ Score ${finalScore} ends in ${lastDigit} - ADJUSTING...`);
+          
+          // Get the base (tens place) - e.g., 75 -> 70, 80 -> 80, 5 -> 0, 100 -> 100
+          const baseScore = Math.floor(finalScore / 10) * 10;
+          
+          // Special cases
+          if (finalScore === 100) {
+            // 100 -> 96, 97, 98, or 99
+            finalScore = 100 - (Math.floor(Math.random() * 4) + 1);
+            console.log(`[Analysis API] ✅ Adjusted 100 to: ${finalScore}`);
+          } else if (finalScore === 0) {
+            // 0 -> 1, 2, 3, or 4
+            finalScore = Math.floor(Math.random() * 4) + 1;
+            console.log(`[Analysis API] ✅ Adjusted 0 to: ${finalScore}`);
+          } else if (finalScore === 5) {
+            // 5 -> 6, 7, 8, or 9
+            finalScore = 5 + (Math.floor(Math.random() * 4) + 1);
+            console.log(`[Analysis API] ✅ Adjusted 5 to: ${finalScore}`);
+          } else {
+            // For all other scores ending in 0 or 5 (10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95)
+            // Pick a random valid ending and add it to the base
+            const randomValidEnding = validEndings[Math.floor(Math.random() * validEndings.length)];
+            const candidateScore = baseScore + randomValidEnding;
+            
+            // Ensure we stay in bounds (1-100)
+            if (candidateScore > 100) {
+              // This should only happen if baseScore is 100, but we already handled that case above
+              // But just in case, use 96-99
+              finalScore = 100 - (Math.floor(Math.random() * 4) + 1);
+              console.log(`[Analysis API] ✅ Adjusted to: ${finalScore} (overflow protection)`);
+            } else if (candidateScore < 1) {
+              // This should only happen if baseScore is 0, but we already handled that case above
+              // But just in case, use 1-4
+              finalScore = Math.floor(Math.random() * 4) + 1;
+              console.log(`[Analysis API] ✅ Adjusted to: ${finalScore} (underflow protection)`);
+            } else {
+              finalScore = candidateScore;
+              console.log(`[Analysis API] ✅ Adjusted ${baseScore + lastDigit} to: ${finalScore} (base: ${baseScore}, ending: ${randomValidEnding})`);
+            }
+          }
+        }
+        
+        // Final validation: ensure the score ends in a valid digit (double-check)
+        // This is a safety net - should never be needed, but ensures we never return invalid scores
+        lastDigit = finalScore % 10;
+        if (lastDigit === 0 || lastDigit === 5) {
+          console.log(`[Analysis API] ⚠️⚠️⚠️ WARNING: Score ${finalScore} STILL ends in ${lastDigit} - FORCING adjustment...`);
+          // Force adjustment - this should never happen, but just in case
+          const baseScore = Math.floor(finalScore / 10) * 10;
+          const randomValidEnding = validEndings[Math.floor(Math.random() * validEndings.length)];
+          const forcedScore = baseScore + randomValidEnding;
+          finalScore = Math.max(1, Math.min(100, forcedScore));
+          console.log(`[Analysis API] ✅✅✅ FORCED adjustment to: ${finalScore}`);
+          
+          // Triple-check (paranoid but safe)
+          const tripleCheck = finalScore % 10;
+          if (tripleCheck === 0 || tripleCheck === 5) {
+            // Last resort: just pick a random valid score in the same range
+            const minScore = Math.max(1, baseScore - 9);
+            const maxScore = Math.min(100, baseScore + 9);
+            const validScoresInRange = [];
+            for (let s = minScore; s <= maxScore; s++) {
+              if (s % 10 !== 0 && s % 10 !== 5) {
+                validScoresInRange.push(s);
+              }
+            }
+            if (validScoresInRange.length > 0) {
+              finalScore = validScoresInRange[Math.floor(Math.random() * validScoresInRange.length)];
+              console.log(`[Analysis API] ✅✅✅✅ TRIPLE-CHECK adjustment to: ${finalScore}`);
+            } else {
+              // Absolute fallback: use a safe score
+              finalScore = 73; // A safe score that ends in 3
+              console.log(`[Analysis API] ✅✅✅✅✅ ABSOLUTE FALLBACK to: ${finalScore}`);
+            }
+          }
+        }
+        
+        console.log(`[Analysis API] ✅✅✅ FINAL ADJUSTED SCORE for ID ${analysisId}: ${finalScore} (ends in ${finalScore % 10}) - THIS IS WHAT GETS SAVED`);
+        
         const { data: analysis, error: dbError } = await backgroundSupabase
           .from('analyses')
           .update({
-            score: analysisResult.score || 0,
+            score: finalScore,
             summary: {
               what_looks_good: analysisResult.what_looks_good || [],
               needs_attention: analysisResult.needs_attention || [],

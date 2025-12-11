@@ -35,8 +35,8 @@ import NotificationSettingsScreen from './screens/NotificationSettingsScreen';
 import ProgressScreen from './screens/ProgressScreen';
 import AffiliateDashboardScreen from './screens/AffiliateDashboardScreen';
 import RoutineCustomizationScreen from './screens/RoutineCustomizationScreen';
-import { Home, BarChart3, Calendar, User, CheckSquare } from 'lucide-react-native';
-import { View, ActivityIndicator, StyleSheet, useColorScheme, Platform } from 'react-native';
+import { Home, BarChart3, Calendar, User, CheckSquare, Sparkles } from 'lucide-react-native';
+import { View, ActivityIndicator, StyleSheet, useColorScheme, Platform, Text } from 'react-native';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LightTheme, DarkTheme } from './lib/theme';
 import { initializePushNotifications } from './lib/notifications/pushToken';
@@ -133,6 +133,13 @@ function MainTabs() {
         component={HabitsScreen}
         options={{
           tabBarIcon: ({ color, size }) => <CheckSquare size={size} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="Pricing"
+        component={PricingScreen}
+        options={{
+          tabBarIcon: ({ color, size }) => <Sparkles size={size} color={color} />,
         }}
       />
       <Tab.Screen
@@ -585,15 +592,37 @@ function RootNavigator() {
     }
   }, []);
 
+  // Loading timeout hook - MUST be before any conditional returns (Rules of Hooks)
+  useEffect(() => {
+    if (!loading && !checkingOnboarding && !checkingFirstAnalysis) {
+      return; // Not loading, no timeout needed
+    }
+    
+    const timeout = setTimeout(() => {
+      if (checkingOnboarding) {
+        console.warn('⚠️ [RootNavigator] Loading timeout - forcing onboarding check to complete');
+        setCheckingOnboarding(false);
+      }
+      if (checkingFirstAnalysis) {
+        console.warn('⚠️ [RootNavigator] Loading timeout - forcing first analysis check to complete');
+        setCheckingFirstAnalysis(false);
+      }
+    }, 5000); // 5 second timeout
+    
+    return () => clearTimeout(timeout);
+  }, [loading, checkingOnboarding, checkingFirstAnalysis]);
+
   if (loading || checkingOnboarding || checkingFirstAnalysis) {
     console.log('⏳ [RootNavigator] Render: Showing loading screen', { 
       loading, 
       checkingOnboarding, 
       checkingFirstAnalysis 
     });
+    
     return (
-      <View style={[styles.loadingContainer, { backgroundColor: colorScheme === 'dark' ? '#000' : '#fff' }]}>
+      <View style={[styles.loadingContainer, { backgroundColor: '#ffffff' }]}>
         <ActivityIndicator size="large" color="#667eea" />
+        <Text style={{ marginTop: 16, color: '#666', fontSize: 14 }}>Loading...</Text>
       </View>
     );
   }
@@ -652,7 +681,7 @@ function RootNavigator() {
 }
 
 function App() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
@@ -660,20 +689,45 @@ function App() {
     PlusJakartaSans_800ExtraBold,
   });
 
-  if (!fontsLoaded) {
-    return null; 
+  if (fontError) {
+    console.error('Font loading error:', fontError);
+    // Continue even if fonts fail to load
   }
 
-  return (
-    <ErrorBoundary>
-      <SafeAreaProvider>
-        <AuthProvider>
-          <StatusBar style={Platform.OS === 'ios' ? 'dark' : 'auto'} />
-          <RootNavigator />
-        </AuthProvider>
-      </SafeAreaProvider>
-    </ErrorBoundary>
-  );
+  // Show loading screen while fonts load
+  if (!fontsLoaded) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#ffffff' }}>
+        <ActivityIndicator size="large" color="#667eea" />
+        <Text style={{ marginTop: 16, color: '#666', fontSize: 14 }}>Loading fonts...</Text>
+      </View>
+    );
+  }
+
+  try {
+    return (
+      <ErrorBoundary>
+        <SafeAreaProvider>
+          <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
+            <AuthProvider>
+              <StatusBar style={Platform.OS === 'ios' ? 'dark' : 'auto'} />
+              <RootNavigator />
+            </AuthProvider>
+          </View>
+        </SafeAreaProvider>
+      </ErrorBoundary>
+    );
+  } catch (error) {
+    console.error('App render error:', error);
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#ffffff', padding: 20 }}>
+        <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 10, color: '#333' }}>App Error</Text>
+        <Text style={{ fontSize: 14, color: '#666', textAlign: 'center' }}>
+          {error instanceof Error ? error.message : 'Unknown error occurred'}
+        </Text>
+      </View>
+    );
+  }
 }
 
 // Only wrap with Sentry in production builds (not development/Expo Go)

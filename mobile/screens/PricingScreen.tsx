@@ -434,7 +434,12 @@ export default function PricingScreen({ navigation }: any) {
           {
             text: 'OK',
             onPress: () => {
-              navigation.goBack();
+              // If we're in a tab navigator, navigate to Dashboard instead of going back
+              if (navigation.getParent()?.getState()?.type === 'tab') {
+                navigation.navigate('Dashboard');
+              } else {
+                navigation.goBack();
+              }
             },
           },
         ]
@@ -536,12 +541,17 @@ export default function PricingScreen({ navigation }: any) {
             >
               <View style={styles.pricingOptionContent}>
                 <View style={styles.pricingOptionLeft}>
-                  <Text style={[styles.pricingOptionLabel, { color: billingPeriod === 'yearly' ? '#fff' : theme.colors.text }]}>Annual</Text>
+                  <Text style={[styles.pricingOptionLabel, { color: billingPeriod === 'yearly' ? '#fff' : theme.colors.text }]}>
+                    SmileScore Pro Annual
+                  </Text>
                   <Text style={[styles.pricingOptionPrice, { color: billingPeriod === 'yearly' ? '#fff' : theme.colors.text }]}>
-                    {getDisplayPrice('yearly')}/yr
+                    {getDisplayPrice('yearly')}
                   </Text>
                   <Text style={[styles.pricingOptionSubPrice, { color: billingPeriod === 'yearly' ? '#fff' : theme.colors.text }]}>
-                    Just {getMonthlyEquivalent()}/mo
+                    Subscription Length: 1 Year
+                  </Text>
+                  <Text style={[styles.pricingOptionSubPrice, { color: billingPeriod === 'yearly' ? '#fff' : theme.colors.text, marginTop: 4 }]}>
+                    Just {getMonthlyEquivalent()}/month
                   </Text>
                 </View>
                 <View style={[styles.savingsBadge, { backgroundColor: billingPeriod === 'yearly' ? 'rgba(255,255,255,0.3)' : theme.colors.primary }]}>
@@ -564,15 +574,73 @@ export default function PricingScreen({ navigation }: any) {
             >
               <View style={styles.pricingOptionContent}>
                 <View style={styles.pricingOptionLeft}>
-                  <Text style={[styles.pricingOptionLabel, { color: billingPeriod === 'monthly' ? '#fff' : theme.colors.text }]}>Monthly</Text>
+                  <Text style={[styles.pricingOptionLabel, { color: billingPeriod === 'monthly' ? '#fff' : theme.colors.text }]}>
+                    SmileScore Pro Monthly
+                  </Text>
                   <Text style={[styles.pricingOptionPrice, { color: billingPeriod === 'monthly' ? '#fff' : theme.colors.text }]}>
-                    {getDisplayPrice('monthly')}/mo
+                    {getDisplayPrice('monthly')}
+                  </Text>
+                  <Text style={[styles.pricingOptionSubPrice, { color: billingPeriod === 'monthly' ? '#fff' : theme.colors.text }]}>
+                    Subscription Length: 1 Month
                   </Text>
                 </View>
               </View>
             </PremiumCard>
           </Animated.View>
         </MotiView>
+
+        {/* Required Subscription Information - Apple Guideline 3.1.2 */}
+        <View style={{ marginBottom: scaling.verticalScale(16), paddingHorizontal: scaling.scale(20) }}>
+          <Text style={[styles.pricingOptionSubPrice, { 
+            color: theme.colors.textSecondary, 
+            textAlign: 'center',
+            fontSize: scaling.moderateScale(12),
+            lineHeight: scaling.moderateScale(18),
+          }]}>
+            By continuing, you agree to our{' '}
+            <Text 
+              style={{ textDecorationLine: 'underline', color: theme.colors.primary }}
+              onPress={async () => {
+                const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://www.smile-score.com';
+                const termsUrl = `${appUrl}/terms`;
+                try {
+                  const canOpen = await Linking.canOpenURL(termsUrl);
+                  if (canOpen) {
+                    await Linking.openURL(termsUrl);
+                  } else {
+                    Alert.alert('Error', 'Unable to open Terms of Use');
+                  }
+                } catch (error) {
+                  console.error('Error opening Terms of Use:', error);
+                  Alert.alert('Error', 'Failed to open Terms of Use');
+                }
+              }}
+            >
+              Terms of Use (EULA)
+            </Text>
+            {' '}and{' '}
+            <Text 
+              style={{ textDecorationLine: 'underline', color: theme.colors.primary }}
+              onPress={async () => {
+                const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://www.smile-score.com';
+                const privacyUrl = `${appUrl}/privacy`;
+                try {
+                  const canOpen = await Linking.canOpenURL(privacyUrl);
+                  if (canOpen) {
+                    await Linking.openURL(privacyUrl);
+                  } else {
+                    Alert.alert('Error', 'Unable to open Privacy Policy');
+                  }
+                } catch (error) {
+                  console.error('Error opening Privacy Policy:', error);
+                  Alert.alert('Error', 'Failed to open Privacy Policy');
+                }
+              }}
+            >
+              Privacy Policy
+            </Text>
+          </Text>
+        </View>
 
         {/* Continue Button */}
         <MotiView
