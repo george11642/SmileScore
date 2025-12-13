@@ -47,36 +47,45 @@ function getCookie(name: string): string | null {
 /**
  * Sync session from cookies to Supabase client
  * This is called when the Expo web app loads to ensure session is available
+ * Returns true if a session was synced, false otherwise
  */
-export async function syncSessionFromCookies(): Promise<void> {
+export async function syncSessionFromCookies(): Promise<boolean> {
   if (Platform.OS !== 'web') {
-    return;
+    return false;
   }
   
   if (typeof window === 'undefined') {
-    return;
+    return false;
   }
   
   try {
-    // Check if we already have a session
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session) {
-      // Already have a session, no need to sync
-      if (__DEV__) {
-        console.log('[SessionSync] Already have session, skipping sync');
-      }
-      return;
+    // Get the cookie name first
+    const cookieName = getAuthCookieName();
+    
+    if (__DEV__) {
+      console.log('[SessionSync] Starting sync, checking cookie:', cookieName);
     }
     
-    // Get the cookie name
-    const cookieName = getAuthCookieName();
+    // Check if we already have a session (but don't rely on this - cookie might be newer)
+    const { data: { session: existingSession } } = await supabase.auth.getSession();
+    if (existingSession) {
+      if (__DEV__) {
+        console.log('[SessionSync] Already have session, but checking cookie anyway');
+      }
+    }
+    
     const cookieValue = getCookie(cookieName);
     
     if (!cookieValue) {
       if (__DEV__) {
         console.log('[SessionSync] No cookie found:', cookieName);
+        console.log('[SessionSync] Available cookies:', document.cookie.split(';').map(c => c.trim().split('=')[0]));
       }
-      return;
+      return false;
+    }
+    
+    if (__DEV__) {
+      console.log('[SessionSync] Found cookie, length:', cookieValue.length);
     }
     
     // Parse the cookie value (it's JSON)
@@ -85,7 +94,7 @@ export async function syncSessionFromCookies(): Promise<void> {
       sessionData = JSON.parse(cookieValue);
     } catch (error) {
       console.error('[SessionSync] Error parsing cookie value:', error);
-      return;
+      return false;
     }
     
     // Extract tokens from session data
@@ -95,9 +104,16 @@ export async function syncSessionFromCookies(): Promise<void> {
     
     if (!accessToken || !refreshToken) {
       if (__DEV__) {
-        console.log('[SessionSync] Cookie missing tokens');
+        console.log('[SessionSync] Cookie missing tokens', {
+          hasAccessToken: !!accessToken,
+          hasRefreshToken: !!refreshToken,
+        });
       }
-      return;
+      return false;
+    }
+    
+    if (__DEV__) {
+      console.log('[SessionSync] Setting session from cookie tokens');
     }
     
     // Set the session in Supabase client
@@ -108,15 +124,22 @@ export async function syncSessionFromCookies(): Promise<void> {
     
     if (error) {
       console.error('[SessionSync] Error setting session:', error);
-      return;
+      return false;
     }
     
     if (data.session) {
       if (__DEV__) {
-        console.log('[SessionSync] Successfully synced session from cookie');
+        console.log('[SessionSync] Successfully synced session from cookie', {
+          userId: data.session.user?.id,
+          expiresAt: data.session.expires_at,
+        });
       }
+      return true;
     }
+    
+    return false;
   } catch (error) {
     console.error('[SessionSync] Error syncing session from cookie:', error);
+    return false;
   }
 }

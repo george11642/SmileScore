@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { supabase } from '../supabase/client';
 import type { User, Session } from '@supabase/supabase-js';
 
@@ -28,34 +29,75 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession()
-      .then(({ data: { session }, error }) => {
-        if (error) {
-          console.error('Error getting session:', error);
-          // Clear invalid session data and sign out to remove bad tokens
-          // This handles cases like "refresh_token_not_found"
+    // On web, try to sync session from cookies first as a fallback
+    const initializeSession = async () => {
+      if (Platform.OS === 'web') {
+        try {
+          // Check if we have a session first
+          const { data: { session: existingSession } } = await supabase.auth.getSession();
+          
+          // If no session, try syncing from cookies
+          if (!existingSession) {
+            if (__DEV__) {
+              console.log('[AuthProvider] No session found, attempting cookie sync');
+            }
+            
+            try {
+              const { syncSessionFromCookies } = await import('./syncSession');
+              const synced = await syncSessionFromCookies();
+              if (synced && __DEV__) {
+                console.log('[AuthProvider] Successfully synced session from cookie');
+              }
+            } catch (syncError) {
+              if (__DEV__) {
+                console.log('[AuthProvider] Cookie sync failed or no cookie found:', syncError);
+              }
+            }
+          }
+        } catch (error) {
+          if (__DEV__) {
+            console.log('[AuthProvider] Error during cookie sync check:', error);
+          }
+        }
+      }
+      
+      // Get initial session (after potential sync)
+      supabase.auth.getSession()
+        .then(({ data: { session }, error }) => {
+          if (error) {
+            console.error('[AuthProvider] Error getting session:', error);
+            // Clear invalid session data and sign out to remove bad tokens
+            // This handles cases like "refresh_token_not_found"
+            supabase.auth.signOut().catch(() => {
+              // Ignore sign out errors - token might already be cleared
+            });
+            setSession(null);
+            setUser(null);
+          } else {
+            if (__DEV__) {
+              console.log('[AuthProvider] Session retrieved:', {
+                hasSession: !!session,
+                userId: session?.user?.id,
+              });
+            }
+            setSession(session);
+            setUser(session?.user ?? null);
+          }
+          setLoading(false);
+        })
+        .catch((error) => {
+          console.error('[AuthProvider] Error getting session:', error);
+          // Clear invalid session data on error and sign out to remove bad tokens
           supabase.auth.signOut().catch(() => {
             // Ignore sign out errors - token might already be cleared
           });
           setSession(null);
           setUser(null);
-        } else {
-          setSession(session);
-          setUser(session?.user ?? null);
-        }
-        setLoading(false);
-      })
-      .catch((error) => {
-        console.error('Error getting session:', error);
-        // Clear invalid session data on error and sign out to remove bad tokens
-        supabase.auth.signOut().catch(() => {
-          // Ignore sign out errors - token might already be cleared
+          setLoading(false);
         });
-        setSession(null);
-        setUser(null);
-        setLoading(false);
-      });
+    };
+    
+    initializeSession();
 
     // Listen for auth changes
     const {

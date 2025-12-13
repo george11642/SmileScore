@@ -686,22 +686,40 @@ function App() {
     PlusJakartaSans_700Bold,
     PlusJakartaSans_800ExtraBold,
   });
+  
+  // Track session sync completion on web (must complete before AuthProvider renders)
+  const [sessionSynced, setSessionSynced] = useState(Platform.OS !== 'web');
 
-  // Sync session from cookies on web platform (when /app loads)
+  // Sync session from cookies on web platform BEFORE AuthProvider renders
   useEffect(() => {
-    if (Platform.OS === 'web' && fontsLoaded) {
-      // Import and run session sync
+    if (Platform.OS === 'web' && fontsLoaded && !sessionSynced) {
+      if (__DEV__) {
+        console.log('[App] Starting session sync before AuthProvider renders');
+      }
+      
+      // Import and run session sync synchronously
       import('./lib/auth/syncSession').then(({ syncSessionFromCookies }) => {
-        syncSessionFromCookies().catch((error) => {
-          console.error('[App] Error syncing session:', error);
-        });
+        syncSessionFromCookies()
+          .then((synced) => {
+            if (__DEV__) {
+              console.log('[App] Session sync completed:', synced);
+            }
+            setSessionSynced(true);
+          })
+          .catch((error) => {
+            console.error('[App] Error syncing session:', error);
+            // Still mark as synced to avoid blocking the app
+            setSessionSynced(true);
+          });
       }).catch((error) => {
         console.error('[App] Error loading session sync:', error);
+        setSessionSynced(true);
       });
     }
-  }, [fontsLoaded]);
+  }, [fontsLoaded, sessionSynced]);
 
-  if (!fontsLoaded) {
+  // Don't render AuthProvider until fonts are loaded and (on web) session is synced
+  if (!fontsLoaded || !sessionSynced) {
     return null; 
   }
 

@@ -132,7 +132,12 @@ export const CookieStorageAdapter = {
     
     // Debug logging (can be removed in production)
     if (__DEV__ && key.includes('auth-token')) {
-      console.log('[CookieStorage] getItem:', { key, found: !!cookieValue });
+      console.log('[CookieStorage] getItem:', { 
+        key, 
+        found: !!cookieValue,
+        valueLength: cookieValue?.length || 0,
+        allCookies: document.cookie.split(';').map(c => c.trim().split('=')[0]),
+      });
     }
     
     return cookieValue;
@@ -169,7 +174,19 @@ export const CookieStorageAdapter = {
       
       // Debug logging
       if (__DEV__ && key.includes('auth-token')) {
-        console.log('[CookieStorage] setItem:', { key, hasValue: !!value });
+        try {
+          const sessionData = JSON.parse(value);
+          console.log('[CookieStorage] setItem:', { 
+            key, 
+            hasValue: !!value,
+            valueLength: value.length,
+            hasAccessToken: !!sessionData.access_token,
+            hasRefreshToken: !!sessionData.refresh_token,
+            expiresAt: sessionData.expires_at,
+          });
+        } catch {
+          console.log('[CookieStorage] setItem:', { key, hasValue: !!value, valueLength: value.length });
+        }
       }
     } catch (error) {
       console.error('[CookieStorage] Error setting auth cookie:', error);
