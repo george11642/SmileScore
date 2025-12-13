@@ -219,6 +219,19 @@ export default function LoginScreen({ navigation }: any) {
                 <Text style={[styles.linkText, { color: theme.colors.primary }]}>Don't have an account? Sign up</Text>
               </TouchableOpacity>
             </MotiView>
+
+            <MotiView
+              from={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ type: 'timing', duration: 500, delay: 700 }}
+            >
+              <TouchableOpacity
+                style={styles.linkButton}
+                onPress={() => navigation.navigate('AffiliateLogin')}
+              >
+                <Text style={[styles.linkText, { color: '#764ba2' }]}>Affiliate? Sign in here</Text>
+              </TouchableOpacity>
+            </MotiView>
           </View>
         </View>
       </ScrollView>

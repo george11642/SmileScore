@@ -242,6 +242,12 @@ export default function LoginPage() {
                   </Link>
                 </p>
                 <p className="text-xs text-gray-600 dark:text-gray-400">
+                  Affiliate?{' '}
+                  <Link href="/affiliate/login" className="font-medium text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 transition-colors underline">
+                    Sign in to affiliate portal
+                  </Link>
+                </p>
+                <p className="text-xs text-gray-600 dark:text-gray-400">
                   Admin?{' '}
                   <Link href="/admin/login" className="font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors underline">
                     Sign in to admin dashboard

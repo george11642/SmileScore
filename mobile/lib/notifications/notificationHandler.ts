@@ -129,6 +129,11 @@ export function cleanupNotificationListeners() {
  * Call this on app start to handle cold start from notification tap
  */
 export async function checkInitialNotification(): Promise<Notifications.NotificationResponse | null> {
+  // Notifications not available on web
+  if (Platform.OS === 'web') {
+    return null;
+  }
+  
   try {
     const response = await Notifications.getLastNotificationResponseAsync();
     if (response) {
@@ -146,6 +151,11 @@ export async function checkInitialNotification(): Promise<Notifications.Notifica
  * Call this after navigation is ready
  */
 export async function handleInitialNotification() {
+  // Skip on web - notifications not available
+  if (Platform.OS === 'web') {
+    return;
+  }
+  
   const response = await checkInitialNotification();
   if (response) {
     // Small delay to ensure navigation is fully ready

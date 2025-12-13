@@ -17,6 +17,7 @@ import {
 import LoginScreen from './screens/LoginScreen';
 import SignupScreen from './screens/SignupScreen';
 import OnboardingScreen from './screens/OnboardingScreen';
+import AffiliateLoginScreen from './screens/AffiliateLoginScreen';
 import FirstAnalysisGuideScreen from './screens/FirstAnalysisGuideScreen';
 import FirstAnalysisCelebrationScreen from './screens/FirstAnalysisCelebrationScreen';
 import DashboardScreen from './screens/DashboardScreen';
@@ -86,6 +87,7 @@ function AuthStack() {
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="Signup" component={SignupScreen} />
       <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+      <Stack.Screen name="AffiliateLogin" component={AffiliateLoginScreen} />
     </Stack.Navigator>
   );
 }
@@ -697,24 +699,22 @@ function App() {
         console.log('[App] Starting session sync before AuthProvider renders');
       }
       
-      // Import and run session sync synchronously
-      import('./lib/auth/syncSession').then(({ syncSessionFromCookies }) => {
-        syncSessionFromCookies()
-          .then((synced) => {
-            if (__DEV__) {
-              console.log('[App] Session sync completed:', synced);
-            }
-            setSessionSynced(true);
-          })
-          .catch((error) => {
-            console.error('[App] Error syncing session:', error);
-            // Still mark as synced to avoid blocking the app
-            setSessionSynced(true);
-          });
-      }).catch((error) => {
-        console.error('[App] Error loading session sync:', error);
-        setSessionSynced(true);
-      });
+      // Import and run session sync, properly awaiting completion
+      (async () => {
+        try {
+          const { syncSessionFromCookies } = await import('./lib/auth/syncSession');
+          const synced = await syncSessionFromCookies();
+          if (__DEV__) {
+            console.log('[App] Session sync completed:', synced);
+          }
+          // Only mark as synced after promise resolves
+          setSessionSynced(true);
+        } catch (error) {
+          console.error('[App] Error syncing session:', error);
+          // Still mark as synced to avoid blocking the app
+          setSessionSynced(true);
+        }
+      })();
     }
   }, [fontsLoaded, sessionSynced]);
 
