@@ -21,7 +21,14 @@
       "infoPlist": {
         "NSCameraUsageDescription": "SmileScore needs access to your camera to take photos of your teeth for AI analysis.",
         "NSPhotoLibraryUsageDescription": "SmileScore needs access to your photo library to select photos for analysis.",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleURLTypes": [
+          {
+            "CFBundleURLSchemes": [
+              "smilescore"
+            ]
+          }
+        ]
       }
     },
     "android": {
@@ -34,6 +41,21 @@
         "android.permission.CAMERA",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "smilescore"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "web": {
