@@ -418,11 +418,25 @@ export default function PricingScreen({ navigation }: any) {
         throw new Error(`Subscription package not found for pro ${billingPeriod}. Looking for: ${lookingFor}`);
       }
 
-      // Check for referral code in navigation params or URL
-      const referralCode = navigation.getState()?.routes?.find((r: any) => r.params?.referralCode)?.params?.referralCode;
+      // Check for referral code from multiple sources:
+      // 1. Navigation params (if passed directly)
+      // 2. Stored referral code from deep link (affiliate links)
+      const navReferralCode = navigation.getState()?.routes?.find((r: any) => r.params?.referralCode)?.params?.referralCode;
+      
+      // Import and check stored referral code
+      const { getStoredReferralCode, clearReferralCode } = await import('../lib/utils/referral-storage');
+      const storedReferralCode = await getStoredReferralCode();
+      
+      // Use navigation param if available, otherwise use stored code
+      const referralCode = navReferralCode || storedReferralCode;
 
       // Purchase the package
       const customerInfo = await purchasePackage(packageToPurchase, referralCode);
+      
+      // Clear stored referral code after successful purchase (attribution is complete)
+      if (storedReferralCode) {
+        await clearReferralCode();
+      }
 
       // Sync subscription to backend
       await syncSubscriptionToBackend(customerInfo);

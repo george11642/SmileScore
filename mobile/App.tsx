@@ -554,7 +554,16 @@ function RootNavigator() {
 
       const accessToken = params['access_token'];
       const refreshToken = params['refresh_token'];
+      const referralCode = params['ref'];
 
+      // Handle referral code from affiliate links
+      if (referralCode) {
+        console.log('🔗 [DeepLink] Found referral code:', referralCode);
+        const { storeReferralCode } = await import('./lib/utils/referral-storage');
+        await storeReferralCode(referralCode);
+      }
+
+      // Handle email confirmation tokens
       if (accessToken && refreshToken) {
         console.log('🔑 [DeepLink] Setting session from email confirmation');
         const { error } = await supabase.auth.setSession({
@@ -567,8 +576,8 @@ function RootNavigator() {
         } else {
           console.log('✅ [DeepLink] Session set from deep link');
         }
-      } else {
-        console.log('ℹ️ [DeepLink] No tokens found in URL, skipping session set');
+      } else if (!referralCode) {
+        console.log('ℹ️ [DeepLink] No tokens or referral code found in URL');
       }
     } catch (error) {
       console.error('❌ [DeepLink] Error handling deep link:', error);
