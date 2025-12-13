@@ -687,6 +687,20 @@ function App() {
     PlusJakartaSans_800ExtraBold,
   });
 
+  // Sync session from cookies on web platform (when /app loads)
+  useEffect(() => {
+    if (Platform.OS === 'web' && fontsLoaded) {
+      // Import and run session sync
+      import('./lib/auth/syncSession').then(({ syncSessionFromCookies }) => {
+        syncSessionFromCookies().catch((error) => {
+          console.error('[App] Error syncing session:', error);
+        });
+      }).catch((error) => {
+        console.error('[App] Error loading session sync:', error);
+      });
+    }
+  }, [fontsLoaded]);
+
   if (!fontsLoaded) {
     return null; 
   }

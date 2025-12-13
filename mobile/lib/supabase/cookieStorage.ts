@@ -119,18 +119,21 @@ function deleteCookie(name: string, options: { path?: string; domain?: string } 
  * Cookie-based storage adapter for Supabase auth
  * Compatible with @supabase/ssr cookie format
  * 
- * The Supabase JS client passes the cookie name as the key
- * and expects the cookie value (JSON string) as the return value
+ * Supabase JS client passes storage keys like "sb-{project-ref}-auth-token"
+ * We use that key directly as the cookie name to match @supabase/ssr format
  */
 export const CookieStorageAdapter = {
   getItem: async (key: string): Promise<string | null> => {
     if (typeof window === 'undefined') return null;
     
-    // The key is typically the cookie name itself (e.g., "sb-{project-ref}-auth-token")
-    // Or it might be a storage key that maps to the cookie
-    // Try both the key directly and the auth cookie name
-    const cookieName = getAuthCookieName();
-    const cookieValue = getCookie(key) || getCookie(cookieName);
+    // Supabase passes the storage key (e.g., "sb-abc123-auth-token")
+    // Use it directly as the cookie name - it should match the cookie set by @supabase/ssr
+    const cookieValue = getCookie(key);
+    
+    // Debug logging (can be removed in production)
+    if (__DEV__ && key.includes('auth-token')) {
+      console.log('[CookieStorage] getItem:', { key, found: !!cookieValue });
+    }
     
     return cookieValue;
   },
@@ -138,13 +141,8 @@ export const CookieStorageAdapter = {
   setItem: async (key: string, value: string): Promise<void> => {
     if (typeof window === 'undefined') return;
     
-    // The key is typically the cookie name (e.g., "sb-{project-ref}-auth-token")
-    // The value is the JSON stringified session data
-    const cookieName = getAuthCookieName();
-    
-    // Use the key if it looks like a cookie name, otherwise use the auth cookie name
-    const finalCookieName = key.includes('auth-token') ? key : cookieName;
-    
+    // Use the key directly as the cookie name
+    // This ensures it matches what @supabase/ssr uses
     try {
       // Parse the value to extract expiration if available
       let maxAge = 31536000; // Default 1 year
@@ -162,30 +160,31 @@ export const CookieStorageAdapter = {
         // If value is not JSON, use default maxAge
       }
       
-      // Store the value directly in the cookie (it's already JSON stringified)
-      setCookie(finalCookieName, value, maxAge, {
+      // Store the value directly in the cookie using the key as the cookie name
+      setCookie(key, value, maxAge, {
         path: '/',
         sameSite: 'lax',
         secure: window.location.protocol === 'https:',
       });
+      
+      // Debug logging
+      if (__DEV__ && key.includes('auth-token')) {
+        console.log('[CookieStorage] setItem:', { key, hasValue: !!value });
+      }
     } catch (error) {
-      console.error('Error setting auth cookie:', error);
+      console.error('[CookieStorage] Error setting auth cookie:', error);
     }
   },
   
   removeItem: async (key: string): Promise<void> => {
     if (typeof window === 'undefined') return;
     
-    const cookieName = getAuthCookieName();
+    // Delete the cookie using the key as the cookie name
+    deleteCookie(key, { path: '/' });
     
-    // Try to delete using the key, or fall back to auth cookie name
-    const finalCookieName = key.includes('auth-token') ? key : cookieName;
-    
-    deleteCookie(finalCookieName, { path: '/' });
-    
-    // Also try deleting the standard auth cookie name as a fallback
-    if (finalCookieName !== cookieName) {
-      deleteCookie(cookieName, { path: '/' });
+    // Debug logging
+    if (__DEV__ && key.includes('auth-token')) {
+      console.log('[CookieStorage] removeItem:', { key });
     }
   },
 };
