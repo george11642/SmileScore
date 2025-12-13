@@ -344,6 +344,47 @@ export interface Database {
           updated_at?: string;
         };
       };
+      payout_preferences: {
+        Row: {
+          id: string;
+          affiliate_id: string;
+          payout_method: 'paypal' | 'ach';
+          paypal_email: string | null;
+          bank_name: string | null;
+          bank_account_holder_name: string | null;
+          bank_account_number: string;
+          bank_routing_number: string;
+          bank_account_type: 'checking' | 'savings' | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          affiliate_id: string;
+          payout_method: 'paypal' | 'ach';
+          paypal_email?: string | null;
+          bank_name?: string | null;
+          bank_account_holder_name?: string | null;
+          bank_account_number: string;
+          bank_routing_number: string;
+          bank_account_type?: 'checking' | 'savings' | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          affiliate_id?: string;
+          payout_method?: 'paypal' | 'ach';
+          paypal_email?: string | null;
+          bank_name?: string | null;
+          bank_account_holder_name?: string | null;
+          bank_account_number?: string;
+          bank_routing_number?: string;
+          bank_account_type?: 'checking' | 'savings' | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+      };
     };
   };
 }

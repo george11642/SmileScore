@@ -1,31 +1,34 @@
 import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { CookieStorageAdapter } from './cookieStorage';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'placeholder_anon_key';
 
 // Custom storage adapter for React Native using SecureStore
+// On web, use cookie storage to share sessions with Next.js app
 const ExpoSecureStoreAdapter = {
   getItem: async (key: string) => {
     if (Platform.OS === 'web') {
-      return localStorage.getItem(key);
+      // Use cookie storage on web to share sessions with Next.js
+      return await CookieStorageAdapter.getItem(key);
     }
     return await SecureStore.getItemAsync(key);
   },
   setItem: async (key: string, value: string) => {
     if (Platform.OS === 'web') {
-      localStorage.setItem(key, value);
-    } else {
-      await SecureStore.setItemAsync(key, value);
+      // Use cookie storage on web to share sessions with Next.js
+      return await CookieStorageAdapter.setItem(key, value);
     }
+    await SecureStore.setItemAsync(key, value);
   },
   removeItem: async (key: string) => {
     if (Platform.OS === 'web') {
-      localStorage.removeItem(key);
-    } else {
-      await SecureStore.deleteItemAsync(key);
+      // Use cookie storage on web to share sessions with Next.js
+      return await CookieStorageAdapter.removeItem(key);
     }
+    await SecureStore.deleteItemAsync(key);
   },
 };
 
@@ -85,13 +88,14 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
           if (errorData.error === 'refresh_token_not_found' || errorData.error_description?.includes('refresh_token')) {
             // Clear invalid tokens from storage
             if (Platform.OS === 'web') {
-              // Clear Supabase auth keys from localStorage
-              const keys = Object.keys(localStorage);
-              keys.forEach(key => {
-                if (key.startsWith('sb-') || key.includes('supabase.auth.token')) {
-                  localStorage.removeItem(key);
-                }
-              });
+              // Clear Supabase auth cookie
+              const { CookieStorageAdapter } = await import('./cookieStorage');
+              // Try to get the cookie name and delete it
+              const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
+              const projectRef = supabaseUrl.match(/https?:\/\/([^.]+)\.supabase\.(co|in)/)?.[1];
+              if (projectRef) {
+                await CookieStorageAdapter.removeItem(`sb-${projectRef}-auth-token`);
+              }
             } else {
               // For native, clear from SecureStore
               try {

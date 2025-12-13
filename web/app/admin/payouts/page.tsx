@@ -45,6 +45,7 @@ export default function AdminPayoutsPage() {
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [affiliatePreferences, setAffiliatePreferences] = useState<any>(null);
 
   useEffect(() => {
     if (user) {
@@ -52,6 +53,15 @@ export default function AdminPayoutsPage() {
       loadData();
     }
   }, [user]);
+
+  useEffect(() => {
+    if (selectedAffiliate) {
+      loadAffiliatePreferences(selectedAffiliate);
+    } else {
+      setAffiliatePreferences(null);
+      setMethod('paypal');
+    }
+  }, [selectedAffiliate]);
 
   const checkAdmin = async () => {
     if (!user) return;
@@ -103,6 +113,38 @@ export default function AdminPayoutsPage() {
       setPayouts(payoutsData as any);
     }
     setLoading(false);
+  };
+
+  const loadAffiliatePreferences = async (affiliateId: string) => {
+    try {
+      // Use admin client to fetch preferences
+      const { data: preferences } = await supabase
+        .from('payout_preferences')
+        .select('*')
+        .eq('affiliate_id', affiliateId)
+        .single();
+
+      if (preferences) {
+        // Decrypt sensitive data
+        const { decryptSensitiveData } = await import('@/lib/utils/encryption');
+        const decrypted = {
+          ...preferences,
+          bank_account_number: preferences.bank_account_number
+            ? decryptSensitiveData(preferences.bank_account_number)
+            : null,
+          bank_routing_number: preferences.bank_routing_number
+            ? decryptSensitiveData(preferences.bank_routing_number)
+            : null,
+        };
+        setAffiliatePreferences(decrypted);
+        setMethod(decrypted.payout_method);
+      } else {
+        setAffiliatePreferences(null);
+      }
+    } catch (error) {
+      console.error('Error loading affiliate preferences:', error);
+      setAffiliatePreferences(null);
+    }
   };
 
   const handleCreatePayout = async (e: React.FormEvent) => {
@@ -203,6 +245,38 @@ export default function AdminPayoutsPage() {
                     <p className="text-xs text-blue-800 dark:text-blue-200">
                       Available: ${maxAmount.toFixed(2)}
                     </p>
+                  </div>
+                )}
+
+                {affiliatePreferences && (
+                  <div className="bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded p-2">
+                    <p className="text-xs font-semibold text-green-800 dark:text-green-200 mb-1">
+                      Affiliate Preferred Method: {affiliatePreferences.payout_method.toUpperCase()}
+                    </p>
+                    {affiliatePreferences.payout_method === 'paypal' && affiliatePreferences.paypal_email && (
+                      <p className="text-xs text-green-700 dark:text-green-300">
+                        PayPal: {affiliatePreferences.paypal_email}
+                      </p>
+                    )}
+                    {affiliatePreferences.payout_method === 'ach' && (
+                      <div className="text-xs text-green-700 dark:text-green-300 space-y-0.5">
+                        {affiliatePreferences.bank_name && (
+                          <p>Bank: {affiliatePreferences.bank_name}</p>
+                        )}
+                        {affiliatePreferences.bank_account_holder_name && (
+                          <p>Account Holder: {affiliatePreferences.bank_account_holder_name}</p>
+                        )}
+                        {affiliatePreferences.bank_account_number && (
+                          <p>Account: ****{affiliatePreferences.bank_account_number.slice(-4)}</p>
+                        )}
+                        {affiliatePreferences.bank_routing_number && (
+                          <p>Routing: ****{affiliatePreferences.bank_routing_number.slice(-4)}</p>
+                        )}
+                        {affiliatePreferences.bank_account_type && (
+                          <p>Type: {affiliatePreferences.bank_account_type}</p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 

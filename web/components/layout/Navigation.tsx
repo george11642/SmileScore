@@ -63,11 +63,9 @@ export function Navigation() {
             <Link href="/pricing" className="font-medium transition-all duration-200 text-gray-700 dark:text-gray-300 hover:text-teal-600 dark:hover:text-teal-400">
               Pricing
             </Link>
-            {!loading && hasSubscription && (
-              <Link href="/dashboard/affiliate" className="font-medium transition-all duration-200 text-gray-700 dark:text-gray-300 hover:text-teal-600 dark:hover:text-teal-400">
-                Affiliate Dashboard
-              </Link>
-            )}
+            <Link href="/dashboard/affiliate" className="font-medium transition-all duration-200 text-gray-700 dark:text-gray-300 hover:text-teal-600 dark:hover:text-teal-400">
+              Affiliate Dashboard
+            </Link>
             <Link href="/login" className="font-medium transition-all duration-200 text-gray-700 dark:text-gray-300 hover:text-teal-600 dark:hover:text-teal-400">
               Sign In
             </Link>

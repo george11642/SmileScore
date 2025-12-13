@@ -28,11 +28,23 @@ export default function AffiliatePage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [payoutPreferences, setPayoutPreferences] = useState<any>(null);
+  const [savingPreferences, setSavingPreferences] = useState(false);
+  const [preferencesForm, setPreferencesForm] = useState({
+    payout_method: 'paypal' as 'paypal' | 'ach',
+    paypal_email: '',
+    bank_name: '',
+    bank_account_holder_name: '',
+    bank_account_number: '',
+    bank_routing_number: '',
+    bank_account_type: 'checking' as 'checking' | 'savings',
+  });
 
   useEffect(() => {
     if (user) {
       checkAdmin();
       loadData();
+      loadPayoutPreferences();
     }
   }, [user]);
 
@@ -88,6 +100,55 @@ export default function AffiliatePage() {
       });
     }
     setLoading(false);
+  };
+
+  const loadPayoutPreferences = async () => {
+    try {
+      const response = await fetch('/api/affiliates/payout-preferences');
+      if (response.ok) {
+        const data = await response.json();
+        if (data.preferences) {
+          setPayoutPreferences(data.preferences);
+          setPreferencesForm({
+            payout_method: data.preferences.payout_method,
+            paypal_email: data.preferences.paypal_email || '',
+            bank_name: data.preferences.bank_name || '',
+            bank_account_holder_name: data.preferences.bank_account_holder_name || '',
+            bank_account_number: data.preferences.bank_account_number || '',
+            bank_routing_number: data.preferences.bank_routing_number || '',
+            bank_account_type: data.preferences.bank_account_type || 'checking',
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Error loading payout preferences:', error);
+    }
+  };
+
+  const handleSavePreferences = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPreferences(true);
+    try {
+      const response = await fetch('/api/affiliates/payout-preferences', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(preferencesForm),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to save preferences');
+      }
+
+      alert('Payout preferences saved successfully!');
+      loadPayoutPreferences();
+    } catch (error: any) {
+      alert('Failed to save preferences: ' + error.message);
+    } finally {
+      setSavingPreferences(false);
+    }
   };
 
   const referralUrl = affiliate
@@ -271,6 +332,128 @@ export default function AffiliatePage() {
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Payout Settings Section */}
+          <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-lg shadow-md p-3 border border-teal-100 dark:border-gray-700">
+            <h2 className="text-sm font-semibold mb-2 text-gray-900 dark:text-gray-100">Payout Settings</h2>
+            <p className="text-xs text-gray-600 dark:text-gray-400 mb-3">
+              Configure how you'd like to receive your affiliate payouts.
+            </p>
+            <form onSubmit={handleSavePreferences} className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Payout Method <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={preferencesForm.payout_method}
+                  onChange={(e) => setPreferencesForm({ ...preferencesForm, payout_method: e.target.value as 'paypal' | 'ach' })}
+                  className="w-full px-2 py-1.5 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-teal-500 dark:focus:ring-teal-400 focus:border-transparent"
+                  required
+                >
+                  <option value="paypal">PayPal</option>
+                  <option value="ach">ACH / Bank Transfer</option>
+                </select>
+              </div>
+
+              {preferencesForm.payout_method === 'paypal' && (
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    PayPal Email <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="email"
+                    value={preferencesForm.paypal_email}
+                    onChange={(e) => setPreferencesForm({ ...preferencesForm, paypal_email: e.target.value })}
+                    placeholder="your.email@example.com"
+                    className="w-full px-2 py-1.5 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-teal-500 dark:focus:ring-teal-400 focus:border-transparent"
+                    required
+                  />
+                </div>
+              )}
+
+              {preferencesForm.payout_method === 'ach' && (
+                <>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Bank Name <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={preferencesForm.bank_name}
+                      onChange={(e) => setPreferencesForm({ ...preferencesForm, bank_name: e.target.value })}
+                      placeholder="Bank of America"
+                      className="w-full px-2 py-1.5 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-teal-500 dark:focus:ring-teal-400 focus:border-transparent"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Account Holder Name <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={preferencesForm.bank_account_holder_name}
+                      onChange={(e) => setPreferencesForm({ ...preferencesForm, bank_account_holder_name: e.target.value })}
+                      placeholder="John Doe"
+                      className="w-full px-2 py-1.5 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-teal-500 dark:focus:ring-teal-400 focus:border-transparent"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Routing Number <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={preferencesForm.bank_routing_number}
+                      onChange={(e) => setPreferencesForm({ ...preferencesForm, bank_routing_number: e.target.value.replace(/\D/g, '') })}
+                      placeholder="123456789"
+                      maxLength={9}
+                      className="w-full px-2 py-1.5 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-teal-500 dark:focus:ring-teal-400 focus:border-transparent"
+                      required
+                    />
+                    <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">9 digits</p>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Account Number <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={preferencesForm.bank_account_number}
+                      onChange={(e) => setPreferencesForm({ ...preferencesForm, bank_account_number: e.target.value.replace(/\D/g, '') })}
+                      placeholder="1234567890"
+                      className="w-full px-2 py-1.5 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-teal-500 dark:focus:ring-teal-400 focus:border-transparent"
+                      required
+                    />
+                    <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">4-17 digits</p>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Account Type <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={preferencesForm.bank_account_type}
+                      onChange={(e) => setPreferencesForm({ ...preferencesForm, bank_account_type: e.target.value as 'checking' | 'savings' })}
+                      className="w-full px-2 py-1.5 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-teal-500 dark:focus:ring-teal-400 focus:border-transparent"
+                      required
+                    >
+                      <option value="checking">Checking</option>
+                      <option value="savings">Savings</option>
+                    </select>
+                  </div>
+                </>
+              )}
+
+              <button
+                type="submit"
+                disabled={savingPreferences}
+                className="w-full px-3 py-1.5 bg-gradient-to-r from-teal-600 to-cyan-600 text-white rounded-lg hover:from-teal-700 hover:to-cyan-700 font-semibold text-xs shadow-md hover:shadow-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {savingPreferences ? 'Saving...' : 'Save Payout Settings'}
+              </button>
+            </form>
           </div>
 
           {/* Admin Payout Management Section */}
