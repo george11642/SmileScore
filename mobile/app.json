@@ -3,7 +3,7 @@
     "name": "SmileScore",
     "slug": "smilescore",
     "owner": "smilescore",
-    "version": "1.0.9",
+    "version": "1.0.10",
     "scheme": "smilescore",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
