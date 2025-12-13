@@ -4,10 +4,9 @@
   "private": true,
   "description": "SmileScore - AI-powered oral hygiene guidance",
   "dependencies": {
-    "next": "16.0.3"
+    "next": "16.0.10"
   },
   "engines": {
     "node": ">=18"
   }
 }
-
