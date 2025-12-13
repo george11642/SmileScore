@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { supabase } from '../supabase/client';
 import type { User, Session } from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
 
 const emailRedirectTo = process.env.EXPO_PUBLIC_EMAIL_REDIRECT || 'smilescore://auth/callback';
 const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://smile-score.com';
@@ -162,14 +163,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInWithGoogle = async () => {
-    // For native platforms, use web URL that Supabase accepts, then redirect to deep link
-    // For web platform, use standard redirect
-    const redirectUrl = Platform.OS === 'web' 
-      ? `${typeof window !== 'undefined' ? window.location.origin : ''}/auth/callback`
-      : `${appUrl}/auth/callback?platform=mobile`;
+    // Get the redirect URL based on platform
+    const redirectUrl = Platform.OS === 'web'
+      ? `${process.env.EXPO_PUBLIC_APP_URL || (typeof window !== 'undefined' ? window.location.origin : '')}/auth/callback`
+      : Linking.createURL('auth/callback');
+
+    console.log('Google Sign-In redirect URL:', redirectUrl);
 
     if (Platform.OS === 'web') {
-      // Web: Use standard OAuth redirect flow
+      // Web: Use standard OAuth flow
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
@@ -183,6 +185,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         provider: 'google',
         options: {
           redirectTo: redirectUrl,
+          skipBrowserRedirect: true, // We'll handle the browser ourselves
         },
       });
 
@@ -190,41 +193,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!data?.url) throw new Error('No OAuth URL returned');
 
       // Open the OAuth URL in a web browser
-      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
+      const result = await WebBrowser.openAuthSessionAsync(
+        data.url,
+        redirectUrl,
+        {
+          showInRecents: true,
+          preferEphemeralSession: false,
+        }
+      );
 
-      if (result.type === 'success') {
-        // Extract tokens from the callback URL
-        const url = result.url;
-        const parsed = new URL(url);
+      console.log('WebBrowser result:', result.type);
+
+      if (result.type === 'success' && result.url) {
+        // Extract the URL and handle the callback
+        const url = new URL(result.url);
+        const params = new URLSearchParams(url.hash.substring(1)); // Remove the # from hash
         
-        // Get tokens from URL hash (Supabase uses hash fragments)
-        const hash = parsed.hash.substring(1); // Remove #
-        const params = new URLSearchParams(hash);
         const accessToken = params.get('access_token');
         const refreshToken = params.get('refresh_token');
 
-        if (accessToken && refreshToken) {
+        if (accessToken) {
           // Set the session with the tokens
           const { error: sessionError } = await supabase.auth.setSession({
             access_token: accessToken,
-            refresh_token: refreshToken,
+            refresh_token: refreshToken || '',
           });
 
           if (sessionError) throw sessionError;
         } else {
-          // Try to get code from query params and exchange it
-          const code = parsed.searchParams.get('code');
+          // Try to get tokens from query params (some OAuth flows use this)
+          const code = url.searchParams.get('code');
           if (code) {
             const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
             if (exchangeError) throw exchangeError;
-          } else {
-            throw new Error('No authentication tokens found in callback');
           }
         }
       } else if (result.type === 'cancel') {
-        throw new Error('Google sign-in was cancelled');
-      } else {
-        throw new Error('Google sign-in failed');
+        throw new Error('Sign in was cancelled');
       }
     }
   };
