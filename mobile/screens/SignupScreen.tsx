@@ -38,6 +38,11 @@ export default function SignupScreen({ navigation }: any) {
   const isDark = colorScheme === 'dark';
   const modalScale = useRef(new Animated.Value(0)).current;
   
+  // Extract responsive functions for use in JSX
+  const rs = scaling?.scale || ((val: number) => val);
+  const rvs = scaling?.verticalScale || ((val: number) => val);
+  const rms = scaling?.moderateScale || ((val: number) => val);
+  
   // Breathing animation for logo
   const logoScale = useSharedValue(1);
   React.useEffect(() => {
@@ -53,9 +58,6 @@ export default function SignupScreen({ navigation }: any) {
   }));
 
   const styles = useMemo(() => {
-    const rs = scaling.scale;
-    const rvs = scaling.verticalScale;
-    const rms = scaling.moderateScale;
     
     return StyleSheet.create({
       container: {
@@ -325,7 +327,7 @@ export default function SignupScreen({ navigation }: any) {
               from={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ type: 'timing', duration: 500, delay: 450 }}
-              style={{ alignItems: 'center', marginVertical: scaling.verticalScale(16) }}
+              style={{ alignItems: 'center', marginVertical: rvs(16) }}
             >
               <Text style={[styles.linkText, { color: theme.colors.textSecondary }]}>Or</Text>
             </MotiView>

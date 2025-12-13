@@ -36,6 +36,11 @@ export default function LoginScreen({ navigation }: any) {
     return null;
   }
   
+  // Extract responsive functions for use in JSX
+  const rs = scaling.scale;
+  const rvs = scaling.verticalScale;
+  const rms = scaling.moderateScale;
+  
   // Breathing animation for logo
   const logoScale = useSharedValue(1);
   React.useEffect(() => {
@@ -51,9 +56,6 @@ export default function LoginScreen({ navigation }: any) {
   }));
 
   const styles = useMemo(() => {
-    const rs = scaling.scale;
-    const rvs = scaling.verticalScale;
-    const rms = scaling.moderateScale;
     
     return StyleSheet.create({
       container: {
