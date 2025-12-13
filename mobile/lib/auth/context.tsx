@@ -2,8 +2,12 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { supabase } from '../supabase/client';
 import type { User, Session } from '@supabase/supabase-js';
+import * as WebBrowser from 'expo-web-browser';
 
 const emailRedirectTo = process.env.EXPO_PUBLIC_EMAIL_REDIRECT || 'smilescore://auth/callback';
+
+// Complete OAuth session in web browser
+WebBrowser.maybeCompleteAuthSession();
 
 type AuthContextType = {
   user: User | null;
@@ -11,6 +15,7 @@ type AuthContextType = {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -20,6 +25,7 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   signIn: async () => {},
   signUp: async () => {},
+  signInWithGoogle: async () => {},
   signOut: async () => {},
 });
 
@@ -154,6 +160,72 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const signInWithGoogle = async () => {
+    const redirectUrl = Platform.OS === 'web' 
+      ? `${typeof window !== 'undefined' ? window.location.origin : ''}/auth/callback`
+      : emailRedirectTo;
+
+    if (Platform.OS === 'web') {
+      // Web: Use standard OAuth redirect flow
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: redirectUrl,
+        },
+      });
+      if (error) throw error;
+    } else {
+      // Native (iOS/Android): Use expo-web-browser for OAuth
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: redirectUrl,
+        },
+      });
+
+      if (error) throw error;
+      if (!data?.url) throw new Error('No OAuth URL returned');
+
+      // Open the OAuth URL in a web browser
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
+
+      if (result.type === 'success') {
+        // Extract tokens from the callback URL
+        const url = result.url;
+        const parsed = new URL(url);
+        
+        // Get tokens from URL hash (Supabase uses hash fragments)
+        const hash = parsed.hash.substring(1); // Remove #
+        const params = new URLSearchParams(hash);
+        const accessToken = params.get('access_token');
+        const refreshToken = params.get('refresh_token');
+
+        if (accessToken && refreshToken) {
+          // Set the session with the tokens
+          const { error: sessionError } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+
+          if (sessionError) throw sessionError;
+        } else {
+          // Try to get code from query params and exchange it
+          const code = parsed.searchParams.get('code');
+          if (code) {
+            const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+            if (exchangeError) throw exchangeError;
+          } else {
+            throw new Error('No authentication tokens found in callback');
+          }
+        }
+      } else if (result.type === 'cancel') {
+        throw new Error('Google sign-in was cancelled');
+      } else {
+        throw new Error('Google sign-in failed');
+      }
+    }
+  };
+
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
@@ -162,7 +234,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ user, session, loading, signIn, signUp, signInWithGoogle, signOut }}>
       {children}
     </AuthContext.Provider>
   );

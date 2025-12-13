@@ -28,9 +28,10 @@ export default function SignupScreen({ navigation }: any) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [showVerificationModal, setShowVerificationModal] = useState(false);
   const [userEmail, setUserEmail] = useState('');
-  const { signUp } = useAuth();
+  const { signUp, signInWithGoogle } = useAuth();
   const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
@@ -232,6 +233,17 @@ export default function SignupScreen({ navigation }: any) {
     }
   };
 
+  const handleGoogleSignup = async () => {
+    setGoogleLoading(true);
+    try {
+      await signInWithGoogle();
+    } catch (error: any) {
+      Alert.alert('Google Sign-Up Failed', error.message || 'Please try again');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   const handleCloseModal = () => {
     Animated.timing(modalScale, {
       toValue: 0,
@@ -296,6 +308,34 @@ export default function SignupScreen({ navigation }: any) {
               transition={{ type: 'timing', duration: 500, delay: 400 }}
               style={styles.inputContainer}
             >
+              <HapticButton
+                title="Continue with Google"
+                onPress={handleGoogleSignup}
+                loading={googleLoading}
+                disabled={loading || googleLoading}
+                size="lg"
+                variant="secondary"
+                icon={
+                  <Text style={{ fontSize: 18, marginRight: 8 }}>G</Text>
+                }
+              />
+            </MotiView>
+
+            <MotiView
+              from={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ type: 'timing', duration: 500, delay: 450 }}
+              style={{ alignItems: 'center', marginVertical: scaling.verticalScale(16) }}
+            >
+              <Text style={[styles.linkText, { color: theme.colors.textSecondary }]}>Or</Text>
+            </MotiView>
+
+            <MotiView
+              from={{ opacity: 0, translateY: 20 }}
+              animate={{ opacity: 1, translateY: 0 }}
+              transition={{ type: 'timing', duration: 500, delay: 500 }}
+              style={styles.inputContainer}
+            >
               <GlassInput
                 placeholder="Email"
                 value={email}
@@ -309,7 +349,7 @@ export default function SignupScreen({ navigation }: any) {
             <MotiView
               from={{ opacity: 0, translateY: 20 }}
               animate={{ opacity: 1, translateY: 0 }}
-              transition={{ type: 'timing', duration: 500, delay: 500 }}
+              transition={{ type: 'timing', duration: 500, delay: 600 }}
               style={styles.inputContainer}
             >
               <GlassInput
@@ -324,7 +364,7 @@ export default function SignupScreen({ navigation }: any) {
             <MotiView
               from={{ opacity: 0, translateY: 20 }}
               animate={{ opacity: 1, translateY: 0 }}
-              transition={{ type: 'timing', duration: 500, delay: 600 }}
+              transition={{ type: 'timing', duration: 500, delay: 700 }}
               style={styles.inputContainer}
             >
               <GlassInput
@@ -339,7 +379,7 @@ export default function SignupScreen({ navigation }: any) {
             <MotiView
               from={{ opacity: 0, translateY: 20 }}
               animate={{ opacity: 1, translateY: 0 }}
-              transition={{ type: 'timing', duration: 500, delay: 700 }}
+              transition={{ type: 'timing', duration: 500, delay: 800 }}
             >
               <HapticButton
                 title="Sign Up"
@@ -353,7 +393,7 @@ export default function SignupScreen({ navigation }: any) {
             <MotiView
               from={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ type: 'timing', duration: 500, delay: 800 }}
+              transition={{ type: 'timing', duration: 500, delay: 900 }}
             >
               <TouchableOpacity
                 style={styles.linkButton}

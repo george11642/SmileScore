@@ -556,6 +556,7 @@ function RootNavigator() {
 
       const accessToken = params['access_token'];
       const refreshToken = params['refresh_token'];
+      const code = params['code'];
       const referralCode = params['ref'];
 
       // Handle referral code from affiliate links
@@ -565,21 +566,33 @@ function RootNavigator() {
         await storeReferralCode(referralCode);
       }
 
-      // Handle email confirmation tokens
+      // Handle OAuth tokens (from hash fragments)
       if (accessToken && refreshToken) {
-        console.log('🔑 [DeepLink] Setting session from email confirmation');
+        console.log('🔑 [DeepLink] Setting session from OAuth tokens');
         const { error } = await supabase.auth.setSession({
           access_token: accessToken,
           refresh_token: refreshToken,
         });
 
         if (error) {
-          console.error('❌ [DeepLink] Failed to set session from link:', error);
+          console.error('❌ [DeepLink] Failed to set session from tokens:', error);
         } else {
-          console.log('✅ [DeepLink] Session set from deep link');
+          console.log('✅ [DeepLink] Session set from OAuth tokens');
         }
-      } else if (!referralCode) {
-        console.log('ℹ️ [DeepLink] No tokens or referral code found in URL');
+      } 
+      // Handle OAuth code (from query parameters)
+      else if (code) {
+        console.log('🔑 [DeepLink] Exchanging OAuth code for session');
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        
+        if (error) {
+          console.error('❌ [DeepLink] Failed to exchange code for session:', error);
+        } else {
+          console.log('✅ [DeepLink] Session set from OAuth code');
+        }
+      } 
+      else if (!referralCode) {
+        console.log('ℹ️ [DeepLink] No tokens, code, or referral code found in URL');
       }
     } catch (error) {
       console.error('❌ [DeepLink] Error handling deep link:', error);

@@ -24,7 +24,8 @@ export default function LoginScreen({ navigation }: any) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const { signIn } = useAuth();
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const { signIn, signInWithGoogle } = useAuth();
   const { scaling, insets } = useResponsive();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
@@ -126,6 +127,17 @@ export default function LoginScreen({ navigation }: any) {
     }
   };
 
+  const handleGoogleLogin = async () => {
+    setGoogleLoading(true);
+    try {
+      await signInWithGoogle();
+    } catch (error: any) {
+      Alert.alert('Google Sign-In Failed', error.message || 'Please try again');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -168,6 +180,34 @@ export default function LoginScreen({ navigation }: any) {
               transition={{ type: 'timing', duration: 500, delay: 300 }}
               style={styles.inputContainer}
             >
+              <HapticButton
+                title="Continue with Google"
+                onPress={handleGoogleLogin}
+                loading={googleLoading}
+                disabled={loading || googleLoading}
+                size="lg"
+                variant="secondary"
+                icon={
+                  <Text style={{ fontSize: 18, marginRight: 8 }}>G</Text>
+                }
+              />
+            </MotiView>
+
+            <MotiView
+              from={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ type: 'timing', duration: 500, delay: 350 }}
+              style={{ alignItems: 'center', marginVertical: rvs(16) }}
+            >
+              <Text style={[styles.linkText, { color: theme.colors.textSecondary }]}>Or</Text>
+            </MotiView>
+
+            <MotiView
+              from={{ opacity: 0, translateY: 20 }}
+              animate={{ opacity: 1, translateY: 0 }}
+              transition={{ type: 'timing', duration: 500, delay: 400 }}
+              style={styles.inputContainer}
+            >
               <GlassInput
                 placeholder="Email"
                 value={email}
@@ -181,7 +221,7 @@ export default function LoginScreen({ navigation }: any) {
             <MotiView
               from={{ opacity: 0, translateY: 20 }}
               animate={{ opacity: 1, translateY: 0 }}
-              transition={{ type: 'timing', duration: 500, delay: 400 }}
+              transition={{ type: 'timing', duration: 500, delay: 500 }}
               style={styles.inputContainer}
             >
               <GlassInput
@@ -196,7 +236,7 @@ export default function LoginScreen({ navigation }: any) {
             <MotiView
               from={{ opacity: 0, translateY: 20 }}
               animate={{ opacity: 1, translateY: 0 }}
-              transition={{ type: 'timing', duration: 500, delay: 500 }}
+              transition={{ type: 'timing', duration: 500, delay: 600 }}
             >
               <HapticButton
                 title="Sign In"
@@ -210,7 +250,7 @@ export default function LoginScreen({ navigation }: any) {
             <MotiView
               from={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ type: 'timing', duration: 500, delay: 600 }}
+              transition={{ type: 'timing', duration: 500, delay: 700 }}
             >
               <TouchableOpacity
                 style={styles.linkButton}
@@ -223,7 +263,7 @@ export default function LoginScreen({ navigation }: any) {
             <MotiView
               from={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ type: 'timing', duration: 500, delay: 700 }}
+              transition={{ type: 'timing', duration: 500, delay: 800 }}
             >
               <TouchableOpacity
                 style={styles.linkButton}
