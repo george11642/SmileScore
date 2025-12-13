@@ -5,6 +5,7 @@ import type { User, Session } from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
 
 const emailRedirectTo = process.env.EXPO_PUBLIC_EMAIL_REDIRECT || 'smilescore://auth/callback';
+const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://smile-score.com';
 
 // Complete OAuth session in web browser
 WebBrowser.maybeCompleteAuthSession();
@@ -161,9 +162,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInWithGoogle = async () => {
+    // For native platforms, use web URL that Supabase accepts, then redirect to deep link
+    // For web platform, use standard redirect
     const redirectUrl = Platform.OS === 'web' 
       ? `${typeof window !== 'undefined' ? window.location.origin : ''}/auth/callback`
-      : emailRedirectTo;
+      : `${appUrl}/auth/callback?platform=mobile`;
 
     if (Platform.OS === 'web') {
       // Web: Use standard OAuth redirect flow
