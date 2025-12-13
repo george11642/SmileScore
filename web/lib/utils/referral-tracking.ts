@@ -56,8 +56,13 @@ export function markReferralAsTracked(referralCode: string): void {
 
 /**
  * Track a referral click (only if not already tracked)
+ * @param referralCode - The referral code to track
+ * @param onSuccess - Optional callback to execute after successful tracking
  */
-export async function trackReferralClick(referralCode: string): Promise<boolean> {
+export async function trackReferralClick(
+  referralCode: string,
+  onSuccess?: () => void
+): Promise<boolean> {
   if (hasReferralBeenTracked(referralCode)) {
     return false; // Already tracked, skip
   }
@@ -73,6 +78,10 @@ export async function trackReferralClick(referralCode: string): Promise<boolean>
 
     if (response.ok) {
       markReferralAsTracked(referralCode);
+      // Execute success callback if provided
+      if (onSuccess) {
+        onSuccess();
+      }
       return true;
     }
 

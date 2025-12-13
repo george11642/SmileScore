@@ -60,8 +60,14 @@ export default function PricingPage() {
       const referralCode = urlParams.get('ref');
 
       if (referralCode) {
-        import('@/lib/utils/referral-tracking').then(({ trackReferralClick }) => {
-          trackReferralClick(referralCode).catch((error) => {
+        Promise.all([
+          import('@/lib/utils/referral-tracking'),
+          import('@/lib/utils/affiliate-redirect')
+        ]).then(([{ trackReferralClick }, { redirectAfterAffiliateClick }]) => {
+          trackReferralClick(referralCode, () => {
+            // Redirect after successful tracking
+            redirectAfterAffiliateClick(referralCode);
+          }).catch((error) => {
             // Silently fail - don't show errors to users
             console.debug('Referral tracking failed:', error);
           });
