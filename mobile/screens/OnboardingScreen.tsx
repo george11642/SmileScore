@@ -99,7 +99,7 @@ const TOTAL_STEPS = 7;
 
 export default function OnboardingScreen() {
   const navigation = useNavigation();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const { scaling, insets } = useResponsive();
@@ -124,6 +124,37 @@ export default function OnboardingScreen() {
   useEffect(() => {
     progress.value = withSpring((step + 1) / TOTAL_STEPS, { damping: 20, stiffness: 100 });
   }, [step]);
+
+  // Check if profile exists on mount - handle deleted account scenario
+  useEffect(() => {
+    const checkProfileExists = async () => {
+      if (!user) return;
+      
+      try {
+        const { data: profile, error } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('id', user.id)
+          .single();
+        
+        if (error || !profile) {
+          // Account was deleted, clear session and redirect
+          console.log('⚠️ [OnboardingScreen] Profile not found, account may have been deleted');
+          await signOut();
+          navigation.navigate('Login' as never);
+        }
+      } catch (err) {
+        console.error('❌ [OnboardingScreen] Error checking profile:', err);
+        // On error, still try to sign out and redirect to be safe
+        await signOut().catch(() => {});
+        navigation.navigate('Login' as never);
+      }
+    };
+    
+    if (user) {
+      checkProfileExists();
+    }
+  }, [user, signOut, navigation]);
 
   const progressStyle = useAnimatedStyle(() => ({
     width: `${progress.value * 100}%`,
@@ -188,6 +219,26 @@ export default function OnboardingScreen() {
         return;
       }
       
+      // First verify profile exists
+      const { data: existingProfile, error: checkError } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('id', user.id)
+        .single();
+      
+      if (checkError || !existingProfile) {
+        // Profile doesn't exist - account was deleted
+        console.log('⚠️ [OnboardingScreen] Profile not found, account may have been deleted');
+        await signOut();
+        Alert.alert(
+          'Account Not Found',
+          'Your account appears to have been deleted. Please sign in again or create a new account.',
+          [{ text: 'OK', onPress: () => navigation.navigate('Login' as never) }]
+        );
+        setLoading(false);
+        return;
+      }
+      
       const baseProfilePayload = {
         name,
         age_range: ageRange,
@@ -203,6 +254,18 @@ export default function OnboardingScreen() {
         .select('id, onboarding_completed');
 
       if (coreError) {
+        // Check if it's a "not found" error
+        if (coreError.code === 'PGRST116' || coreError.message.includes('not found')) {
+          console.log('⚠️ [OnboardingScreen] Profile not found during update, account may have been deleted');
+          await signOut();
+          Alert.alert(
+            'Account Not Found',
+            'Your account appears to have been deleted. Please sign in again or create a new account.',
+            [{ text: 'OK', onPress: () => navigation.navigate('Login' as never) }]
+          );
+          setLoading(false);
+          return;
+        }
         throw new Error(`Failed to save your profile. Error: ${coreError.message}`);
       }
 
