@@ -18,7 +18,7 @@ export async function checkSubscription(userId?: string): Promise<boolean> {
 
     const { data, error } = await supabase
       .from('subscriptions')
-      .select('id')
+      .select('id, current_period_end')
       .eq('user_id', targetUserId)
       .eq('status', 'active')
       .maybeSingle();
@@ -28,7 +28,24 @@ export async function checkSubscription(userId?: string): Promise<boolean> {
       console.warn('Subscription check error:', error);
     }
 
-    return !!data;
+    // If no subscription found, return false
+    if (!data) {
+      return false;
+    }
+
+    // Check if subscription has expired
+    // If current_period_end is null, treat as lifetime/valid subscription
+    // Otherwise, check if it's in the future
+    if (data.current_period_end) {
+      const expirationDate = new Date(data.current_period_end);
+      const now = new Date();
+      if (expirationDate <= now) {
+        // Subscription has expired
+        return false;
+      }
+    }
+
+    return true;
   } catch (error) {
     // If no subscription found, single() will throw an error
     // This is expected behavior, so return false

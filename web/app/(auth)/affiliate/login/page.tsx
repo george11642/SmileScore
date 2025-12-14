@@ -29,7 +29,7 @@ export default function AffiliateLoginPage() {
           try {
             const { data, error } = await supabase
               .from('subscriptions')
-              .select('id, status')
+              .select('id, status, current_period_end')
               .eq('user_id', session.user.id)
               .eq('status', 'active')
               .maybeSingle();
@@ -37,9 +37,22 @@ export default function AffiliateLoginPage() {
             if (error && error.code !== 'PGRST116') {
               console.error('Error checking subscription:', error);
             } else if (data && data.status === 'active') {
-              // User is authenticated and has subscription, redirect to affiliate dashboard
-              router.push('/dashboard/affiliate');
-              return;
+              // Check if subscription has expired
+              let hasValidSubscription = true;
+              if (data.current_period_end) {
+                const expirationDate = new Date(data.current_period_end);
+                const now = new Date();
+                if (expirationDate <= now) {
+                  // Subscription has expired
+                  hasValidSubscription = false;
+                }
+              }
+              
+              if (hasValidSubscription) {
+                // User is authenticated and has valid subscription, redirect to affiliate dashboard
+                router.push('/dashboard/affiliate');
+                return;
+              }
             }
           } catch (error) {
             console.error('Error checking subscription:', error);
@@ -74,7 +87,7 @@ export default function AffiliateLoginPage() {
         try {
           const { data, error } = await supabase
             .from('subscriptions')
-            .select('id, status')
+            .select('id, status, current_period_end')
             .eq('user_id', user.id)
             .eq('status', 'active')
             .maybeSingle();
@@ -84,9 +97,26 @@ export default function AffiliateLoginPage() {
             setError('Error checking subscription status. Please try again.');
             setLoading(false);
           } else if (data && data.status === 'active') {
-            // User has subscription, redirect to affiliate dashboard
-            router.push('/dashboard/affiliate');
-            router.refresh();
+            // Check if subscription has expired
+            let hasValidSubscription = true;
+            if (data.current_period_end) {
+              const expirationDate = new Date(data.current_period_end);
+              const now = new Date();
+              if (expirationDate <= now) {
+                // Subscription has expired
+                hasValidSubscription = false;
+              }
+            }
+            
+            if (hasValidSubscription) {
+              // User has valid subscription, redirect to affiliate dashboard
+              router.push('/dashboard/affiliate');
+              router.refresh();
+            } else {
+              // Subscription expired
+              setError('Your subscription has expired. Please renew to access the affiliate dashboard.');
+              setLoading(false);
+            }
           } else {
             // User doesn't have subscription
             setError('You need an active subscription to access the affiliate dashboard. Please subscribe to continue.');

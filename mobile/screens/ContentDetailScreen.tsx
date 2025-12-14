@@ -199,11 +199,21 @@ export default function ContentDetailScreen({ route, navigation }: any) {
     if (!user) return;
     const { data } = await supabase
       .from('subscriptions')
-      .select('tier')
+      .select('tier, current_period_end')
       .eq('user_id', user.id)
       .eq('status', 'active')
       .single();
     if (data) {
+      // Check if subscription has expired
+      if (data.current_period_end) {
+        const expirationDate = new Date(data.current_period_end);
+        const now = new Date();
+        if (expirationDate <= now) {
+          // Subscription has expired
+          setSubscriptionTier(null);
+          return;
+        }
+      }
       setSubscriptionTier(data.tier);
     }
   };

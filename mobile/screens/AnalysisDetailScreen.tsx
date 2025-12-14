@@ -142,7 +142,7 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
     try {
       const { data, error } = await supabase
         .from('subscriptions')
-        .select('id')
+        .select('id, current_period_end')
         .eq('user_id', user.id)
         .eq('status', 'active')
         .maybeSingle();
@@ -154,7 +154,16 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
         return;
       }
 
-      const hasSub = !!data;
+      // Check if subscription exists and hasn't expired
+      let hasSub = !!data;
+      if (hasSub && data.current_period_end) {
+        const expirationDate = new Date(data.current_period_end);
+        const now = new Date();
+        if (expirationDate <= now) {
+          // Subscription has expired
+          hasSub = false;
+        }
+      }
       console.log('Subscription check:', { hasSub, error: error?.message, userId: user.id });
       setHasSubscription(hasSub);
     } catch (error) {

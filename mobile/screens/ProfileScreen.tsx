@@ -48,7 +48,7 @@ export default function ProfileScreen({ navigation }: any) {
     try {
       const { data, error } = await supabase
         .from('subscriptions')
-        .select('id, status')
+        .select('id, status, current_period_end')
         .eq('user_id', user.id)
         .eq('status', 'active')
         .maybeSingle();
@@ -61,8 +61,19 @@ export default function ProfileScreen({ navigation }: any) {
         return;
       }
 
-      // Only set to true if we actually have data with active status
-      const hasSub = !!data && data.status === 'active';
+      // Check if subscription exists and hasn't expired
+      let hasValidSubscription = !!data && data.status === 'active';
+      if (hasValidSubscription && data.current_period_end) {
+        const expirationDate = new Date(data.current_period_end);
+        const now = new Date();
+        if (expirationDate <= now) {
+          // Subscription has expired
+          hasValidSubscription = false;
+        }
+      }
+
+      // Use the validated subscription status
+      const hasSub = hasValidSubscription;
       console.log('ProfileScreen subscription check:', { 
         hasSub, 
         hasData: !!data, 

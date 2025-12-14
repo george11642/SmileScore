@@ -45,7 +45,7 @@ export default function AffiliateLoginScreen({ navigation }: any) {
         try {
           const { data, error } = await supabase
             .from('subscriptions')
-            .select('id, status')
+            .select('id, status, current_period_end')
             .eq('user_id', user.id)
             .eq('status', 'active')
             .maybeSingle();
@@ -56,7 +56,16 @@ export default function AffiliateLoginScreen({ navigation }: any) {
             return;
           }
 
-          const hasSubscription = !!data && data.status === 'active';
+          // Check if subscription exists and hasn't expired
+          let hasSubscription = !!data && data.status === 'active';
+          if (hasSubscription && data.current_period_end) {
+            const expirationDate = new Date(data.current_period_end);
+            const now = new Date();
+            if (expirationDate <= now) {
+              // Subscription has expired
+              hasSubscription = false;
+            }
+          }
           
           if (hasSubscription) {
             // User is authenticated and has subscription, navigate to affiliate dashboard
@@ -179,7 +188,7 @@ export default function AffiliateLoginScreen({ navigation }: any) {
       if (currentUser) {
         const { data, error } = await supabase
           .from('subscriptions')
-          .select('id, status')
+          .select('id, status, current_period_end')
           .eq('user_id', currentUser.id)
           .eq('status', 'active')
           .maybeSingle();
@@ -188,7 +197,16 @@ export default function AffiliateLoginScreen({ navigation }: any) {
           console.warn('Subscription check error:', error);
         }
 
-        const hasSubscription = !!data && data.status === 'active';
+        // Check if subscription exists and hasn't expired
+        let hasSubscription = !!data && data.status === 'active';
+        if (hasSubscription && data.current_period_end) {
+          const expirationDate = new Date(data.current_period_end);
+          const now = new Date();
+          if (expirationDate <= now) {
+            // Subscription has expired
+            hasSubscription = false;
+          }
+        }
         
         if (hasSubscription) {
           // Navigate to affiliate dashboard

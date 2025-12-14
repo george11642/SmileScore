@@ -90,14 +90,29 @@ export default function AffiliateDashboardScreen() {
     try {
       const { data } = await supabase
         .from('subscriptions')
-        .select('status')
+        .select('status, current_period_end')
         .eq('user_id', user.id)
         .eq('status', 'active')
         .single();
 
-      setHasActiveSubscription(!!data);
+      if (data) {
+        // Check if subscription has expired
+        if (data.current_period_end) {
+          const expirationDate = new Date(data.current_period_end);
+          const now = new Date();
+          if (expirationDate <= now) {
+            // Subscription has expired
+            setHasActiveSubscription(false);
+            return;
+          }
+        }
+        setHasActiveSubscription(true);
+      } else {
+        setHasActiveSubscription(false);
+      }
     } catch (error) {
       console.error('Error checking subscription:', error);
+      setHasActiveSubscription(false);
     }
   };
 
@@ -108,12 +123,23 @@ export default function AffiliateDashboardScreen() {
       // Check if user is an affiliate (has active subscription)
       const { data: subscription } = await supabase
         .from('subscriptions')
-        .select('id, status')
+        .select('id, status, current_period_end')
         .eq('user_id', user.id)
         .eq('status', 'active')
         .single();
 
-      if (!subscription) {
+      // Check if subscription exists and hasn't expired
+      let hasValidSubscription = !!subscription && subscription.status === 'active';
+      if (hasValidSubscription && subscription.current_period_end) {
+        const expirationDate = new Date(subscription.current_period_end);
+        const now = new Date();
+        if (expirationDate <= now) {
+          // Subscription has expired
+          hasValidSubscription = false;
+        }
+      }
+
+      if (!hasValidSubscription) {
         setLoading(false);
         return;
       }

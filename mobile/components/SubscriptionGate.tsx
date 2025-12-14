@@ -36,12 +36,27 @@ export function SubscriptionGate({ children, navigation }: SubscriptionGateProps
     try {
       const { data } = await supabase
         .from('subscriptions')
-        .select('id')
+        .select('id, current_period_end')
         .eq('user_id', user.id)
         .eq('status', 'active')
         .single();
 
-      setHasSubscription(!!data);
+      if (data) {
+        // Check if subscription has expired
+        if (data.current_period_end) {
+          const expirationDate = new Date(data.current_period_end);
+          const now = new Date();
+          if (expirationDate <= now) {
+            // Subscription has expired
+            setHasSubscription(false);
+            setLoading(false);
+            return;
+          }
+        }
+        setHasSubscription(true);
+      } else {
+        setHasSubscription(false);
+      }
     } catch (error) {
       // No subscription found
       setHasSubscription(false);
