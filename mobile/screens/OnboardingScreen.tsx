@@ -11,7 +11,7 @@ import {
   Dimensions,
   KeyboardAvoidingView,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { supabase } from '../lib/supabase/client';
 import { useAuth } from '../lib/auth/context';
 import { LightTheme, DarkTheme } from '../lib/theme';
@@ -125,36 +125,59 @@ export default function OnboardingScreen() {
     progress.value = withSpring((step + 1) / TOTAL_STEPS, { damping: 20, stiffness: 100 });
   }, [step]);
 
-  // Check if profile exists on mount - handle deleted account scenario
-  useEffect(() => {
-    const checkProfileExists = async () => {
-      if (!user) return;
-      
-      try {
-        const { data: profile, error } = await supabase
-          .from('profiles')
-          .select('id')
-          .eq('id', user.id)
-          .single();
-        
-        if (error || !profile) {
-          // Account was deleted, clear session and redirect
-          console.log('⚠️ [OnboardingScreen] Profile not found, account may have been deleted');
-          await signOut();
-          navigation.navigate('Login' as never);
-        }
-      } catch (err) {
-        console.error('❌ [OnboardingScreen] Error checking profile:', err);
-        // On error, still try to sign out and redirect to be safe
-        await signOut().catch(() => {});
-        navigation.navigate('Login' as never);
-      }
-    };
+  // Check if profile exists on mount and when screen is focused - handle deleted account scenario
+  const checkProfileExists = React.useCallback(async () => {
+    if (!user) {
+      // No user, navigate to login
+      navigation.navigate('Login' as never);
+      return;
+    }
     
-    if (user) {
-      checkProfileExists();
+    try {
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('id', user.id)
+        .single();
+      
+      if (error || !profile) {
+        // Account was deleted, clear session and redirect
+        console.log('⚠️ [OnboardingScreen] Profile not found, account may have been deleted');
+        try {
+          await signOut();
+        } catch (signOutError) {
+          console.error('❌ [OnboardingScreen] Error signing out:', signOutError);
+        }
+        // Use setTimeout to ensure navigation happens after state updates
+        setTimeout(() => {
+          navigation.navigate('Login' as never);
+        }, 100);
+      }
+    } catch (err) {
+      console.error('❌ [OnboardingScreen] Error checking profile:', err);
+      // On error, still try to sign out and redirect to be safe
+      try {
+        await signOut();
+      } catch (signOutError) {
+        console.error('❌ [OnboardingScreen] Error signing out:', signOutError);
+      }
+      setTimeout(() => {
+        navigation.navigate('Login' as never);
+      }, 100);
     }
   }, [user, signOut, navigation]);
+
+  // Check on mount
+  useEffect(() => {
+    checkProfileExists();
+  }, [checkProfileExists]);
+
+  // Check when screen is focused (user navigates to this screen)
+  useFocusEffect(
+    React.useCallback(() => {
+      checkProfileExists();
+    }, [checkProfileExists])
+  );
 
   const progressStyle = useAnimatedStyle(() => ({
     width: `${progress.value * 100}%`,
