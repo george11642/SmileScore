@@ -43,6 +43,9 @@ export default function FirstAnalysisCelebrationScreen() {
   const [loading, setLoading] = useState(true);
   const [displayScore, setDisplayScore] = useState(0);
 
+  // Get the actual score from analysis, fallback to route param
+  const actualScore = analysis?.score ?? score;
+
   // Animation values
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.8)).current;
@@ -78,6 +81,9 @@ export default function FirstAnalysisCelebrationScreen() {
 
   useEffect(() => {
     if (analysis) {
+      // Use the actual score from analysis, fallback to route param
+      const targetScore = analysis.score ?? score;
+      
       // Start animations
       Animated.parallel([
         Animated.timing(fadeAnim, {
@@ -97,7 +103,7 @@ export default function FirstAnalysisCelebrationScreen() {
           useNativeDriver: true,
         }),
         Animated.timing(scoreAnim, {
-          toValue: score,
+          toValue: targetScore,
           duration: 1500,
           useNativeDriver: false,
         }),
@@ -108,7 +114,7 @@ export default function FirstAnalysisCelebrationScreen() {
         setDisplayScore(Math.round(value));
       });
     }
-  }, [analysis]);
+  }, [analysis, score]);
 
   const loadAnalysis = async () => {
     try {
@@ -120,6 +126,10 @@ export default function FirstAnalysisCelebrationScreen() {
 
       if (error) throw error;
       setAnalysis(data);
+      // Initialize displayScore immediately with the actual score from database
+      if (data?.score !== undefined) {
+        setDisplayScore(data.score);
+      }
     } catch (error) {
       console.error('Error loading analysis:', error);
     } finally {
@@ -409,7 +419,7 @@ export default function FirstAnalysisCelebrationScreen() {
             styles.scoreContainer,
             {
               opacity: fadeAnim,
-              borderColor: getScoreColor(score),
+              borderColor: getScoreColor(actualScore),
             },
           ]}
         >
@@ -419,16 +429,16 @@ export default function FirstAnalysisCelebrationScreen() {
           <Text
             style={[
               styles.scoreValue,
-              { color: getScoreColor(score) },
+              { color: getScoreColor(actualScore) },
             ]}
           >
             {displayScore}
           </Text>
-          <Text style={[styles.scoreMessage, { color: getScoreColor(score) }]}>
-            {getScoreMessage(score)}
+          <Text style={[styles.scoreMessage, { color: getScoreColor(actualScore) }]}>
+            {getScoreMessage(actualScore)}
           </Text>
           <Text style={[styles.scoreDescription, { color: theme.colors.textSecondary }]}>
-            {getScoreDescription(score)}
+            {getScoreDescription(actualScore)}
           </Text>
         </Animated.View>
 

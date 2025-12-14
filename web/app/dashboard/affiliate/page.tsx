@@ -28,6 +28,7 @@ export default function AffiliatePage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [hasSubscription, setHasSubscription] = useState<boolean | null>(null);
   const [payoutPreferences, setPayoutPreferences] = useState<any>(null);
   const [savingPreferences, setSavingPreferences] = useState(false);
   const [preferencesForm, setPreferencesForm] = useState({
@@ -58,15 +59,77 @@ export default function AffiliatePage() {
     setIsAdmin(data?.is_admin || false);
   };
 
+  const createAffiliateIfNeeded = async (userId: string) => {
+    const { data: existingAffiliate } = await supabase
+      .from('affiliates')
+      .select('id')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (!existingAffiliate) {
+      // Generate referral code
+      try {
+        const { data: codeData } = await supabase.rpc('generate_referral_code');
+        const referralCode = codeData || Math.random().toString(36).substring(2, 10).toUpperCase();
+
+        const { error: insertError } = await supabase.from('affiliates').insert({
+          user_id: userId,
+          referral_code: referralCode,
+          tier: 'base',
+          commission_rate: 20.0,
+          is_active: true,
+        });
+
+        if (insertError) {
+          console.error('Error creating affiliate record:', insertError);
+          return false;
+        }
+        return true;
+      } catch (error) {
+        console.error('Error in createAffiliateIfNeeded:', error);
+        return false;
+      }
+    }
+    return true;
+  };
+
   const loadData = async () => {
     if (!user) return;
+
+    // First, check if user has an active subscription
+    const { data: subscriptionData, error: subscriptionError } = await supabase
+      .from('subscriptions')
+      .select('id, status, current_period_end')
+      .eq('user_id', user.id)
+      .eq('status', 'active')
+      .maybeSingle();
+
+    let subscriptionValid = false;
+    if (subscriptionData && subscriptionData.status === 'active') {
+      // Check if subscription has expired
+      if (subscriptionData.current_period_end) {
+        const expirationDate = new Date(subscriptionData.current_period_end);
+        const now = new Date();
+        subscriptionValid = expirationDate > now;
+      } else {
+        // No expiration date means lifetime subscription
+        subscriptionValid = true;
+      }
+    }
+
+    setHasSubscription(subscriptionValid);
+
+    // If user has subscription but no affiliate record, create one
+    if (subscriptionValid) {
+      await createAffiliateIfNeeded(user.id);
+    }
 
     // Load affiliate record
     const { data: affiliateData } = await supabase
       .from('affiliates')
       .select('*')
       .eq('user_id', user.id)
-      .single();
+      .maybeSingle();
 
     if (affiliateData) {
       setAffiliate(affiliateData);
@@ -152,7 +215,7 @@ export default function AffiliatePage() {
   };
 
   const referralUrl = affiliate
-    ? `${process.env.NEXT_PUBLIC_APP_URL || window.location.origin}/pricing?ref=${affiliate.referral_code}`
+    ? `${process.env.NEXT_PUBLIC_APP_URL || window.location.origin}/ref/${affiliate.referral_code}`
     : '';
 
   if (loading) {
@@ -169,6 +232,9 @@ export default function AffiliatePage() {
   }
 
   if (!affiliate) {
+    // Check subscription status to show appropriate message
+    const needsSubscription = hasSubscription === false;
+    
     return (
       <ProtectedRoute>
         <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 py-4 px-3">
@@ -183,21 +249,43 @@ export default function AffiliatePage() {
                 <h1 className="text-lg sm:text-xl font-bold mb-2 bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-600 bg-clip-text text-transparent">
                   Affiliate Program
                 </h1>
-                <p className="text-sm text-gray-700 dark:text-gray-300 mb-3">
-                  You need an active subscription to become an affiliate.
-                </p>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mb-4">
-                  Subscribe to SmileScore and automatically become an affiliate. Start earning commissions by sharing your unique referral link!
-                </p>
-                <a
-                  href="/pricing"
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-gradient-to-r from-teal-600 to-cyan-600 text-white rounded-lg hover:from-teal-700 hover:to-cyan-700 font-semibold text-sm shadow-md hover:shadow-lg transition-all duration-200"
-                >
-                  Subscribe Now
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                  </svg>
-                </a>
+                {needsSubscription ? (
+                  <>
+                    <p className="text-sm text-gray-700 dark:text-gray-300 mb-3">
+                      You need an active subscription to become an affiliate.
+                    </p>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 mb-4">
+                      Subscribe to SmileScore and automatically become an affiliate. Start earning commissions by sharing your unique referral link!
+                    </p>
+                    <a
+                      href="/pricing"
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-gradient-to-r from-teal-600 to-cyan-600 text-white rounded-lg hover:from-teal-700 hover:to-cyan-700 font-semibold text-sm shadow-md hover:shadow-lg transition-all duration-200"
+                    >
+                      Subscribe Now
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                      </svg>
+                    </a>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm text-gray-700 dark:text-gray-300 mb-3">
+                      Setting up your affiliate account...
+                    </p>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 mb-4">
+                      Please refresh the page in a moment. If this message persists, contact support.
+                    </p>
+                    <button
+                      onClick={() => window.location.reload()}
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-gradient-to-r from-teal-600 to-cyan-600 text-white rounded-lg hover:from-teal-700 hover:to-cyan-700 font-semibold text-sm shadow-md hover:shadow-lg transition-all duration-200"
+                    >
+                      Refresh Page
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                      </svg>
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>
