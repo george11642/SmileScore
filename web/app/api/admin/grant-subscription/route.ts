@@ -95,34 +95,44 @@ export async function POST(request: Request) {
     }
 
     let affiliateCreated = false;
+    let referralCode: string | null = null;
+    let referralLink: string | null = null;
 
     // Make affiliate if requested
     if (makeAffiliate) {
       const { data: existingAffiliate } = await adminSupabase
         .from('affiliates')
-        .select('id')
+        .select('id, referral_code')
         .eq('user_id', targetUser.id)
-        .single();
+        .maybeSingle();
 
       if (!existingAffiliate) {
-        // Generate referral code from user ID
-        const referralCode = targetUser.id.substring(0, 8).toUpperCase();
+        // Generate referral code using RPC function
+        const { data: codeData } = await adminSupabase.rpc('generate_referral_code');
+        referralCode = codeData || Math.random().toString(36).substring(2, 10).toUpperCase();
         
         await adminSupabase.from('affiliates').insert({
           user_id: targetUser.id,
           referral_code: referralCode,
-          commission_tier: 'base',
-          commission_percentage: 20,
+          tier: 'base',
+          commission_rate: 20.0,
           is_active: true,
         });
         affiliateCreated = true;
       } else {
-        // Activate existing affiliate
+        // Activate existing affiliate and get their referral code
         await adminSupabase
           .from('affiliates')
           .update({ is_active: true })
           .eq('id', existingAffiliate.id);
+        referralCode = existingAffiliate.referral_code;
         affiliateCreated = true;
+      }
+
+      // Generate referral link if we have a referral code
+      if (referralCode) {
+        const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://smile-score.com';
+        referralLink = `${baseUrl}/ref/${referralCode}`;
       }
     }
 
@@ -130,6 +140,8 @@ export async function POST(request: Request) {
       success: true,
       message: `Subscription granted${makeAffiliate && affiliateCreated ? ' and affiliate created' : ''}`,
       userId: targetUser.id,
+      referralCode: referralCode || undefined,
+      referralLink: referralLink || undefined,
     });
   } catch (error: any) {
     console.error('Grant subscription error:', error);

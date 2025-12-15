@@ -11,6 +11,7 @@ export default function AdminSubscriptionsPage() {
   const [makeAffiliate, setMakeAffiliate] = useState(true);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [referralLink, setReferralLink] = useState<string | null>(null);
 
   const handleGrantSubscription = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -18,6 +19,7 @@ export default function AdminSubscriptionsPage() {
 
     setLoading(true);
     setMessage(null);
+    setReferralLink(null);
 
     try {
       const response = await fetch('/api/admin/grant-subscription', {
@@ -41,6 +43,12 @@ export default function AdminSubscriptionsPage() {
         type: 'success',
         text: `Success! Subscription granted${makeAffiliate ? ' and affiliate created' : ''} for ${email}`,
       });
+      
+      // Set referral link if provided
+      if (data.referralLink) {
+        setReferralLink(data.referralLink);
+      }
+      
       setEmail('');
     } catch (error: any) {
       setMessage({
@@ -49,6 +57,26 @@ export default function AdminSubscriptionsPage() {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCopyReferralLink = () => {
+    if (referralLink) {
+      navigator.clipboard.writeText(referralLink);
+      // Show temporary feedback
+      const originalText = message?.text;
+      setMessage({
+        type: 'success',
+        text: 'Referral link copied to clipboard!',
+      });
+      setTimeout(() => {
+        if (originalText) {
+          setMessage({
+            type: 'success',
+            text: originalText,
+          });
+        }
+      }, 2000);
     }
   };
 
@@ -107,6 +135,47 @@ export default function AdminSubscriptionsPage() {
                   }`}
                 >
                   {message.text}
+                </div>
+              )}
+
+              {referralLink && (
+                <div className="p-2 bg-teal-50 dark:bg-teal-900/30 border border-teal-200 dark:border-teal-800 rounded-md">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-semibold text-teal-900 dark:text-teal-200">
+                      Referral Link:
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleCopyReferralLink}
+                      className="px-2 py-0.5 text-xs bg-teal-600 dark:bg-teal-500 text-white rounded hover:bg-teal-700 dark:hover:bg-teal-600 transition-colors font-medium"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={referralLink}
+                      readOnly
+                      className="flex-1 px-1.5 py-1 text-xs border border-teal-300 dark:border-teal-700 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                    />
+                    <svg
+                      className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 flex-shrink-0"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
+                      />
+                    </svg>
+                  </div>
+                  <p className="mt-1 text-xs text-teal-700 dark:text-teal-300">
+                    Share this link to track referrals. Mobile users will be redirected to app stores.
+                  </p>
                 </div>
               )}
 
