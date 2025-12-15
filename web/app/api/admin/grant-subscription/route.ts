@@ -35,14 +35,67 @@ export async function POST(request: Request) {
     }
 
     const adminSupabase = createAdminClient();
+    const normalizedEmail = email.trim().toLowerCase();
 
-    // Find user by email
-    const { data: authUser } = await adminSupabase.auth.admin.listUsers();
-    const targetUser = authUser.users.find((u) => u.email === email);
+    // First, try to find user via profiles table (more reliable, case-insensitive)
+    let targetUser: any = null;
+    let targetUserId: string | null = null;
 
+    const { data: profileByEmail } = await adminSupabase
+      .from('profiles')
+      .select('id, email')
+      .ilike('email', normalizedEmail)
+      .maybeSingle();
+
+    if (profileByEmail) {
+      targetUserId = profileByEmail.id;
+      // Get auth user by ID
+      const { data: authUserById } = await adminSupabase.auth.admin.getUserById(profileByEmail.id);
+      if (authUserById?.user) {
+        targetUser = authUserById.user;
+      }
+    }
+
+    // Fallback: If not found via profiles, search through auth users with pagination
     if (!targetUser) {
+      let allUsers: any[] = [];
+      let page = 1;
+      const perPage = 1000; // Max per page
+      let hasMore = true;
+
+      while (hasMore) {
+        const { data: authUsersData, error: listError } = await adminSupabase.auth.admin.listUsers({
+          page,
+          perPage,
+        });
+
+        if (listError) {
+          console.error('Error listing users:', listError);
+          break;
+        }
+
+        if (authUsersData?.users) {
+          allUsers = allUsers.concat(authUsersData.users);
+          // Check if there are more pages
+          hasMore = authUsersData.users.length === perPage;
+          page++;
+        } else {
+          hasMore = false;
+        }
+      }
+
+      // Case-insensitive email matching
+      targetUser = allUsers.find((u) => u.email?.toLowerCase() === normalizedEmail);
+
+      if (targetUser) {
+        targetUserId = targetUser.id;
+      }
+    }
+
+    if (!targetUser || !targetUserId) {
+      console.error(`User lookup failed for email: ${email} (normalized: ${normalizedEmail})`);
       return NextResponse.json(
-        { error: 'User not found with that email' },
+        { error: `User not found with email: ${email}. Please verify the email address is correct.` },
         { status: 404 }
       );
     }
@@ -51,21 +104,21 @@ export async function POST(request: Request) {
     const { data: existingProfile } = await adminSupabase
       .from('profiles')
       .select('id')
-      .eq('id', targetUser.id)
-      .single();
+      .eq('id', targetUserId)
+      .maybeSingle();
 
     if (!existingProfile) {
       // Create profile if it doesn't exist
       await adminSupabase.from('profiles').insert({
-        id: targetUser.id,
-        email: targetUser.email,
+        id: targetUserId,
+        email: targetUser.email || email,
         name: targetUser.user_metadata?.name || null,
       });
     }
 
     // Grant free subscription (lifetime or long-term)
     const subscriptionData = {
-      user_id: targetUser.id,
+      user_id: targetUserId,
       status: 'active',
       tier: 'pro',
       plan: 'lifetime',
@@ -79,9 +132,9 @@ export async function POST(request: Request) {
     const { data: existingSubscription } = await adminSupabase
       .from('subscriptions')
       .select('id')
-      .eq('user_id', targetUser.id)
+      .eq('user_id', targetUserId)
       .eq('status', 'active')
-      .single();
+      .maybeSingle();
 
     if (existingSubscription) {
       // Update existing subscription
@@ -103,7 +156,7 @@ export async function POST(request: Request) {
       const { data: existingAffiliate } = await adminSupabase
         .from('affiliates')
         .select('id, referral_code')
-        .eq('user_id', targetUser.id)
+        .eq('user_id', targetUserId)
         .maybeSingle();
 
       if (!existingAffiliate) {
@@ -112,7 +165,7 @@ export async function POST(request: Request) {
         referralCode = codeData || Math.random().toString(36).substring(2, 10).toUpperCase();
         
         await adminSupabase.from('affiliates').insert({
-          user_id: targetUser.id,
+          user_id: targetUserId,
           referral_code: referralCode,
           tier: 'base',
           commission_rate: 20.0,
@@ -139,7 +192,8 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       message: `Subscription granted${makeAffiliate && affiliateCreated ? ' and affiliate created' : ''}`,
-      userId: targetUser.id,
+      userId: targetUserId,
+      email: targetUser.email || email,
       referralCode: referralCode || undefined,
       referralLink: referralLink || undefined,
     });
