@@ -26,13 +26,14 @@ import {
 // Stripe Price IDs (from Stripe Dashboard)
 // Trim whitespace and newlines from environment variables
 const PRICING = {
-  monthly: { 
-    priceId: (process.env.NEXT_PUBLIC_PRICE_MONTHLY || 'price_1SUxZzGTPAW6nCkWIUFyB3Mh').trim().replace(/\s+/g, ''), 
-    price: '$11.99' 
+  monthly: {
+    priceId: (process.env.NEXT_PUBLIC_PRICE_MONTHLY || 'price_1SUxZzGTPAW6nCkWIUFyB3Mh').trim().replace(/\s+/g, ''),
+    price: '$9.99'
   },
-  yearly: { 
-    priceId: (process.env.NEXT_PUBLIC_PRICE_YEARLY || 'price_1SUxa0GTPAW6nCkWnhZ7Z8bS').trim().replace(/\s+/g, ''), 
-    price: '$119.99' 
+  yearly: {
+    priceId: (process.env.NEXT_PUBLIC_PRICE_YEARLY || 'price_1SUxa0GTPAW6nCkWnhZ7Z8bS').trim().replace(/\s+/g, ''),
+    price: '$59.99',
+    trial: '7-day free trial'
   },
 };
 
@@ -54,7 +55,7 @@ export default function PricingPage() {
   useEffect(() => {
     // Guard for SSR - only run on client
     if (typeof window === 'undefined') return;
-    
+
     try {
       const urlParams = new URLSearchParams(window.location.search);
       const referralCode = urlParams.get('ref');
@@ -106,11 +107,11 @@ export default function PricingPage() {
       });
 
       const data = await response.json();
-      
+
       if (!response.ok) {
         throw new Error(data.error || `Failed to create checkout session: ${response.status}`);
       }
-      
+
       if (data.url) {
         window.location.href = data.url;
       } else {
@@ -137,7 +138,7 @@ export default function PricingPage() {
         <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-4 sm:mb-5 text-center max-w-2xl mx-auto">
           Start free, upgrade anytime. Cancel anytime with no hidden fees.
         </p>
-        
+
         {/* Monthly/Annual Toggle */}
         <div className="flex justify-center items-center gap-2 sm:gap-1.5 mb-4 sm:mb-5">
           <span className={`text-xs sm:text-sm font-semibold ${billingPeriod === 'monthly' ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}`}>
@@ -145,17 +146,15 @@ export default function PricingPage() {
           </span>
           <button
             onClick={() => setBillingPeriod(billingPeriod === 'monthly' ? 'yearly' : 'monthly')}
-            className={`relative inline-flex h-6 w-11 sm:h-2.5 sm:w-5 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 ${
-              billingPeriod === 'yearly'
+            className={`relative inline-flex h-6 w-11 sm:h-2.5 sm:w-5 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 ${billingPeriod === 'yearly'
                 ? 'bg-teal-600 dark:bg-teal-500'
                 : 'bg-gray-300 dark:bg-gray-600'
-            }`}
+              }`}
             aria-label="Toggle billing period"
           >
             <span
-              className={`inline-block h-4 w-4 sm:h-1.5 sm:w-1.5 transform rounded-full bg-white transition-transform ${
-                billingPeriod === 'yearly' ? 'translate-x-6 sm:translate-x-2.5' : 'translate-x-1 sm:translate-x-0.5'
-              }`}
+              className={`inline-block h-4 w-4 sm:h-1.5 sm:w-1.5 transform rounded-full bg-white transition-transform ${billingPeriod === 'yearly' ? 'translate-x-6 sm:translate-x-2.5' : 'translate-x-1 sm:translate-x-0.5'
+                }`}
             />
           </button>
           <span className={`text-xs sm:text-sm font-semibold ${billingPeriod === 'yearly' ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}`}>
@@ -163,7 +162,7 @@ export default function PricingPage() {
           </span>
           {billingPeriod === 'yearly' && (
             <span className="ml-1 sm:ml-0.5 px-2 py-0.5 sm:px-1.5 sm:py-0.5 bg-gradient-to-r from-green-100 to-emerald-100 dark:from-green-900/40 dark:to-emerald-900/40 text-green-700 dark:text-green-400 text-xs sm:text-sm font-semibold rounded-full shadow-sm">
-              Save 17%
+              Save 50%
             </span>
           )}
         </div>
@@ -194,6 +193,11 @@ export default function PricingPage() {
                   <span className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 ml-1.5 sm:ml-2" itemProp="priceCurrency" content="USD">
                     {billingPeriod === 'yearly' ? '/year' : '/month'}
                   </span>
+                  {billingPeriod === 'yearly' && (
+                    <span className="block text-xs sm:text-sm text-teal-600 dark:text-teal-400 font-medium mt-1">
+                      Includes 7-day free trial
+                    </span>
+                  )}
                 </div>
               </div>
               <motion.button
@@ -235,7 +239,7 @@ export default function PricingPage() {
             },
             {
               question: "Do you offer discounts for annual plans?",
-              answer: "Yes! We offer annual plans that save you 17% compared to monthly billing. When you select the yearly option, you'll see the discounted rate automatically applied. Annual plans are perfect for committed users who want to save money long-term."
+              answer: "Yes! We offer annual plans that save you 50% compared to monthly billing. When you select the yearly option, you'll see the discounted rate automatically applied. Annual plans are perfect for committed users who want to save money long-term."
             },
             {
               question: "What payment methods do you accept?",
@@ -243,7 +247,7 @@ export default function PricingPage() {
             },
             {
               question: "Is there a free trial?",
-              answer: "SmileScore is a subscription-only service with no freemium model. However, you can cancel anytime with no penalties, so you can try the service risk-free. If you're not satisfied, simply cancel before your next billing cycle."
+              answer: "Yes! Our annual plan includes a 7-day free trial. You won't be charged until after the trial period ends, and you can cancel anytime during the trial at no cost. For monthly plans, you can cancel anytime with no penalties if you're not satisfied."
             },
             {
               question: "What features are included?",

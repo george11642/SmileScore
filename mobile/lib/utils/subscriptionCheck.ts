@@ -8,7 +8,7 @@ import { supabase } from '../supabase/client';
 export async function checkSubscription(userId?: string): Promise<boolean> {
   try {
     let targetUserId = userId;
-    
+
     // If no userId provided, try to get from auth
     if (!targetUserId) {
       const { data: { user } } = await supabase.auth.getUser();
@@ -64,16 +64,16 @@ export async function checkSubscriptionAndPrompt(
   action?: () => void | Promise<void>
 ): Promise<boolean> {
   const hasSubscription = await checkSubscription();
-  
+
   if (!hasSubscription) {
     navigation.navigate('Pricing');
     return false;
   }
-  
+
   if (action) {
     await action();
   }
-  
+
   return true;
 }
 

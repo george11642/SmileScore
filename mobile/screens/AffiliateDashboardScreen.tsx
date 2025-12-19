@@ -130,7 +130,7 @@ export default function AffiliateDashboardScreen() {
 
       // Check if subscription exists and hasn't expired
       let hasValidSubscription = !!subscription && subscription.status === 'active';
-      if (hasValidSubscription && subscription.current_period_end) {
+      if (hasValidSubscription && subscription && subscription.current_period_end) {
         const expirationDate = new Date(subscription.current_period_end);
         const now = new Date();
         if (expirationDate <= now) {
@@ -247,8 +247,13 @@ export default function AffiliateDashboardScreen() {
       setMonthlyEarnings(monthly);
 
       // Generate referral URL
-      const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://www.smile-score.com';
-      setReferralUrl(`${appUrl}/?ref=${affiliate.referral_code}`);
+      if (affiliate.referral_code) {
+        const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://smile-score.com';
+        setReferralUrl(`${appUrl}/ref/${affiliate.referral_code}`);
+      } else {
+        console.error('Affiliate referral code is missing');
+        setReferralUrl('');
+      }
     } catch (error) {
       console.error('Error loading affiliate data:', error);
     } finally {
@@ -284,7 +289,7 @@ export default function AffiliateDashboardScreen() {
       // Check if the referral code exists
       const { data: affiliate } = await supabase
         .from('affiliates')
-        .select('user_id')
+        .select('id, user_id')
         .eq('referral_code', enteredReferralCode.trim().toUpperCase())
         .single();
 
@@ -757,7 +762,7 @@ export default function AffiliateDashboardScreen() {
                   <Users size={24} color={theme.colors.primary} />
                   <AnimatedText 
                     value={affiliateData.total_referrals} 
-                    style={[styles.statValue, { color: theme.colors.text }]}
+                    style={{ ...styles.statValue, color: theme.colors.text }}
                   />
                   <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Total Referrals</Text>
                 </View>
@@ -771,7 +776,7 @@ export default function AffiliateDashboardScreen() {
                   <TrendingUp size={24} color={theme.colors.success} />
                   <AnimatedText 
                     value={affiliateData.active_referrals} 
-                    style={[styles.statValue, { color: theme.colors.text }]}
+                    style={{ ...styles.statValue, color: theme.colors.text }}
                   />
                   <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Active Referrals</Text>
                 </View>
@@ -812,7 +817,7 @@ export default function AffiliateDashboardScreen() {
                   <AnimatedText 
                     value={affiliateData.total_earnings} 
                     formatter={(val) => `$${val.toFixed(2)}`}
-                    style={[styles.earningValue, { color: theme.colors.text }]}
+                    style={{ ...styles.earningValue, color: theme.colors.text }}
                   />
                 </View>
               </MotiView>
@@ -829,7 +834,7 @@ export default function AffiliateDashboardScreen() {
                   <AnimatedText 
                     value={affiliateData.paid_earnings} 
                     formatter={(val) => `$${val.toFixed(2)}`}
-                    style={[styles.earningValue, { color: theme.colors.success }]}
+                    style={{ ...styles.earningValue, color: theme.colors.success }}
                   />
                 </View>
               </MotiView>
@@ -846,7 +851,7 @@ export default function AffiliateDashboardScreen() {
                   <AnimatedText 
                     value={affiliateData.pending_earnings} 
                     formatter={(val) => `$${val.toFixed(2)}`}
-                    style={[styles.earningValue, { color: theme.colors.accent }]}
+                    style={{ ...styles.earningValue, color: theme.colors.accent }}
                   />
                 </View>
               </MotiView>
@@ -944,6 +949,7 @@ export default function AffiliateDashboardScreen() {
                     </Text>
                   </PremiumCard>
                   <HapticButton
+                    title=""
                     onPress={() => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                       copyReferralCode();
@@ -972,6 +978,7 @@ export default function AffiliateDashboardScreen() {
                     </Text>
                   </PremiumCard>
                   <HapticButton
+                    title=""
                     onPress={() => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                       copyReferralLink();

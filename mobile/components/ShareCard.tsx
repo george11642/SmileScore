@@ -71,9 +71,14 @@ export function ShareCard({
         .eq('user_id', user.id)
         .single();
 
-      const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://smilescore.app';
-      const code = affiliate?.referral_code || user.id.substring(0, 8);
-      setReferralUrl(`${appUrl}/?ref=${code}`);
+      const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://smile-score.com';
+      const code = affiliate?.referral_code || user.id.substring(0, 8).toUpperCase();
+      if (code) {
+        setReferralUrl(`${appUrl}/ref/${code}`);
+      } else {
+        console.error('Referral code is missing');
+        setReferralUrl('');
+      }
     } catch (error) {
       console.error('Error loading user data:', error);
     }

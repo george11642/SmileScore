@@ -7,15 +7,15 @@ import { headers } from 'next/headers';
 export async function POST(request: Request) {
   try {
     let user = null;
-    
+
     // Check for Bearer token in Authorization header (mobile app)
     const headersList = await headers();
     const authHeader = headersList.get('authorization');
-    
+
     if (authHeader?.startsWith('Bearer ')) {
       // Mobile app authentication via Bearer token
       const token = authHeader.substring(7);
-      
+
       // Create a Supabase client and verify the token
       const supabaseClient = createBrowserClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -28,14 +28,14 @@ export async function POST(request: Request) {
           },
         }
       );
-      
+
       const { data: { user: tokenUser }, error: tokenError } = await supabaseClient.auth.getUser(token);
-      
+
       if (tokenError) {
         console.error('[RevenueCat Sync] Token verification error:', tokenError);
         return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
       }
-      
+
       user = tokenUser;
       console.log('[RevenueCat Sync] Authenticated via Bearer token for user:', user?.id);
     } else {
@@ -104,7 +104,7 @@ export async function POST(request: Request) {
 
     // Use admin client for database operations (bypasses RLS)
     const adminClient = createAdminClient();
-    
+
     // Upsert subscription record (user_id has unique constraint)
     const { error } = await adminClient.from('subscriptions').upsert({
       user_id: user.id,
@@ -135,7 +135,7 @@ export async function POST(request: Request) {
       if (!existingAffiliate) {
         // Generate a unique referral code
         const referralCode = Math.random().toString(36).substring(2, 10).toUpperCase();
-        
+
         await adminClient.from('affiliates').insert({
           user_id: user.id,
           referral_code: referralCode,
@@ -143,7 +143,7 @@ export async function POST(request: Request) {
           commission_rate: 20.0,
           is_active: true,
         });
-        
+
         console.log('[RevenueCat Sync] Created affiliate record for user:', user.id, 'code:', referralCode);
       }
     } catch (affiliateError) {

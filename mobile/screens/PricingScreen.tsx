@@ -36,9 +36,9 @@ export default function PricingScreen({ navigation }: any) {
   const theme = colorScheme === 'dark' ? DarkTheme : LightTheme;
   const isDark = colorScheme === 'dark';
   const { scaling, insets, dimensions } = useResponsive();
-  
+
   const selectionScale = useSharedValue(1);
-  
+
   const handlePeriodChange = (period: 'monthly' | 'yearly') => {
     selectionScale.value = withSpring(1.02, { damping: 10 }, () => {
       selectionScale.value = withSpring(1, { damping: 10 });
@@ -46,7 +46,7 @@ export default function PricingScreen({ navigation }: any) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setBillingPeriod(period);
   };
-  
+
   const selectionAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: selectionScale.value }],
   }));
@@ -65,7 +65,7 @@ export default function PricingScreen({ navigation }: any) {
     const rs = scaling.scale;
     const rvs = scaling.verticalScale;
     const rms = scaling.moderateScale;
-    
+
     return StyleSheet.create({
       container: {
         flex: 1,
@@ -241,7 +241,7 @@ export default function PricingScreen({ navigation }: any) {
         } else {
           await initializeRevenueCat();
         }
-        
+
         const currentOfferings = await getOfferings();
         console.log('RevenueCat offerings loaded:', {
           hasOfferings: !!currentOfferings,
@@ -251,16 +251,16 @@ export default function PricingScreen({ navigation }: any) {
             platform: pkg.product.productType,
           })) || [],
         });
-        
+
         // Check if we're in Preview API mode (Expo Go)
         const isPreviewMode = currentOfferings?.availablePackages?.some(
           pkg => pkg.identifier === 'preview-package-id' || pkg.product.identifier === 'preview-product-id'
         );
-        
+
         if (isPreviewMode) {
           console.warn('⚠️ RevenueCat is in Preview API mode (Expo Go). Real subscriptions require a development build.');
         }
-        
+
         setOfferings(currentOfferings);
         setInitialized(true);
       } catch (error: any) {
@@ -290,25 +290,25 @@ export default function PricingScreen({ navigation }: any) {
   // Android products use Google Play format: smilescore_monthly:basePlanId
   const getPackage = (): PurchasesPackage | null => {
     if (!offerings) return null;
-    
+
     const productId = getProductIdentifier(billingPeriod);
-    
+
     // Try to find by exact product identifier match (iOS format)
     const byProduct = offerings.availablePackages.find(pkg => pkg.product.identifier === productId);
     if (byProduct) return byProduct;
-    
+
     // Try to find by product identifier with :base suffix (Android format)
     const byProductAndroid = offerings.availablePackages.find(
       pkg => pkg.product.identifier === `${productId}:base` || pkg.product.identifier.startsWith(`${productId}:`)
     );
     if (byProductAndroid) return byProductAndroid;
-    
+
     // Try to find by stripping basePlanId from Android products (e.g., "smilescore_monthly:base" -> "smilescore_monthly")
     const byProductStripped = offerings.availablePackages.find(
       pkg => pkg.product.identifier.split(':')[0] === productId
     );
     if (byProductStripped) return byProductStripped;
-    
+
     // Fallback: try package identifier (for backwards compatibility)
     const byPackage = offerings.availablePackages.find(pkg => pkg.identifier === productId);
     return byPackage || null;
@@ -318,23 +318,23 @@ export default function PricingScreen({ navigation }: any) {
   const getPackageForPeriod = (period: 'monthly' | 'yearly'): PurchasesPackage | null => {
     if (!offerings) return null;
     const productId = getProductIdentifier(period);
-    
+
     // Try to find by exact product identifier match (iOS format)
     const byProduct = offerings.availablePackages.find(pkg => pkg.product.identifier === productId);
     if (byProduct) return byProduct;
-    
+
     // Try to find by product identifier with :base suffix (Android format)
     const byProductAndroid = offerings.availablePackages.find(
       pkg => pkg.product.identifier === `${productId}:base` || pkg.product.identifier.startsWith(`${productId}:`)
     );
     if (byProductAndroid) return byProductAndroid;
-    
+
     // Try to find by stripping basePlanId from Android products
     const byProductStripped = offerings.availablePackages.find(
       pkg => pkg.product.identifier.split(':')[0] === productId
     );
     if (byProductStripped) return byProductStripped;
-    
+
     // Fallback: try package identifier (for backwards compatibility)
     const byPackage = offerings.availablePackages.find(pkg => pkg.identifier === productId);
     return byPackage || null;
@@ -347,7 +347,7 @@ export default function PricingScreen({ navigation }: any) {
       return pkg.product.priceString;
     }
     // Fallback prices
-    return period === 'monthly' ? '$11.99' : '$119.99';
+    return period === 'monthly' ? '$9.99' : '$59.99';
   };
 
   // Calculate monthly equivalent for yearly plan
@@ -384,17 +384,17 @@ export default function PricingScreen({ navigation }: any) {
     setLoading('pro');
     try {
       const packageToPurchase = getPackage();
-      
+
       if (!packageToPurchase) {
         // Debug: Log available packages to help diagnose the issue
         const availablePackages = offerings?.availablePackages || [];
         const lookingFor = getProductIdentifier(billingPeriod);
-        
+
         // Check if we're in Preview API mode (Expo Go)
         const isPreviewMode = availablePackages.some(
           pkg => pkg.identifier === 'preview-package-id' || pkg.product.identifier === 'preview-product-id'
         );
-        
+
         if (isPreviewMode) {
           Alert.alert(
             'Development Build Required',
@@ -404,7 +404,7 @@ export default function PricingScreen({ navigation }: any) {
           setLoading(null);
           return;
         }
-        
+
         console.error('=== SUBSCRIPTION PACKAGE ERROR ===');
         console.error('Looking for package identifier:', lookingFor);
         console.error('Available packages:', availablePackages.map(pkg => ({
@@ -422,17 +422,17 @@ export default function PricingScreen({ navigation }: any) {
       // 1. Navigation params (if passed directly)
       // 2. Stored referral code from deep link (affiliate links)
       const navReferralCode = navigation.getState()?.routes?.find((r: any) => r.params?.referralCode)?.params?.referralCode;
-      
+
       // Import and check stored referral code
       const { getStoredReferralCode, clearReferralCode } = await import('../lib/utils/referral-storage');
       const storedReferralCode = await getStoredReferralCode();
-      
+
       // Use navigation param if available, otherwise use stored code
       const referralCode = navReferralCode || storedReferralCode;
 
       // Purchase the package
       const customerInfo = await purchasePackage(packageToPurchase, referralCode);
-      
+
       // Clear stored referral code after successful purchase (attribution is complete)
       if (storedReferralCode) {
         await clearReferralCode();
@@ -460,7 +460,7 @@ export default function PricingScreen({ navigation }: any) {
       );
     } catch (error: any) {
       let errorMessage = 'Failed to complete purchase. Please try again.';
-      
+
       if (error.message === 'Purchase was cancelled') {
         // User cancelled - don't show error
         setLoading(null);
@@ -468,7 +468,7 @@ export default function PricingScreen({ navigation }: any) {
       } else if (error.message) {
         errorMessage = error.message;
       }
-      
+
       Alert.alert('Error', errorMessage);
     } finally {
       setLoading(null);
@@ -476,7 +476,7 @@ export default function PricingScreen({ navigation }: any) {
   };
 
   return (
-    <ScrollView 
+    <ScrollView
       style={[styles.container, { backgroundColor: theme.colors.background }]}
       contentContainerStyle={{ paddingBottom: insets.bottom + scaling.verticalScale(24) }}
       showsVerticalScrollIndicator={false}
@@ -567,9 +567,12 @@ export default function PricingScreen({ navigation }: any) {
                   <Text style={[styles.pricingOptionSubPrice, { color: billingPeriod === 'yearly' ? '#fff' : theme.colors.text, marginTop: 4 }]}>
                     Just {getMonthlyEquivalent()}/month
                   </Text>
+                  <Text style={[styles.pricingOptionSubPrice, { color: billingPeriod === 'yearly' ? '#fff' : theme.colors.text, marginTop: 4, fontWeight: '600' }]}>
+                    Includes 7-day free trial
+                  </Text>
                 </View>
                 <View style={[styles.savingsBadge, { backgroundColor: billingPeriod === 'yearly' ? 'rgba(255,255,255,0.3)' : theme.colors.primary }]}>
-                  <Text style={styles.savingsText}>SAVE 19%</Text>
+                  <Text style={styles.savingsText}>SAVE 50%</Text>
                 </View>
               </View>
             </PremiumCard>
@@ -605,14 +608,14 @@ export default function PricingScreen({ navigation }: any) {
 
         {/* Required Subscription Information - Apple Guideline 3.1.2 */}
         <View style={{ marginBottom: scaling.verticalScale(16), paddingHorizontal: scaling.scale(20) }}>
-          <Text style={[styles.pricingOptionSubPrice, { 
-            color: theme.colors.textSecondary, 
+          <Text style={[styles.pricingOptionSubPrice, {
+            color: theme.colors.textSecondary,
             textAlign: 'center',
             fontSize: scaling.moderateScale(12),
             lineHeight: scaling.moderateScale(18),
           }]}>
             By continuing, you agree to our{' '}
-            <Text 
+            <Text
               style={{ textDecorationLine: 'underline', color: theme.colors.primary }}
               onPress={async () => {
                 const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://www.smile-score.com';
@@ -633,7 +636,7 @@ export default function PricingScreen({ navigation }: any) {
               Terms of Use (EULA)
             </Text>
             {' '}and{' '}
-            <Text 
+            <Text
               style={{ textDecorationLine: 'underline', color: theme.colors.primary }}
               onPress={async () => {
                 const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://www.smile-score.com';
@@ -677,7 +680,7 @@ export default function PricingScreen({ navigation }: any) {
 
         {/* Footer Links */}
         <View style={styles.footerLinks}>
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={async () => {
               const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://www.smile-score.com';
               const privacyUrl = `${appUrl}/privacy`;
@@ -697,7 +700,7 @@ export default function PricingScreen({ navigation }: any) {
             <Text style={[styles.footerLink, { color: theme.colors.textSecondary }]}>Privacy policy</Text>
           </TouchableOpacity>
           <Text style={[styles.footerSeparator, { color: theme.colors.textSecondary }]}> • </Text>
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={async () => {
               const appUrl = process.env.EXPO_PUBLIC_APP_URL || 'https://www.smile-score.com';
               const termsUrl = `${appUrl}/terms`;
