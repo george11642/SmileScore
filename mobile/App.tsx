@@ -17,6 +17,7 @@ import {
 import LoginScreen from './screens/LoginScreen';
 import SignupScreen from './screens/SignupScreen';
 import OnboardingScreen from './screens/OnboardingScreen';
+import OnboardingFlow from './screens/onboarding/OnboardingFlow';
 import AffiliateLoginScreen from './screens/AffiliateLoginScreen';
 import FirstAnalysisGuideScreen from './screens/FirstAnalysisGuideScreen';
 import FirstAnalysisCelebrationScreen from './screens/FirstAnalysisCelebrationScreen';
@@ -43,6 +44,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { LightTheme, DarkTheme } from './lib/theme';
 import { initializePushNotifications } from './lib/notifications/pushToken';
 import { scheduleTaskNotifications } from './lib/notifications/scheduleNotifications';
+import { useOnboardingProgress } from './lib/hooks/useOnboardingProgress';
 import { 
   setupNotificationListeners, 
   cleanupNotificationListeners, 
@@ -235,15 +237,18 @@ function MainStack() {
 }
 
 function RootNavigator() {
-  const { user, loading } = useAuth();
+  const { user, loading, isAnonymous } = useAuth();
   const colorScheme = useColorScheme();
   const [onboardingCompleted, setOnboardingCompleted] = useState<boolean | null>(null);
   const [firstAnalysisCompleted, setFirstAnalysisCompleted] = useState<boolean | null>(null);
   const [checkingOnboarding, setCheckingOnboarding] = useState(true);
   const [checkingFirstAnalysis, setCheckingFirstAnalysis] = useState(true);
-  
+
   // Track if Realtime has successfully set values (to prevent polling from overriding)
   const realtimeValuesSet = useRef({ onboarding: false, firstAnalysis: false });
+
+  // Check local onboarding progress for anonymous users
+  const { isComplete: localOnboardingComplete, loading: localProgressLoading } = useOnboardingProgress();
 
   // Check onboarding status when user is available
   const checkOnboarding = useCallback(async () => {
@@ -627,11 +632,12 @@ function RootNavigator() {
     }
   }, []);
 
-  if (loading || checkingOnboarding || checkingFirstAnalysis) {
-    console.log('⏳ [RootNavigator] Render: Showing loading screen', { 
-      loading, 
-      checkingOnboarding, 
-      checkingFirstAnalysis 
+  if (loading || checkingOnboarding || checkingFirstAnalysis || localProgressLoading) {
+    console.log('⏳ [RootNavigator] Render: Showing loading screen', {
+      loading,
+      checkingOnboarding,
+      checkingFirstAnalysis,
+      localProgressLoading,
     });
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colorScheme === 'dark' ? '#000' : '#fff' }]}>
@@ -640,55 +646,108 @@ function RootNavigator() {
     );
   }
 
-  // Log final navigation decision
-  const navigationDecision = !user 
-    ? 'AuthStack (No user)'
-    : !onboardingCompleted 
-    ? 'OnboardingScreen'
-    : !firstAnalysisCompleted 
-    ? 'FirstAnalysisGuide'
-    : 'MainStack';
-  
+  // Navigation decision tree:
+  // 1. No user AND local onboarding incomplete -> OnboardingFlow (will create anonymous)
+  // 2. Anonymous user AND local onboarding incomplete -> OnboardingFlow (continue)
+  // 3. Anonymous user AND local onboarding complete -> MainStack (anonymous usage)
+  // 4. Permanent user AND server onboarding incomplete -> Original OnboardingScreen
+  // 5. Permanent user AND server onboarding complete -> MainStack (or FirstAnalysisGuide)
+
+  // Determine navigation path
+  let navigationPath: 'auth' | 'new_onboarding' | 'old_onboarding' | 'first_analysis' | 'main';
+
+  if (!user) {
+    // No user at all -> Check if local onboarding was completed (resume anonymous session)
+    // or start fresh onboarding
+    if (localOnboardingComplete) {
+      // User completed anonymous onboarding but session expired - go to auth
+      navigationPath = 'auth';
+    } else {
+      // Brand new user - start anonymous onboarding
+      navigationPath = 'new_onboarding';
+    }
+  } else if (isAnonymous) {
+    // Anonymous user exists
+    if (localOnboardingComplete) {
+      // Anonymous user finished onboarding - allow main app usage
+      navigationPath = 'main';
+    } else {
+      // Anonymous user mid-onboarding - continue flow
+      navigationPath = 'new_onboarding';
+    }
+  } else {
+    // Permanent user - use server-side onboarding status
+    if (!onboardingCompleted) {
+      navigationPath = 'old_onboarding';
+    } else if (!firstAnalysisCompleted) {
+      navigationPath = 'first_analysis';
+    } else {
+      navigationPath = 'main';
+    }
+  }
+
   console.log('🎯 [RootNavigator] Render: Navigation decision:', {
     user: !!user,
+    isAnonymous,
     onboardingCompleted,
     firstAnalysisCompleted,
-    showing: navigationDecision,
+    localOnboardingComplete,
+    navigationPath,
   });
 
   return (
-    <NavigationContainer 
+    <NavigationContainer
       ref={navigationRef}
       theme={colorScheme === 'dark' ? NavDarkTheme : NavDefaultTheme}
       onReady={onNavigationReady}
     >
-      {user ? (
-        onboardingCompleted ? (
-          firstAnalysisCompleted ? (
-            <MainStack />
-          ) : (
-            <Stack.Navigator screenOptions={{ headerShown: false }}>
-              <Stack.Screen name="FirstAnalysisGuide" component={FirstAnalysisGuideScreen} />
-              <Stack.Screen
-                name="Camera"
-                component={CameraScreen}
-                options={{ title: 'Take Photo', presentation: 'modal', headerShown: false }}
+      {navigationPath === 'auth' && <AuthStack />}
+
+      {navigationPath === 'new_onboarding' && (
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="OnboardingFlow">
+            {(props) => (
+              <OnboardingFlow
+                {...props}
+                initialUser={user}
+                onComplete={() => {
+                  // After onboarding complete, just navigate to main
+                  // The local progress state will handle the routing
+                }}
               />
-              <Stack.Screen
-                name="FirstAnalysisCelebration"
-                component={FirstAnalysisCelebrationScreen}
-                options={{ title: 'Congratulations!', headerShown: false }}
-              />
-            </Stack.Navigator>
-          )
-        ) : (
-          <Stack.Navigator screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="Onboarding" component={OnboardingScreen} />
-          </Stack.Navigator>
-        )
-      ) : (
-        <AuthStack />
+            )}
+          </Stack.Screen>
+          <Stack.Screen
+            name="Camera"
+            component={CameraScreen}
+            options={{ title: 'Take Photo', presentation: 'modal', headerShown: false }}
+          />
+        </Stack.Navigator>
       )}
+
+      {navigationPath === 'old_onboarding' && (
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+        </Stack.Navigator>
+      )}
+
+      {navigationPath === 'first_analysis' && (
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="FirstAnalysisGuide" component={FirstAnalysisGuideScreen} />
+          <Stack.Screen
+            name="Camera"
+            component={CameraScreen}
+            options={{ title: 'Take Photo', presentation: 'modal', headerShown: false }}
+          />
+          <Stack.Screen
+            name="FirstAnalysisCelebration"
+            component={FirstAnalysisCelebrationScreen}
+            options={{ title: 'Congratulations!', headerShown: false }}
+          />
+        </Stack.Navigator>
+      )}
+
+      {navigationPath === 'main' && <MainStack />}
     </NavigationContainer>
   );
 }
