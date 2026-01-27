@@ -13,7 +13,7 @@ Transform SmileScore from a signup-first app into a value-first experience where
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Backend Migration Foundation** - Establish RLS-secured database and edge function patterns
-- [ ] **Phase 2: Core API Migration** - Migrate analysis processing to edge functions with async execution
+- [x] **Phase 2: Core API Migration** - Migrate analysis processing to edge functions with async execution
 - [ ] **Phase 3: Webhook Migration** - Move Stripe and RevenueCat webhooks to edge functions
 - [ ] **Phase 4: Push Notification Infrastructure** - Fix broken notifications and build delivery system
 - [ ] **Phase 5: Onboarding & Anonymous Flow** - Value-first onboarding with guest mode and delayed paywall
@@ -52,9 +52,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 02-01-PLAN.md — Add database columns for multi-photo and error tracking
-- [ ] 02-02-PLAN.md — Create analysis-create edge function with async OpenAI processing
-- [ ] 02-03-PLAN.md — Update mobile app to use edge function
+- [x] 02-01-PLAN.md — Add database columns for multi-photo and error tracking
+- [x] 02-02-PLAN.md — Create analysis-create edge function with async OpenAI processing
+- [x] 02-03-PLAN.md — Update mobile app to use edge function
 
 ### Phase 3: Webhook Migration
 **Goal**: Subscription payments sync to database through edge function webhooks
@@ -144,7 +144,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Backend Migration Foundation | 3/3 | ✓ Complete | 2026-01-27 |
-| 2. Core API Migration | 0/3 | Not started | - |
+| 2. Core API Migration | 3/3 | ✓ Complete (gap logged) | 2026-01-27 |
 | 3. Webhook Migration | 0/? | Not started | - |
 | 4. Push Notification Infrastructure | 0/? | Not started | - |
 | 5. Onboarding & Anonymous Flow | 0/? | Not started | - |
@@ -153,4 +153,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 ---
 *Roadmap created: 2026-01-26*
-*Last updated: 2026-01-27 after Phase 1 execution*
+*Last updated: 2026-01-27 after Phase 2 execution (gap for webhook trigger logged to DEFERRED.md)*

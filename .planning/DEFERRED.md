@@ -1,0 +1,72 @@
+# Deferred Human Involvement Items
+
+Items logged by Ralph-GSD that need human review after milestone completion.
+
+---
+
+## Phase 1 Execution (2026-01-27)
+
+### RLS Test Suite Execution
+
+**Type:** Human Verification Required
+**Status:** Pending
+
+**Action Required:**
+Run RLS test suite to confirm all 12 pgTAP tests pass:
+```bash
+cd /home/george/projects/active/SmileScore
+supabase db test
+```
+
+**Expected:** All 12 pgTAP tests pass without errors
+
+**Why deferred:** Test execution requires database runtime environment. The test file is structurally sound (correct pgTAP syntax, 12 assertions match plan(12), proper ROLLBACK cleanup), but automated verification cannot execute it programmatically.
+
+**Verification report:** `.planning/phases/01-backend-migration-foundation/01-backend-migration-foundation-VERIFICATION.md`
+
+---
+
+## Phase 2 Execution (2026-01-27)
+
+### Verification Gap: Database Webhook for Analysis Completion
+
+**Type:** Gap Identified
+**Status:** Logged for /gsd:plan-phase --gaps
+
+**What's Missing:**
+Success criterion #5 states "Analysis completion triggers database webhook for notifications" but this is not implemented:
+- No PostgreSQL trigger on `analyses` table for `status='completed'` events
+- No edge function webhook endpoint that gets called on completion
+- No `pg_notify` mechanism to signal notification delivery
+
+**Current Behavior:**
+- Analysis completes via EdgeRuntime.waitUntil (works)
+- Database updates to status='completed' (works)
+- Client polls every 1.5 seconds to check completion (works as fallback)
+- No push notification sent when analysis finishes (gap)
+
+**Decision:**
+AUTO-DECIDED: Log and continue because:
+1. All 3 implementation plans completed with verified artifacts
+2. Core functionality (edge function + async OpenAI) works correctly
+3. Polling fallback exists and works for MVP
+4. Webhook trigger is input for Phase 4 (Push Notification Infrastructure)
+5. Gap appears to be scope clarification issue in original success criteria
+
+**Next Step:**
+Either run `/gsd:plan-phase 2 --gaps` to add webhook trigger, or update success criteria to defer to Phase 4.
+
+**Verification report:** `.planning/phases/02-core-api-migration/02-VERIFICATION.md`
+
+### Human Verification Items (from 02-VERIFICATION.md)
+
+1. **End-to-End Analysis Flow** - Test photo upload -> edge function -> OpenAI -> completion on real device
+2. **Storage Bucket Configuration** - Verify 'user-photos' bucket exists in Supabase Dashboard
+3. **OpenAI API Integration** - Deploy edge function with OPENAI_API_KEY and test processing
+
+---
+
+*Last updated: 2026-01-27 during /gsd:execute-phase 2*
+- [ ] Manual action: Manual action (phase 2, iteration 1)
+- [ ] Manual action: Manual action (phase 2, iteration 1)
+- [ ] Manual action: Manual action (phase 2, iteration 1)
