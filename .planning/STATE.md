@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-01-26)
 ## Current Position
 
 Phase: 5 of 7 (Onboarding & Anonymous Flow) - IN PROGRESS
-Plan: 3 of 6 in current phase (05-01, 05-02, 05-03 complete)
-Status: Anonymous auth, story screens, and personalization quiz complete
-Last activity: 2026-01-27 — Completed 05-03-PLAN.md (personalization quiz & permission primer)
+Plan: 4 of 6 in current phase (05-01, 05-02, 05-03, 05-04 complete)
+Status: Anonymous auth, story screens, personalization quiz, and teaser/paywall complete
+Last activity: 2026-01-27 — Completed 05-04-PLAN.md (teaser & paywall screens)
 
-Progress: [████████████████████████████████████░] 82% (14 of 17 plans complete)
+Progress: [█████████████████████████████████████░] 88% (15 of 17 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 14
-- Average duration: 2.1 minutes
-- Total execution time: 0.54 hours
+- Total plans completed: 15
+- Average duration: 2.3 minutes
+- Total execution time: 0.62 hours
 
 **By Phase:**
 
@@ -31,11 +31,11 @@ Progress: [███████████████████████
 | 02 - Core API Migration | 3 | 6.1 min | 2.0 min |
 | 03 - Webhook Migration | 2 | 4.4 min | 2.2 min |
 | 04 - Push Notification Infrastructure | 3 | 6.0 min | 2.0 min |
-| 05 - Onboarding & Anonymous Flow | 3 | 11.8 min | 3.9 min |
+| 05 - Onboarding & Anonymous Flow | 4 | 16.7 min | 4.2 min |
 
 **Recent Trend:**
-- Last 5 plans: 04-02 (1.0m), 04-03 (deferred), 05-02 (3.6m), 05-01 (4.2m), 05-03 (4.0m)
-- Trend: Phase 5 in progress, anonymous auth, story screens, and personalization quiz complete
+- Last 5 plans: 04-03 (deferred), 05-02 (3.6m), 05-01 (4.2m), 05-03 (4.0m), 05-04 (4.9m)
+- Trend: Phase 5 in progress, anonymous auth, story screens, personalization quiz, and teaser/paywall complete
 
 *Updated after each plan completion*
 
@@ -82,6 +82,10 @@ Recent decisions affecting current work:
 | quiz-auto-advance-single | Single-select quiz questions auto-advance after 300ms delay for visual feedback | 05-03 | Implemented |
 | local-asyncstorage-state | Use AsyncStorage for local onboarding state, separate from Supabase profile | 05-03 | Implemented |
 | permission-primer-modal | Show value-first permission primer before system notification prompt | 05-03 | Implemented |
+| teaser-partial-reveal | Show score + 2 insights in teaser to create desire without full value reveal | 05-04 | Implemented |
+| blur-locked-content | Blur locked categories instead of hiding for intrigue | 05-04 | Implemented |
+| context-aware-paywall | PaywallScreen context prop determines copy based on entry point (teaser vs feature) | 05-04 | Implemented |
+| anonymous-user-purchases | Anonymous users can purchase via RevenueCat without account creation | 05-04 | Implemented |
 
 **From PROJECT.md:**
 - Value-first onboarding: Users drop off at early signup, need to be hooked first (Status: Pending)
@@ -102,9 +106,9 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-01-27
-Stopped at: Completed 05-03-PLAN.md (personalization quiz & permission primer)
+Stopped at: Completed 05-04-PLAN.md (teaser & paywall screens)
 Resume file: None
-Next action: Continue Phase 5 plan execution (05-04 teaser results or next in sequence)
+Next action: Continue Phase 5 plan execution (05-05 account creation prompt or 05-06 first-time flow integration)
 
 ## Phase Completion Notes
 
@@ -164,7 +168,13 @@ Next action: Continue Phase 5 plan execution (05-04 teaser results or next in se
   - QuizOption component with gesture feedback and reanimated scale animations
   - PersonalizationQuiz screen with 3 questions (single/multi select)
   - PermissionPrimer modal explaining notification value before system prompt
+- Plan 05-04: Teaser & paywall screens complete
+  - Commits: 7c78e76f, 64408489, 730b9687
+  - Teaser data utilities for extracting partial analysis insights
+  - TeaserResults screen with score reveal, 2 insights, blurred locked categories
+  - PaywallScreen with context-aware copy and RevenueCat purchase flow
+  - Anonymous users can purchase without account creation
 
 ---
 *State initialized: 2026-01-26*
-*Last updated: 2026-01-27 after Phase 5 Plan 03 execution complete*
+*Last updated: 2026-01-27 after Phase 5 Plan 04 execution complete*
