@@ -15,12 +15,46 @@ Notifications.setNotificationHandler({
 });
 
 // Re-export notification handler utilities for convenience
-export { 
-  setupNotificationListeners, 
+export {
+  setupNotificationListeners,
   cleanupNotificationListeners,
   setNotificationNavigationRef,
-  handleInitialNotification 
+  handleInitialNotification
 } from './notificationHandler';
+
+// Push token refresh listener subscription
+let pushTokenSubscription: Notifications.Subscription | null = null;
+
+/**
+ * Setup push token refresh listener
+ * Automatically updates database when token changes (rotation, reinstall, app update)
+ */
+export function setupPushTokenRefreshListener(userId: string) {
+  // Clean up existing listener
+  if (pushTokenSubscription) {
+    pushTokenSubscription.remove();
+  }
+
+  // Listen for token changes (rotation, reinstall, app update)
+  pushTokenSubscription = Notifications.addPushTokenListener(async (tokenData) => {
+    console.log('[PushToken] Token changed, updating database:', tokenData.data.substring(0, 20) + '...');
+    await savePushTokenToProfile(tokenData.data, userId);
+  });
+
+  console.log('[PushToken] Push token refresh listener registered');
+}
+
+/**
+ * Cleanup push token refresh listener
+ * Call this when user logs out or app unmounts
+ */
+export function cleanupPushTokenRefreshListener() {
+  if (pushTokenSubscription) {
+    pushTokenSubscription.remove();
+    pushTokenSubscription = null;
+    console.log('[PushToken] Push token refresh listener removed');
+  }
+}
 
 /**
  * Register for push notifications and get the Expo push token
@@ -100,8 +134,11 @@ export async function savePushTokenToProfile(token: string, userId: string): Pro
  * Call this when the app starts or when user logs in
  */
 export async function initializePushNotifications(userId: string): Promise<string | null> {
+  // Setup token refresh listener first (before getting initial token)
+  setupPushTokenRefreshListener(userId);
+
   const token = await registerForPushNotificationsAsync();
-  
+
   if (token) {
     await savePushTokenToProfile(token, userId);
     return token;
