@@ -68,8 +68,8 @@ export function getNotificationContent(
       };
     case 'streak_reminder':
       return {
-        title: 'Keep your streak alive!',
-        body: 'Don\'t break your streak - complete today\'s routine',
+        title: 'Your streak is at risk!',
+        body: 'Complete a smile check today to keep your streak going',
       };
     case 'analysis_reminder':
       return {
@@ -78,13 +78,13 @@ export function getNotificationContent(
       };
     case 'motivational':
       return {
-        title: 'You\'re making progress!',
-        body: 'Keep up the great work on your oral health journey',
+        title: 'We miss your smile!',
+        body: 'Come back and see how your oral health is progressing',
       };
     case 'milestone':
       return {
-        title: 'Achievement unlocked!',
-        body: 'You\'ve reached a new milestone',
+        title: 'Milestone reached!',
+        body: taskName || 'You\'ve hit a new streak milestone! Keep it up!',
       };
     default:
       return {
