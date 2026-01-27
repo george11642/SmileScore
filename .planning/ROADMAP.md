@@ -102,10 +102,15 @@ Plans:
   6. Account creation is prompted after value shown but not forced
   7. Permission primer explains notification value before system prompt appears
   8. User can skip any onboarding screen with visible progress indicator
-**Plans**: TBD
+**Plans**: 6 plans
 
 Plans:
-- [ ] TBD during plan-phase
+- [ ] 05-01-PLAN.md — Install Lottie, implement anonymous auth, create RLS policies
+- [ ] 05-02-PLAN.md — Create story screens with Lottie animations
+- [ ] 05-03-PLAN.md — Build interactive quiz and permission primer
+- [ ] 05-04-PLAN.md — Create teaser results and paywall screens
+- [ ] 05-05-PLAN.md — Implement anonymous-to-permanent user conversion
+- [ ] 05-06-PLAN.md — Wire complete onboarding flow and update navigation
 
 ### Phase 6: Analysis UI & Smart Notifications
 **Goal**: Users see detailed oral hygiene breakdown and receive behavior-triggered notifications
@@ -150,10 +155,10 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 2. Core API Migration | 3/3 | ✓ Complete (gap logged) | 2026-01-27 |
 | 3. Webhook Migration | 2/2 | ✓ Complete (deployment deferred) | 2026-01-27 |
 | 4. Push Notification Infrastructure | 2/3 | ✓ Code complete (deployment deferred) | 2026-01-27 |
-| 5. Onboarding & Anonymous Flow | 0/? | Not started | - |
+| 5. Onboarding & Anonymous Flow | 0/6 | Planned | - |
 | 6. Analysis UI & Smart Notifications | 0/? | Not started | - |
 | 7. Vercel Decommission | 0/? | Not started | - |
 
 ---
 *Roadmap created: 2026-01-26*
-*Last updated: 2026-01-27 after Phase 4 execution complete (code ready, deployment deferred)*
+*Last updated: 2026-01-27 after Phase 5 planning complete (6 plans in 4 waves)*
