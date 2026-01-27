@@ -9,7 +9,7 @@ import { handleError } from '../../utils/errorHandler';
 import { SwitchCamera, Zap, Circle, X, Check } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../../lib/theme';
-import { getApiUrl } from '../../lib/utils/apiUrl';
+import { invokeFunction } from '../../lib/supabase/functions';
 
 const { width, height } = Dimensions.get('window');
 
@@ -462,154 +462,53 @@ export default function CameraScreen({ navigation, route }: any) {
       const uploadTime = Date.now() - startTime;
       console.log(`✅ [CameraScreen] Uploaded ${uploadedPhotos.length} photos to storage in ${uploadTime}ms`);
 
-      // Call analysis API with storage paths
-      const apiUrl = getApiUrl().replace(/\/$/, ''); // Remove trailing slash if present
-      const analysisEndpoint = `${apiUrl}/api/analyses/create`;
-      console.log('Calling analysis API at:', analysisEndpoint);
-      console.log('Request started at:', new Date().toISOString());
-
-      // Create a timeout promise (60 seconds for OpenAI processing)
-      const timeoutPromise = new Promise<Response>((_, reject) => {
-        setTimeout(() => {
-          reject(new Error('Analysis request timed out after 60 seconds. Please try again.'));
-        }, 60000); // 60 second timeout
-      });
-
-      // Create the fetch promise
-      const headers = {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${session.access_token}`,
-      };
-      console.log('📤 [CameraScreen] Sending request with headers:', {
-        'Content-Type': headers['Content-Type'],
-        'Authorization': `Bearer ${session.access_token.substring(0, 20)}...`,
-        'Token length': session.access_token.length,
-      });
-      
+      // Call Supabase edge function for analysis creation
+      console.log('📤 [CameraScreen] Calling analysis-create edge function...');
       console.log('📤 [CameraScreen] Request body:', {
         photoCount: uploadedPhotos.length,
         photos: uploadedPhotos.map(p => ({ path: p.storage_path, angle: p.angle })),
-        bodySize: JSON.stringify({ photos_data: uploadedPhotos }).length,
       });
 
-      // Create AbortController for timeout handling (AbortSignal.timeout not available in React Native)
-      const abortController = new AbortController();
-      const timeoutId = setTimeout(() => {
-        abortController.abort();
-      }, 65000); // 65 seconds (slightly longer than our timeout promise)
+      const analysisData = await invokeFunction<{
+        id: string;
+        score: number;
+        status: string;
+      }>('analysis-create', {
+        photos_data: uploadedPhotos.map(p => ({
+          storage_path: p.storage_path,
+          angle: p.angle,
+        })),
+      });
 
-      const fetchPromise = fetch(analysisEndpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          photos_data: uploadedPhotos, // Now sending storage paths instead of base64
-        }),
-        signal: abortController.signal,
-      })
-        .finally(() => {
-          // Clear timeout if request completes before timeout
-          clearTimeout(timeoutId);
-        })
-        .catch((fetchError: any) => {
-          // Log fetch errors separately
-          console.error('❌ [CameraScreen] Fetch error:', {
-            name: fetchError.name,
-            message: fetchError.message,
-            cause: fetchError.cause,
-            aborted: fetchError.name === 'AbortError',
-          });
-          throw fetchError;
+      console.log('✅ [CameraScreen] Analysis created successfully:', analysisData);
+
+      // Navigate to appropriate screen based on first-time flag
+      if (isFirstTime) {
+        console.log('🎉 [CameraScreen] Navigating to FirstAnalysisCelebration with:', {
+          analysisId: analysisData.id,
+          score: analysisData.score,
         });
 
-      // Race between fetch and timeout
-      const analysisResponse = await Promise.race([fetchPromise, timeoutPromise]);
-      console.log('✅ [CameraScreen] Analysis API response received at:', new Date().toISOString());
-      console.log('📊 [CameraScreen] Analysis API response status:', analysisResponse.status);
-      console.log('📊 [CameraScreen] Analysis API response headers:', Object.fromEntries(analysisResponse.headers.entries()));
-
-      console.log('Analysis API response status:', analysisResponse.status);
-
-      // Check content type before parsing
-      const contentType = analysisResponse.headers.get('content-type') || '';
-      const isJson = contentType.includes('application/json');
-      
-      console.log('Response content-type:', contentType, 'isJson:', isJson);
-
-      // Handle non-JSON responses (HTML error pages, etc.)
-      if (!isJson) {
-        const textResponse = await analysisResponse.text();
-        console.error('Received non-JSON response:', textResponse.substring(0, 500));
-        
-        let errorMessage = 'Invalid response from server';
-        
-        if (textResponse.trim().startsWith('<!DOCTYPE') || textResponse.trim().startsWith('<html')) {
-          // HTML response - likely endpoint doesn't exist or server error
-          if (analysisResponse.status === 404 || analysisResponse.status === 200) {
-            errorMessage = 'Analysis endpoint not found. The API route /api/analyses/create may not exist. Please check your backend configuration.';
-          } else if (analysisResponse.status === 401 || analysisResponse.status === 403) {
-            errorMessage = 'Authentication failed. Please log in again.';
-          } else {
-            errorMessage = `Server returned HTML instead of JSON (status ${analysisResponse.status}). Please check your API endpoint.`;
-          }
-        } else {
-          errorMessage = `Unexpected response format (status ${analysisResponse.status}). Expected JSON but received: ${contentType}`;
-        }
-        
-        throw new Error(errorMessage);
-      }
-
-      // Handle error responses with JSON
-      if (!analysisResponse.ok) {
-        let errorMessage = `Analysis failed with status ${analysisResponse.status}`;
-        
+        // Use replace to ensure navigation happens even if stack changes
         try {
-          const errorData = await analysisResponse.json();
-          errorMessage = errorData.error || errorData.message || errorMessage;
-          console.error('Analysis API error:', errorData);
-        } catch (jsonError) {
-          console.error('Failed to parse error JSON:', jsonError);
-          errorMessage = `Server error (${analysisResponse.status}). Please try again.`;
+          navigation.replace('FirstAnalysisCelebration', {
+            analysisId: analysisData.id,
+            score: analysisData.score,
+          });
+          console.log('✅ [CameraScreen] Navigation to FirstAnalysisCelebration completed');
+        } catch (navError) {
+          console.error('❌ [CameraScreen] Navigation error:', navError);
+          // Fallback: try navigate instead
+          navigation.navigate('FirstAnalysisCelebration', {
+            analysisId: analysisData.id,
+            score: analysisData.score,
+          });
         }
-        
-        throw new Error(errorMessage);
-      }
 
-      // Parse successful JSON response
-      try {
-        const analysisData = await analysisResponse.json();
-        console.log('Analysis completed successfully:', analysisData);
-        
-        // Navigate FIRST before updating database to prevent navigator stack changes
-        if (isFirstTime) {
-          console.log('🎉 [CameraScreen] Navigating to FirstAnalysisCelebration with:', {
-            analysisId: analysisData.id,
-            score: analysisData.score,
-          });
-          
-          // Use replace to ensure navigation happens even if stack changes
-          try {
-            navigation.replace('FirstAnalysisCelebration', { 
-              analysisId: analysisData.id,
-              score: analysisData.score,
-            });
-            console.log('✅ [CameraScreen] Navigation to FirstAnalysisCelebration completed');
-          } catch (navError) {
-            console.error('❌ [CameraScreen] Navigation error:', navError);
-            // Fallback: try navigate instead
-          navigation.navigate('FirstAnalysisCelebration', { 
-            analysisId: analysisData.id,
-            score: analysisData.score,
-          });
-          }
-          
-          // Note: Database update happens in FirstAnalysisCelebration screen after it mounts
-          // This ensures navigation completes before RootNavigator switches stacks
-        } else {
-          navigation.navigate('AnalysisDetail', { id: analysisData.id });
-        }
-      } catch (jsonError) {
-        console.error('Failed to parse success JSON:', jsonError);
-        throw new Error('Failed to parse server response. Please try again.');
+        // Note: Database update happens in FirstAnalysisCelebration screen after it mounts
+        // This ensures navigation completes before RootNavigator switches stacks
+      } else {
+        navigation.navigate('AnalysisDetail', { id: analysisData.id });
       }
     } catch (error: any) {
       console.error('Detailed uploadAndAnalyze error:', error);
