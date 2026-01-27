@@ -87,38 +87,38 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| ONBD-01 | TBD | Pending |
-| ONBD-02 | TBD | Pending |
-| ONBD-03 | TBD | Pending |
-| ONBD-04 | TBD | Pending |
-| ONBD-05 | TBD | Pending |
-| ONBD-06 | TBD | Pending |
-| ACCT-01 | TBD | Pending |
-| ACCT-02 | TBD | Pending |
-| ACCT-03 | TBD | Pending |
-| ACCT-04 | TBD | Pending |
-| ACCT-05 | TBD | Pending |
-| ANLS-01 | TBD | Pending |
-| ANLS-02 | TBD | Pending |
-| ANLS-03 | TBD | Pending |
-| ANLS-04 | TBD | Pending |
-| PUSH-01 | TBD | Pending |
-| PUSH-02 | TBD | Pending |
-| PUSH-03 | TBD | Pending |
-| PUSH-04 | TBD | Pending |
-| PUSH-05 | TBD | Pending |
-| BACK-01 | TBD | Pending |
-| BACK-02 | TBD | Pending |
-| BACK-03 | TBD | Pending |
-| BACK-04 | TBD | Pending |
-| BACK-05 | TBD | Pending |
-| BACK-06 | TBD | Pending |
+| ONBD-01 | Phase 5 | Pending |
+| ONBD-02 | Phase 5 | Pending |
+| ONBD-03 | Phase 5 | Pending |
+| ONBD-04 | Phase 5 | Pending |
+| ONBD-05 | Phase 5 | Pending |
+| ONBD-06 | Phase 5 | Pending |
+| ACCT-01 | Phase 5 | Pending |
+| ACCT-02 | Phase 5 | Pending |
+| ACCT-03 | Phase 5 | Pending |
+| ACCT-04 | Phase 5 | Pending |
+| ACCT-05 | Phase 5 | Pending |
+| ANLS-01 | Phase 6 | Pending |
+| ANLS-02 | Phase 6 | Pending |
+| ANLS-03 | Phase 6 | Pending |
+| ANLS-04 | Phase 6 | Pending |
+| PUSH-01 | Phase 4 | Pending |
+| PUSH-02 | Phase 5 | Pending |
+| PUSH-03 | Phase 6 | Pending |
+| PUSH-04 | Phase 6 | Pending |
+| PUSH-05 | Phase 6 | Pending |
+| BACK-01 | Phase 2 | Pending |
+| BACK-02 | Phase 1 | Pending |
+| BACK-03 | Phase 3 | Pending |
+| BACK-04 | Phase 3 | Pending |
+| BACK-05 | Phase 2 | Pending |
+| BACK-06 | Phase 7 | Pending |
 
 **Coverage:**
 - v1 requirements: 26 total
-- Mapped to phases: 0 (pending roadmap creation)
-- Unmapped: 26 ⚠️
+- Mapped to phases: 26 (100% coverage)
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-01-26*
-*Last updated: 2026-01-26 after initial definition*
+*Last updated: 2026-01-26 after roadmap creation*

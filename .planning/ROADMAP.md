@@ -1,0 +1,152 @@
+# Roadmap: SmileScore
+
+## Overview
+
+Transform SmileScore from a signup-first app into a value-first experience where users get hooked before committing. Migrate the backend from Vercel serverless to Supabase edge functions with RLS-secured database access, fix broken push notifications, build immersive onboarding with anonymous guest flow, and create categorized oral hygiene analysis UI. The journey follows dependency order: secure foundation first (RLS policies), then core value migration (analysis processing), external integrations (webhooks), notification infrastructure, user-facing features (onboarding and analysis UI), and finally cleanup (Vercel decommission).
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: Backend Migration Foundation** - Establish RLS-secured database and edge function patterns
+- [ ] **Phase 2: Core API Migration** - Migrate analysis processing to edge functions with async execution
+- [ ] **Phase 3: Webhook Migration** - Move Stripe and RevenueCat webhooks to edge functions
+- [ ] **Phase 4: Push Notification Infrastructure** - Fix broken notifications and build delivery system
+- [ ] **Phase 5: Onboarding & Anonymous Flow** - Value-first onboarding with guest mode and delayed paywall
+- [ ] **Phase 6: Analysis UI & Smart Notifications** - Categorized analysis breakdown and behavior-triggered notifications
+- [ ] **Phase 7: Vercel Decommission** - Remove serverless functions and finalize migration
+
+## Phase Details
+
+### Phase 1: Backend Migration Foundation
+**Goal**: Database is secure and accessible from clients with proven edge function patterns
+**Depends on**: Nothing (first phase)
+**Requirements**: BACK-02
+**Success Criteria** (what must be TRUE):
+  1. All user-facing tables have RLS policies enabled and configured
+  2. Unauthorized users cannot access other users' data through direct database queries
+  3. RLS policies include performance indexes on user_id columns
+  4. At least one migrated edge function proves Node.js to Deno conversion pattern
+  5. Test suite validates unauthorized access is blocked
+**Plans**: TBD
+
+Plans:
+- [ ] TBD during plan-phase
+
+### Phase 2: Core API Migration
+**Goal**: Users can create smile analyses through edge functions with async OpenAI processing
+**Depends on**: Phase 1
+**Requirements**: BACK-01, BACK-05
+**Success Criteria** (what must be TRUE):
+  1. User can upload smile photo to Supabase Storage
+  2. Analysis processes in background without blocking user (immediate return with status)
+  3. Mobile and web clients query database directly for analysis results (no API middleware)
+  4. OpenAI Vision API calls complete within edge function timeout
+  5. Analysis completion triggers database webhook for notifications
+**Plans**: TBD
+
+Plans:
+- [ ] TBD during plan-phase
+
+### Phase 3: Webhook Migration
+**Goal**: Subscription payments sync to database through edge function webhooks
+**Depends on**: Phase 2
+**Requirements**: BACK-03, BACK-04
+**Success Criteria** (what must be TRUE):
+  1. Stripe webhook delivers to edge function and validates signature
+  2. RevenueCat webhook delivers to edge function and validates signature
+  3. Subscription status updates in database when payment succeeds
+  4. Failed webhook deliveries are logged for debugging
+  5. Webhook testing via Stripe CLI confirms signature validation works
+**Plans**: TBD
+
+Plans:
+- [ ] TBD during plan-phase
+
+### Phase 4: Push Notification Infrastructure
+**Goal**: Push notifications actually deliver to user devices
+**Depends on**: Phase 3
+**Requirements**: PUSH-01
+**Success Criteria** (what must be TRUE):
+  1. Physical iOS device receives push notification from production build
+  2. Physical Android device receives push notification from production build
+  3. Push tokens are stored and refreshed automatically
+  4. Database webhooks trigger edge function for notification delivery
+  5. FCM v1 credentials are configured (not legacy API)
+**Plans**: TBD
+
+Plans:
+- [ ] TBD during plan-phase
+
+### Phase 5: Onboarding & Anonymous Flow
+**Goal**: Users experience value before creating account and convert at peak motivation
+**Depends on**: Phase 4
+**Requirements**: ONBD-01, ONBD-02, ONBD-03, ONBD-04, ONBD-05, ONBD-06, ACCT-01, ACCT-02, ACCT-03, ACCT-04, ACCT-05, PUSH-02
+**Success Criteria** (what must be TRUE):
+  1. User sees 3-4 story screens about oral health impact with Lottie animations
+  2. User can complete personalization quiz with interactive elements (swipes, taps)
+  3. User can scan smile without creating account (anonymous auth)
+  4. User sees teaser analysis result, then paywall gates full breakdown
+  5. Anonymous user data migrates seamlessly when they create account after purchase
+  6. Account creation is prompted after value shown but not forced
+  7. Permission primer explains notification value before system prompt appears
+  8. User can skip any onboarding screen with visible progress indicator
+**Plans**: TBD
+
+Plans:
+- [ ] TBD during plan-phase
+
+### Phase 6: Analysis UI & Smart Notifications
+**Goal**: Users see detailed oral hygiene breakdown and receive behavior-triggered notifications
+**Depends on**: Phase 5
+**Requirements**: ANLS-01, ANLS-02, ANLS-03, ANLS-04, PUSH-03, PUSH-04, PUSH-05
+**Success Criteria** (what must be TRUE):
+  1. Analysis displays 5-7 oral hygiene categories with individual animated scores
+  2. Each category shows actionable AI-generated tips for improvement
+  3. Score reveals are animated (not static display)
+  4. User receives daily care reminder at configured time
+  5. User receives notification when streak is at risk
+  6. User receives notification when milestone is reached
+  7. Inactive users receive re-engagement notifications
+**Plans**: TBD
+
+Plans:
+- [ ] TBD during plan-phase
+
+### Phase 7: Vercel Decommission
+**Goal**: Vercel reduced to static web hosting only with all API routes removed
+**Depends on**: Phase 6
+**Requirements**: BACK-06
+**Success Criteria** (what must be TRUE):
+  1. All API routes removed from Vercel codebase
+  2. Web app uses direct Supabase client queries for all data access
+  3. Real-time subscriptions replace polling for analysis completion
+  4. Vercel deployment contains only static files (no serverless functions)
+  5. Production traffic flows through Supabase infrastructure exclusively
+**Plans**: TBD
+
+Plans:
+- [ ] TBD during plan-phase
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Backend Migration Foundation | 0/? | Not started | - |
+| 2. Core API Migration | 0/? | Not started | - |
+| 3. Webhook Migration | 0/? | Not started | - |
+| 4. Push Notification Infrastructure | 0/? | Not started | - |
+| 5. Onboarding & Anonymous Flow | 0/? | Not started | - |
+| 6. Analysis UI & Smart Notifications | 0/? | Not started | - |
+| 7. Vercel Decommission | 0/? | Not started | - |
+
+---
+*Roadmap created: 2026-01-26*
+*Last updated: 2026-01-26 after initial creation*
