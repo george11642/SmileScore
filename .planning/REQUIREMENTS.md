@@ -42,7 +42,7 @@ Requirements for this milestone. Each maps to roadmap phases.
 ### Backend Migration
 
 - [ ] **BACK-01**: All API routes migrated from Vercel serverless to Supabase edge functions
-- [ ] **BACK-02**: RLS policies enabled and configured for all user-facing tables
+- [x] **BACK-02**: RLS policies enabled and configured for all user-facing tables
 - [ ] **BACK-03**: Stripe webhook migrated to Supabase edge function
 - [ ] **BACK-04**: RevenueCat webhook migrated to Supabase edge function
 - [ ] **BACK-05**: Client apps use direct Supabase queries for reads (RLS-protected)
@@ -108,7 +108,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PUSH-04 | Phase 6 | Pending |
 | PUSH-05 | Phase 6 | Pending |
 | BACK-01 | Phase 2 | Pending |
-| BACK-02 | Phase 1 | Pending |
+| BACK-02 | Phase 1 | Complete |
 | BACK-03 | Phase 3 | Pending |
 | BACK-04 | Phase 3 | Pending |
 | BACK-05 | Phase 2 | Pending |
@@ -121,4 +121,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-01-26*
-*Last updated: 2026-01-26 after roadmap creation*
+*Last updated: 2026-01-27 after Phase 1 completion*
