@@ -129,3 +129,72 @@ All 5 code-based tests passed (tests 1-5). The skipped tests are deployment/E2E 
 ---
 
 *Last updated: 2026-01-27 after Phase 4 UAT complete*
+- [ ] Visual verification needed (phase 5, iteration 2)
+
+## Phase 5 Execution - Plan 06 (2026-01-27)
+
+### Onboarding Flow E2E Verification
+
+**Type:** checkpoint:human-verify
+**Plan:** 05-06
+**Status:** Deferred (RALPH autonomous mode)
+
+**Completed code:**
+- ✅ mobile/lib/notifications/permissionFlow.ts - Permission request with primer callback pattern
+- ✅ mobile/screens/onboarding/OnboardingFlow.tsx - State machine orchestrator for complete flow
+- ✅ mobile/App.tsx - Updated navigation with 5-path routing
+
+**Verification steps:**
+
+1. Start app fresh (clear AsyncStorage):
+   ```bash
+   cd mobile && npx expo start --clear
+   ```
+
+2. Test new user flow:
+   - App shows story screens with Lottie animations
+   - Swipe through 4 screens (or tap Skip)
+   - Complete/skip personalization quiz
+   - See permission primer before notification prompt
+   - See "Ready to scan" screen
+   - Tap "Scan My Smile" → Camera opens
+   - Take photo, see analysis processing
+   - See teaser results with partial data
+   - Tap "Unlock Full Analysis" → Paywall
+   - If purchase: Account creation prompt appears
+   - Skip account creation → Goes to main app
+
+3. Verify anonymous auth:
+   - Check Supabase dashboard: New anonymous user created (is_anonymous = true)
+   - Analysis should be associated with anonymous user
+
+4. Test skip paths:
+   - Skip story screens → Goes to quiz
+   - Skip quiz → Goes to permission primer
+   - Skip account creation → Stays anonymous
+
+5. Test existing user:
+   - If already signed in as permanent user, should see existing onboarding (not story screens)
+
+**Success Checklist:**
+- [ ] Story screens display with Lottie animations
+- [ ] Quiz accepts user input with gesture feedback
+- [ ] Permission primer shows before system notification prompt
+- [ ] Anonymous user can complete full scan without account
+- [ ] Teaser shows partial results, paywall gates full breakdown
+- [ ] Account creation is prompted after purchase but can be skipped
+- [ ] Existing permanent users skip anonymous onboarding
+
+---
+
+*Last updated: 2026-01-27 after Phase 5 code execution complete*
+- [ ] Manual action: Manual action (phase 5, iteration 2)
+- [ ] Manual action: Manual action (phase 5, iteration 2)
+- [ ] Visual verification needed (phase 5, iteration 2)
+- [ ] Visual verification needed (phase 5, iteration 2)
+- [ ] Manual action: Manual action (phase 5, iteration 2)
+- [ ] Visual verification needed (phase 5, iteration 2)
+- [ ] Visual verification needed (phase 5, iteration 2)
+- [ ] Manual action: Manual action (phase 5, iteration 2)
+- [ ] Manual action: Manual action (phase 5, iteration 2)
+- [ ] Manual action: Manual action (phase 5, iteration 2)
