@@ -6,7 +6,7 @@ import { supabase } from '../supabase/client';
 // Initialize RevenueCat SDK
 export const initializeRevenueCat = async (userId?: string): Promise<void> => {
   try {
-    const apiKey = Platform.OS === 'ios' 
+    const apiKey = Platform.OS === 'ios'
       ? process.env.EXPO_PUBLIC_REVENUECAT_API_KEY_IOS
       : process.env.EXPO_PUBLIC_REVENUECAT_API_KEY_ANDROID;
 
@@ -16,10 +16,16 @@ export const initializeRevenueCat = async (userId?: string): Promise<void> => {
     }
 
     await Purchases.configure({ apiKey });
-    
+
+    // Only identify if we have a permanent user ID
+    // Anonymous users should NOT be identified - RevenueCat tracks them automatically
+    // with their own anonymous ID ($RCAnonymousID:...)
     if (userId) {
+      // Note: This function is typically called at app start with the Supabase user ID
+      // For anonymous users, the caller should NOT pass a userId
       await Purchases.logIn(userId);
     }
+    // If no userId, RevenueCat uses anonymous ID automatically
   } catch (error: any) {
     // Don't throw - gracefully handle errors so app can still function
     console.error('Error initializing RevenueCat:', error?.message || error);
@@ -169,17 +175,17 @@ export const syncSubscriptionToBackend = async (customerInfo: CustomerInfo): Pro
   try {
     // Get the current session for authentication
     const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-    
+
     if (sessionError) {
       console.error('Error getting session for sync:', sessionError);
       throw new Error('Authentication error: Unable to get session');
     }
-    
+
     if (!session?.access_token) {
       console.error('No active session found for subscription sync');
       throw new Error('Authentication required: Please log in to sync subscription');
     }
-    
+
     const apiUrl = getApiUrl();
     const response = await fetch(`${apiUrl}/api/revenuecat/sync`, {
       method: 'POST',
@@ -202,11 +208,56 @@ export const syncSubscriptionToBackend = async (customerInfo: CustomerInfo): Pro
       console.error('Sync response error:', response.status, errorText);
       throw new Error(`Failed to sync subscription to backend: ${response.status}`);
     }
-    
+
     console.log('Subscription synced to backend successfully');
   } catch (error) {
     console.error('Error syncing subscription to backend:', error);
     throw error;
+  }
+};
+
+/**
+ * Identify a user to RevenueCat after they convert from anonymous.
+ * This aliases the anonymous RevenueCat user to the permanent user.
+ * Call this AFTER Supabase user is converted (not while still anonymous).
+ * @param userId - Permanent user ID (Supabase user.id)
+ * @returns Success status with optional error message
+ */
+export const identifyPermanentUser = async (userId: string): Promise<{ success: boolean; error?: string }> => {
+  try {
+    const { customerInfo } = await Purchases.logIn(userId);
+    console.log('RevenueCat user identified:', userId);
+    console.log('Customer info after identification:', {
+      originalAppUserId: customerInfo.originalAppUserId,
+      activeSubscriptions: customerInfo.activeSubscriptions,
+    });
+    return { success: true };
+  } catch (error: any) {
+    console.error('Error identifying RevenueCat user:', error?.message || error);
+    return { success: false, error: error?.message };
+  }
+};
+
+/**
+ * Check if current RevenueCat user is anonymous (not identified).
+ * Anonymous RevenueCat users have IDs starting with $RCAnonymousID:
+ * @returns true if anonymous, false if identified
+ */
+export const isAnonymousRevenueCatUser = async (): Promise<boolean> => {
+  try {
+    const customerInfo = await Purchases.getCustomerInfo();
+    // RevenueCat anonymous IDs start with $RCAnonymousID:
+    const isAnonymous = customerInfo.originalAppUserId.startsWith('$RCAnonymousID:');
+    if (__DEV__) {
+      console.log('RevenueCat user status:', {
+        originalAppUserId: customerInfo.originalAppUserId,
+        isAnonymous,
+      });
+    }
+    return isAnonymous;
+  } catch (error) {
+    console.error('Error checking RevenueCat anonymous status:', error);
+    return true; // Assume anonymous on error for safety
   }
 };
 
