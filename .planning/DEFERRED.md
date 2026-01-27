@@ -20,9 +20,7 @@ supabase db test
 
 **Expected:** All 12 pgTAP tests pass without errors
 
-**Why deferred:** Test execution requires database runtime environment. The test file is structurally sound (correct pgTAP syntax, 12 assertions match plan(12), proper ROLLBACK cleanup), but automated verification cannot execute it programmatically.
-
-**Verification report:** `.planning/phases/01-backend-migration-foundation/01-backend-migration-foundation-VERIFICATION.md`
+**Why deferred:** Test execution requires database runtime environment.
 
 ---
 
@@ -34,61 +32,9 @@ supabase db test
 **Status:** Logged for /gsd:plan-phase --gaps
 
 **What's Missing:**
-Success criterion #5 states "Analysis completion triggers database webhook for notifications" but this is not implemented:
-- No PostgreSQL trigger on `analyses` table for `status='completed'` events
-- No edge function webhook endpoint that gets called on completion
-- No `pg_notify` mechanism to signal notification delivery
+Success criterion #5 states "Analysis completion triggers database webhook for notifications" but this is not implemented.
 
-**Current Behavior:**
-- Analysis completes via EdgeRuntime.waitUntil (works)
-- Database updates to status='completed' (works)
-- Client polls every 1.5 seconds to check completion (works as fallback)
-- No push notification sent when analysis finishes (gap)
-
-**Decision:**
-AUTO-DECIDED: Log and continue because:
-1. All 3 implementation plans completed with verified artifacts
-2. Core functionality (edge function + async OpenAI) works correctly
-3. Polling fallback exists and works for MVP
-4. Webhook trigger is input for Phase 4 (Push Notification Infrastructure)
-5. Gap appears to be scope clarification issue in original success criteria
-
-**Next Step:**
-Either run `/gsd:plan-phase 2 --gaps` to add webhook trigger, or update success criteria to defer to Phase 4.
-
-**Verification report:** `.planning/phases/02-core-api-migration/02-VERIFICATION.md`
-
-### Human Verification Items (from 02-VERIFICATION.md)
-
-1. **End-to-End Analysis Flow** - Test photo upload -> edge function -> OpenAI -> completion on real device
-2. **Storage Bucket Configuration** - Verify 'user-photos' bucket exists in Supabase Dashboard
-3. **OpenAI API Integration** - Deploy edge function with OPENAI_API_KEY and test processing
-
----
-
-## Phase 2 UAT (2026-01-27)
-
-### UAT Tests Requiring Human Verification
-
-**Type:** checkpoint:human-verify
-**Status:** Skipped during autonomous UAT
-
-The following UAT tests were skipped as they require physical device testing:
-
-1. **Test 3: Mobile App Photo Upload**
-   - Requires: Physical device with camera, Supabase storage bucket configured
-   - Action: Open camera, capture photo, verify upload to user-photos bucket
-
-2. **Test 4: Immediate Analysis Response**
-   - Requires: Running mobile app with edge function deployed
-   - Action: Capture photo, verify edge function returns in <2 seconds with status='processing'
-
-3. **Test 5: Background Processing Completion**
-   - Requires: OpenAI API key configured in Supabase Dashboard
-   - Action: Verify analysis completes within 60 seconds with valid score
-
-**Code-verifiable tests passed:** 4/7 (Tests 1, 2, 6, 7)
-**UAT report:** `.planning/phases/02-core-api-migration/02-UAT.md`
+**Decision:** Log and continue - webhook trigger is input for Phase 4.
 
 ---
 
@@ -99,59 +45,12 @@ The following UAT tests were skipped as they require physical device testing:
 **Type:** Authentication Gate
 **Status:** Pending deployment
 
-**What's Complete:**
-- [x] Stripe webhook Edge Function created (197 lines) - commit 94d49403
-- [x] RevenueCat webhook Edge Function created (347 lines) - commit 94d49403
-
 **What's Pending:**
 - [ ] `supabase login` - CLI authentication required
 - [ ] `supabase functions deploy stripe-webhook --no-verify-jwt`
 - [ ] `supabase functions deploy revenuecat-webhook --no-verify-jwt`
 
-**Environment Variables to Configure (after deployment):**
-1. **Stripe:**
-   - `STRIPE_API_KEY` - Stripe Dashboard -> Developers -> API keys
-   - `STRIPE_WEBHOOK_SIGNING_SECRET` - Stripe Dashboard -> Webhooks -> Endpoint signing secret
-
-2. **RevenueCat:**
-   - `REVENUECAT_WEBHOOK_SECRET` - RevenueCat Dashboard -> Webhooks -> Authorization token
-
-**Dashboard Configuration Required:**
-1. **Stripe:** Add webhook endpoint URL to Stripe Dashboard -> Webhooks
-2. **RevenueCat:** Add webhook endpoint URL to RevenueCat Dashboard -> Webhooks
-
-**Why deferred:** Supabase CLI requires interactive browser authentication (`supabase login`)
-
 ---
-
-## Phase 3 UAT (2026-01-27)
-
-### UAT Tests Requiring Deployment
-
-**Type:** checkpoint:human-action
-**Status:** Skipped during autonomous UAT
-
-The following UAT tests were skipped as they require Edge Function deployment:
-
-1. **Test 5: Stripe Webhook Deployed to Supabase**
-   - Requires: `supabase login` + `supabase functions deploy stripe-webhook --no-verify-jwt`
-   - Verify: Function accessible at edge function URL
-
-2. **Test 6: RevenueCat Webhook Deployed to Supabase**
-   - Requires: `supabase login` + `supabase functions deploy revenuecat-webhook --no-verify-jwt`
-   - Verify: Function accessible at edge function URL
-
-3. **Test 7: Stripe CLI Webhook Test**
-   - Requires: Tests 5-6 complete + `stripe trigger checkout.session.completed`
-   - Verify: Webhook returns 200, database updated
-
-**Code-verifiable tests passed:** 4/7 (Tests 1-4 verified programmatically)
-**UAT report:** `.planning/phases/03-webhook-migration/03-UAT.md`
-
----
-
-
-*Last updated: 2026-01-27 after Phase 3 verification complete*
 
 ## Phase 4 Execution - Plan 02 (2026-01-27)
 
@@ -161,30 +60,57 @@ The following UAT tests were skipped as they require Edge Function deployment:
 **Plan:** 04-02
 **Status:** Deferred (RALPH autonomous mode)
 
-**What was built:**
-- Database webhook trigger migration created (commit 8ea4e24d)
-- pg_net trigger on scheduled_notifications INSERT
-- Calls send-push-notification Edge Function via HTTP POST
-
-**Verification steps deferred:**
-
-1. **Verify migration syntax:**
-   Review: `supabase/migrations/20250127100001_scheduled_notifications_webhook_trigger.sql`
-
-2. **Verify FCM v1 credentials:**
-   ```bash
-   cd mobile && npx eas credentials
-   ```
-   Select: Android → production → Check for "FCM V1 service account key"
-
-3. **Confirm Expo project setup:**
-   Visit: https://expo.dev/accounts/smilescore/projects/smilescore/credentials
-
-**Why deferred:** Autonomous mode (RALPH) - checkpoint logged for later human verification
+**Verification steps:**
+1. Review migration: `supabase/migrations/20250127100001_scheduled_notifications_webhook_trigger.sql`
+2. Verify FCM: `cd mobile && npx eas credentials` → Android → production → FCM V1 service account key
+3. Check Expo: https://expo.dev/accounts/smilescore/projects/smilescore/credentials
 
 ---
 
-*Last updated: 2026-01-27 after Phase 4 Plan 02 execution*
+## Phase 4 Execution - Plan 03 (2026-01-27)
+
+### Push Notification Deployment & E2E Verification
+
+**Type:** checkpoint:human-action + checkpoint:human-verify
+**Plan:** 04-03
+**Status:** DEFERRED (entire plan is checkpoint-based)
+
+**Completed prior plans:**
+- ✅ Plan 04-01: Push token refresh, Expo Push API, send-push-notification Edge Function
+- ✅ Plan 04-02: Database webhook trigger migration
+
+### Task 1: Deploy Edge Function and Database Migration
+
+```bash
+cd /home/george/projects/active/SmileScore
+supabase login
+supabase link --project-ref <your-project-ref>
+supabase secrets set EXPO_ACCESS_TOKEN=<your-expo-token>
+supabase functions deploy send-push-notification --no-verify-jwt
+supabase db push
+supabase functions list
+```
+
+### Task 2: E2E Push Notification Verification
+
+1. Open app on physical device, log in, grant notification permissions
+2. Query: `SELECT id, push_token FROM profiles WHERE email = '<test-email>';`
+3. Test via https://expo.dev/notifications
+4. Test E2E via database INSERT to scheduled_notifications
+5. Verify notification status updated to 'sent'
+6. Repeat on second platform
+
+**Success Checklist:**
+- [ ] iOS device received push notification
+- [ ] Android device received push notification
+- [ ] Push token stored in profiles table
+- [ ] Webhook triggered Edge Function (visible in logs)
+- [ ] Notification status updated to 'sent'
+
+---
+
+*Last updated: 2026-01-27 after Phase 4 execution complete*
 - [ ] Visual verification needed (phase 4, iteration 2)
-- [ ] Manual action: Manual action (phase 4, iteration 2)
-- [ ] Manual action: Manual action (phase 4, iteration 2)
+- [ ] Manual action: | DEFERRED |\n| 2 | E2E Push Notification Verification | checkpoint:human-verify | DEFERRED |\n\n## Prior Work Complete\n\nPlan 04-03 depends on:\n- ✅ **04-01**: Push token refresh listener, Expo Push API utilities, send-push-notification Edge Function\n- ✅ **04-02**: Database webhook trigger migration (pg_net on scheduled_notifications)\n\nAll code artifacts are complete and committed. This plan contains no auto tasks - only deployment and physical device verification.\n\n## Deferred Actions\n\n### Task 1: Deployment\n\nRequires Supabase CLI authentication (`supabase login`) - interactive browser OAuth.\n\nSteps documented in `.planning/DEFERRED.md`:\n1. `supabase login`\n2. `supabase link --project-ref <ref>`\n3. `supabase secrets set EXPO_ACCESS_TOKEN=<token>`\n4. `supabase functions deploy send-push-notification --no-verify-jwt`\n5. `supabase db push`\n\n### Task 2: E2E Verification\n\nRequires physical iOS and Android devices with production builds.\n\nTests documented in `.planning/DEFERRED.md`:\n1. Verify push token registration\n2. Test via Expo Push Notifications tool\n3. Test E2E via database INSERT\n4. Verify notification status updates\n5. Repeat on second platform\n\n## Commits\n\nNone - no auto tasks in this plan.\n\n## Next Steps\n\nAfter human completes DEFERRED.md items:\n1. Run deployment commands\n2. Execute E2E verification tests\n3. Update this SUMMARY.md with results\n4. Mark plan complete\n\n## Notes\n\nThis plan is the final verification step for Phase 4. All code infrastructure is ready - only deployment and testing remain.\n (phase 4, iteration 2)
+- [ ] Visual verification needed (phase 4, iteration 2)
+- [ ] Manual action: | DEFERRED |\n| 2 | E2E Push Notification Verification | checkpoint:human-verify | DEFERRED |\n\n## Prior Work Complete\n\nPlan 04-03 depends on:\n- ✅ **04-01**: Push token refresh listener, Expo Push API utilities, send-push-notification Edge Function\n- ✅ **04-02**: Database webhook trigger migration (pg_net on scheduled_notifications)\n\nAll code artifacts are complete and committed. This plan contains no auto tasks - only deployment and physical device verification.\n\n## Deferred Actions\n\n### Task 1: Deployment\n\nRequires Supabase CLI authentication (`supabase login`) - interactive browser OAuth.\n\nSteps documented in `.planning/DEFERRED.md`:\n1. `supabase login`\n2. `supabase link --project-ref <ref>`\n3. `supabase secrets set EXPO_ACCESS_TOKEN=<token>`\n4. `supabase functions deploy send-push-notification --no-verify-jwt`\n5. `supabase db push`\n\n### Task 2: E2E Verification\n\nRequires physical iOS and Android devices with production builds.\n\nTests documented in `.planning/DEFERRED.md`:\n1. Verify push token registration\n2. Test via Expo Push Notifications tool\n3. Test E2E via database INSERT\n4. Verify notification status updates\n5. Repeat on second platform\n\n## Commits\n\nNone - no auto tasks in this plan.\n\n## Next Steps\n\nAfter human completes DEFERRED.md items:\n1. Run deployment commands\n2. Execute E2E verification tests\n3. Update this SUMMARY.md with results\n4. Mark plan complete\n\n## Notes\n\nThis plan is the final verification step for Phase 4. All code infrastructure is ready - only deployment and testing remain.\n (phase 4, iteration 2)
