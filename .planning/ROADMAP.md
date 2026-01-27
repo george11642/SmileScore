@@ -85,9 +85,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 04-01-PLAN.md — Add push token refresh listener and create send-push-notification Edge Function
-- [ ] 04-02-PLAN.md — Create database webhook trigger and verify FCM v1 credentials
-- [ ] 04-03-PLAN.md — Deploy infrastructure and verify E2E delivery on physical devices
+- [x] 04-01-PLAN.md — Add push token refresh listener and create send-push-notification Edge Function
+- [x] 04-02-PLAN.md — Create database webhook trigger and verify FCM v1 credentials
+- [~] 04-03-PLAN.md — Deploy infrastructure and verify E2E delivery on physical devices (DEFERRED)
 
 ### Phase 5: Onboarding & Anonymous Flow
 **Goal**: Users experience value before creating account and convert at peak motivation
@@ -149,11 +149,11 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 1. Backend Migration Foundation | 3/3 | ✓ Complete | 2026-01-27 |
 | 2. Core API Migration | 3/3 | ✓ Complete (gap logged) | 2026-01-27 |
 | 3. Webhook Migration | 2/2 | ✓ Complete (deployment deferred) | 2026-01-27 |
-| 4. Push Notification Infrastructure | 0/3 | Planned | - |
+| 4. Push Notification Infrastructure | 2/3 | ✓ Code complete (deployment deferred) | 2026-01-27 |
 | 5. Onboarding & Anonymous Flow | 0/? | Not started | - |
 | 6. Analysis UI & Smart Notifications | 0/? | Not started | - |
 | 7. Vercel Decommission | 0/? | Not started | - |
 
 ---
 *Roadmap created: 2026-01-26*
-*Last updated: 2026-01-27 after Phase 4 planning complete (3 plans in 2 waves)*
+*Last updated: 2026-01-27 after Phase 4 execution complete (code ready, deployment deferred)*
