@@ -22,6 +22,13 @@ interface AnalysisRequest {
   photos_data: PhotoData[];
 }
 
+interface CategoryResult {
+  id: string;           // e.g., "tooth_whiteness"
+  name: string;         // e.g., "Tooth Whiteness"
+  score: number;        // 1-100
+  tips: string[];       // 2-3 actionable tips
+}
+
 interface AnalysisResult {
   score: number;
   what_looks_good: string[];
@@ -31,6 +38,7 @@ interface AnalysisResult {
     daily_routines: string[];
     weekly_routines: string[];
   };
+  categories: CategoryResult[];
 }
 
 Deno.serve(async (req: Request) => {
@@ -247,6 +255,30 @@ Provide:
    - needs_attention: array of detailed areas that need improvement
    - concerns: array of any visible concerns that should be discussed with a dentist
    - recommendations: object with daily_routines (array) and weekly_routines (array)
+   - categories: array of CategoryResult objects (see below)
+
+Additionally, provide a breakdown across these 7 oral hygiene categories:
+- tooth_whiteness: Tooth Whiteness - brightness, staining, discoloration
+- gum_health: Gum Health - pink/red color, inflammation, recession
+- alignment: Alignment - teeth straightness, spacing, crowding
+- cleanliness: Cleanliness - visible plaque, tartar, food debris
+- breath_freshness: Breath Freshness - inferred from visible factors (tongue coating, gum health)
+- enamel_condition: Enamel Condition - chips, cracks, wear patterns, erosion
+- overall_hygiene: Overall Hygiene - combined assessment of care routine effectiveness
+
+For each category, provide:
+- id: The category key (e.g., "tooth_whiteness")
+- name: Display name (e.g., "Tooth Whiteness")
+- score: Category-specific score 1-100 (same scoring rules as overall score - no 0 or 5 endings)
+- tips: Array of 2-3 specific, actionable improvement tips for THIS category
+
+Tip format requirements:
+- Each tip must start with an action verb (e.g., "Brush", "Use", "Avoid", "Try")
+- Include specific details (e.g., "for 30 seconds", "twice daily", "using circular motions")
+- Keep each tip under 50 words
+- Make tips specific to what you observed, not generic advice
+
+Example tip: "Brush your back molars for 30 seconds per side using gentle circular motions - these areas show more plaque buildup than front teeth."
 
 Be thorough and detailed in your observations. Provide specific, actionable feedback. This is NOT medical advice. Be friendly, encouraging, and always recommend seeing a dentist for any concerns.`,
           },
@@ -332,6 +364,46 @@ Be thorough and detailed in your observations. Provide specific, actionable feed
 
     console.log(`[Analysis Create] Final adjusted score: ${finalScore} (ends in ${finalScore % 10})`);
 
+    // Validate and adjust category scores (same rules as overall score)
+    const categories = (result.categories || []).map((category: CategoryResult) => {
+      let categoryScore = Math.round(category.score || 0);
+      categoryScore = Math.max(1, Math.min(100, categoryScore));
+
+      const lastDigit = categoryScore % 10;
+      if (lastDigit === 0 || lastDigit === 5) {
+        console.log(`[Analysis Create] Category ${category.id} score ${categoryScore} ends in ${lastDigit} - adjusting...`);
+
+        const baseScore = Math.floor(categoryScore / 10) * 10;
+
+        if (categoryScore === 100) {
+          categoryScore = 100 - (Math.floor(Math.random() * 4) + 1);
+        } else if (categoryScore === 0 || categoryScore === 5) {
+          const offset = Math.floor(Math.random() * 4) + 1;
+          categoryScore = categoryScore === 0 ? offset : 5 + offset;
+        } else {
+          const randomValidEnding = validEndings[Math.floor(Math.random() * validEndings.length)];
+          const candidateScore = baseScore + randomValidEnding;
+
+          if (candidateScore > 100) {
+            categoryScore = 100 - (Math.floor(Math.random() * 4) + 1);
+          } else if (candidateScore < 1) {
+            categoryScore = Math.floor(Math.random() * 4) + 1;
+          } else {
+            categoryScore = candidateScore;
+          }
+        }
+
+        console.log(`[Analysis Create] Adjusted category ${category.id} score to: ${categoryScore}`);
+      }
+
+      return {
+        ...category,
+        score: categoryScore,
+      };
+    });
+
+    console.log(`[Analysis Create] Validated ${categories.length} category scores`);
+
     // Update photos array with public URLs
     const photosWithUrls = photos.map((photo, index) => ({
       url: publicUrls[index].url,
@@ -356,6 +428,7 @@ Be thorough and detailed in your observations. Provide specific, actionable feed
           daily_routines: result.recommendations?.daily_routines || [],
           weekly_routines: result.recommendations?.weekly_routines || [],
         },
+        categories: categories,
         status: 'completed',
         processing_stage: 'completed',
       })
