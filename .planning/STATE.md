@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-01-26)
 ## Current Position
 
 Phase: 5 of 7 (Onboarding & Anonymous Flow) - IN PROGRESS
-Plan: 4 of 6 in current phase (05-01, 05-02, 05-03, 05-04 complete)
-Status: Anonymous auth, story screens, personalization quiz, and teaser/paywall complete
-Last activity: 2026-01-27 — Completed 05-04-PLAN.md (teaser & paywall screens)
+Plan: 5 of 6 in current phase (05-01, 05-02, 05-03, 05-04, 05-05 complete)
+Status: Anonymous auth, story screens, personalization quiz, teaser/paywall, and account creation prompt complete
+Last activity: 2026-01-27 — Completed 05-05-PLAN.md (anonymous to permanent user conversion)
 
-Progress: [█████████████████████████████████████░] 88% (15 of 17 plans complete)
+Progress: [█████████████████████████████████████░] 94% (16 of 17 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 15
-- Average duration: 2.3 minutes
-- Total execution time: 0.62 hours
+- Total plans completed: 16
+- Average duration: 2.5 minutes
+- Total execution time: 0.69 hours
 
 **By Phase:**
 
@@ -31,11 +31,11 @@ Progress: [███████████████████████
 | 02 - Core API Migration | 3 | 6.1 min | 2.0 min |
 | 03 - Webhook Migration | 2 | 4.4 min | 2.2 min |
 | 04 - Push Notification Infrastructure | 3 | 6.0 min | 2.0 min |
-| 05 - Onboarding & Anonymous Flow | 4 | 16.7 min | 4.2 min |
+| 05 - Onboarding & Anonymous Flow | 5 | 20.9 min | 4.2 min |
 
 **Recent Trend:**
-- Last 5 plans: 04-03 (deferred), 05-02 (3.6m), 05-01 (4.2m), 05-03 (4.0m), 05-04 (4.9m)
-- Trend: Phase 5 in progress, anonymous auth, story screens, personalization quiz, and teaser/paywall complete
+- Last 5 plans: 05-02 (3.6m), 05-01 (4.2m), 05-03 (4.0m), 05-04 (4.9m), 05-05 (4.2m)
+- Trend: Phase 5 in progress, anonymous to permanent user conversion complete
 
 *Updated after each plan completion*
 
@@ -86,6 +86,9 @@ Recent decisions affecting current work:
 | blur-locked-content | Blur locked categories instead of hiding for intrigue | 05-04 | Implemented |
 | context-aware-paywall | PaywallScreen context prop determines copy based on entry point (teaser vs feature) | 05-04 | Implemented |
 | anonymous-user-purchases | Anonymous users can purchase via RevenueCat without account creation | 05-04 | Implemented |
+| migration-keep-anonymous-strategy | Use keep_anonymous strategy by default for merge to preserve anonymous user's scan data | 05-05 | Implemented |
+| revenuecat-post-conversion-identify | Identify to RevenueCat only AFTER Supabase user is converted (not while still anonymous) | 05-05 | Implemented |
+| account-creation-skip-always | Allow skip on AccountCreationPrompt - never force account creation | 05-05 | Implemented |
 
 **From PROJECT.md:**
 - Value-first onboarding: Users drop off at early signup, need to be hooked first (Status: Pending)
@@ -106,9 +109,9 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-01-27
-Stopped at: Completed 05-04-PLAN.md (teaser & paywall screens)
+Stopped at: Completed 05-05-PLAN.md (anonymous to permanent user conversion)
 Resume file: None
-Next action: Continue Phase 5 plan execution (05-05 account creation prompt or 05-06 first-time flow integration)
+Next action: Continue Phase 5 plan execution (05-06 first-time flow integration - final plan in phase)
 
 ## Phase Completion Notes
 
@@ -174,7 +177,13 @@ Next action: Continue Phase 5 plan execution (05-05 account creation prompt or 0
   - TeaserResults screen with score reveal, 2 insights, blurred locked categories
   - PaywallScreen with context-aware copy and RevenueCat purchase flow
   - Anonymous users can purchase without account creation
+- Plan 05-05: Anonymous to permanent user conversion complete
+  - Commits: 0c1920b9, 8b4a07e5, 23839d24
+  - userMigration.ts with email/OAuth conversion and merge handling
+  - AccountCreationPrompt screen with skip option and context-aware messaging
+  - RevenueCat anonymous user aliasing with identifyPermanentUser function
+  - Data reassignment preserving anonymous user's analyses during merge
 
 ---
 *State initialized: 2026-01-26*
-*Last updated: 2026-01-27 after Phase 5 Plan 04 execution complete*
+*Last updated: 2026-01-27 after Phase 5 Plan 05 execution complete*
