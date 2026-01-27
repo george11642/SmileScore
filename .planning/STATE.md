@@ -19,19 +19,19 @@ Progress: [███████░░░] 67%
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 1
-- Average duration: 1.2 minutes
-- Total execution time: 0.02 hours
+- Total plans completed: 2
+- Average duration: 1.5 minutes
+- Total execution time: 0.05 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01 - Backend Migration Foundation | 1 | 1.2 min | 1.2 min |
+| 01 - Backend Migration Foundation | 2 | 2.8 min | 1.4 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (1.2m)
-- Trend: Just started
+- Last 5 plans: 01-01 (1.2m), 01-02 (1.6m)
+- Trend: Stable velocity
 
 *Updated after each plan completion*
 
@@ -46,6 +46,9 @@ Recent decisions affecting current work:
 |----|----------|-------|--------|
 | rls-optimization-pattern | Use (select auth.uid()) wrapper for all user-scoped RLS policies | 01 | Implemented |
 | service-role-bypass | Add service role bypass policy for scheduled_notifications | 01 | Implemented |
+| edge-function-shared-pattern | Use _shared directory pattern for reusable Edge Function utilities | 01-02 | Implemented |
+| edge-function-auth-passthrough | Always pass Authorization header to respect RLS in Edge Functions | 01-02 | Implemented |
+| edge-function-explicit-cors | Edge Functions require manual OPTIONS handling and CORS headers on all responses | 01-02 | Implemented |
 
 **From PROJECT.md:**
 - Value-first onboarding: Users drop off at early signup, need to be hooked first (Status: Pending)
@@ -66,9 +69,9 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-01-27
-Stopped at: Completed 01-01-PLAN.md
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None
 
 ---
 *State initialized: 2026-01-26*
-*Last updated: 2026-01-27 after completing plan 01-01*
+*Last updated: 2026-01-27 after completing plan 01-02*
