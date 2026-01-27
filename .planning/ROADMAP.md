@@ -32,10 +32,12 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. RLS policies include performance indexes on user_id columns
   4. At least one migrated edge function proves Node.js to Deno conversion pattern
   5. Test suite validates unauthorized access is blocked
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] TBD during plan-phase
+- [ ] 01-01-PLAN.md — Complete RLS policy coverage and optimize for performance
+- [ ] 01-02-PLAN.md — Create first Edge Function (profile-update migration)
+- [ ] 01-03-PLAN.md — Create RLS test suite with pgTAP
 
 ### Phase 2: Core API Migration
 **Goal**: Users can create smile analyses through edge functions with async OpenAI processing
@@ -139,7 +141,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Backend Migration Foundation | 0/? | Not started | - |
+| 1. Backend Migration Foundation | 0/3 | Planned | - |
 | 2. Core API Migration | 0/? | Not started | - |
 | 3. Webhook Migration | 0/? | Not started | - |
 | 4. Push Notification Infrastructure | 0/? | Not started | - |
@@ -149,4 +151,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 ---
 *Roadmap created: 2026-01-26*
-*Last updated: 2026-01-26 after initial creation*
+*Last updated: 2026-01-26 after Phase 1 planning*
