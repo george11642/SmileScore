@@ -13,6 +13,11 @@ import {
 import { useAuth } from '../lib/auth/context';
 import { supabase } from '../lib/supabase/client';
 import { scheduleTaskNotifications } from '../lib/notifications/scheduleNotifications';
+import {
+  scheduleDailyCareReminder,
+  cancelDailyCareReminder,
+  getDailyReminderTime,
+} from '../lib/notifications/dailyReminder';
 import { Bell } from 'lucide-react-native';
 import { useColorScheme } from 'react-native';
 import { LightTheme, DarkTheme } from '../lib/theme';
@@ -107,9 +112,16 @@ export default function NotificationSettingsScreen() {
   const [startTimePickerValue, setStartTimePickerValue] = useState(timeStringToDate('22:00'));
   const [endTimePickerValue, setEndTimePickerValue] = useState(timeStringToDate('08:00'));
 
+  // Daily reminder state
+  const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [reminderTime, setReminderTime] = useState({ hour: 9, minute: 0 });
+  const [showReminderTimePicker, setShowReminderTimePicker] = useState(false);
+  const [reminderTimePickerValue, setReminderTimePickerValue] = useState(timeStringToDate('09:00'));
+
   useEffect(() => {
     if (user) {
       loadPreferences();
+      loadReminderSettings();
     }
   }, [user]);
 
@@ -142,6 +154,52 @@ export default function NotificationSettingsScreen() {
       console.error('Error loading preferences:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadReminderSettings = async () => {
+    try {
+      const settings = await getDailyReminderTime();
+      if (settings) {
+        setReminderEnabled(settings.enabled);
+        setReminderTime({ hour: settings.hour, minute: settings.minute });
+        const timeString = `${String(settings.hour).padStart(2, '0')}:${String(settings.minute).padStart(2, '0')}`;
+        setReminderTimePickerValue(timeStringToDate(timeString));
+      }
+    } catch (error) {
+      console.error('Error loading reminder settings:', error);
+    }
+  };
+
+  const handleReminderToggle = async (enabled: boolean) => {
+    setReminderEnabled(enabled);
+    if (enabled) {
+      await scheduleDailyCareReminder(reminderTime.hour, reminderTime.minute, user?.id);
+    } else {
+      await cancelDailyCareReminder(user?.id);
+    }
+  };
+
+  const handleReminderTimeChange = async (event: any, date: Date | undefined) => {
+    if (Platform.OS === 'android') {
+      setShowReminderTimePicker(false);
+    }
+
+    if (date) {
+      const hour = date.getHours();
+      const minute = date.getMinutes();
+      setReminderTime({ hour, minute });
+      setReminderTimePickerValue(date);
+
+      if (reminderEnabled) {
+        await scheduleDailyCareReminder(hour, minute, user?.id);
+      }
+
+      if (Platform.OS === 'ios') {
+        setShowReminderTimePicker(false);
+      }
+    } else if (Platform.OS === 'ios') {
+      setShowReminderTimePicker(false);
     }
   };
 
@@ -360,11 +418,68 @@ export default function NotificationSettingsScreen() {
           </PremiumCard>
         </MotiView>
 
+        {/* Daily Care Reminder */}
+        <MotiView
+          from={{ opacity: 0, translateY: 20 }}
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={{ type: 'timing', duration: 500, delay: 150 }}
+        >
+          <PremiumCard variant="glass" style={{ marginBottom: scaling.verticalScale(20) }}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Daily Care Reminder</Text>
+            <Text style={[styles.settingDesc, { color: theme.colors.textSecondary, marginBottom: 16 }]}>
+              Get a daily reminder at your preferred time to complete your oral care routine
+            </Text>
+
+            <View style={styles.settingRow}>
+              <View style={styles.settingInfo}>
+                <Text style={[styles.settingLabel, { color: theme.colors.text }]}>Enable Daily Reminder</Text>
+                <Text style={[styles.settingDesc, { color: theme.colors.textSecondary }]}>
+                  Receive a notification every day at the time you set below
+                </Text>
+              </View>
+              <Animated.View style={toggleAnimatedStyle}>
+                <Switch
+                  value={reminderEnabled}
+                  onValueChange={handleReminderToggle}
+                  trackColor={{ false: '#767577', true: theme.colors.primary }}
+                />
+              </Animated.View>
+            </View>
+
+            {reminderEnabled && (
+              <View style={{ marginTop: scaling.verticalScale(16) }}>
+                <Text style={[styles.timeLabel, { color: theme.colors.textSecondary, marginBottom: 8 }]}>
+                  Reminder Time
+                </Text>
+                <TouchableOpacity
+                  style={[styles.timeInput, { backgroundColor: theme.colors.background }]}
+                  onPress={() => setShowReminderTimePicker(true)}
+                >
+                  <Text style={[styles.timeValue, { color: theme.colors.text }]}>
+                    {formatTo12Hour(`${String(reminderTime.hour).padStart(2, '0')}:${String(reminderTime.minute).padStart(2, '0')}`)}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* Reminder Time Picker */}
+            {showReminderTimePicker && (
+              <DateTimePicker
+                value={reminderTimePickerValue}
+                mode="time"
+                is24Hour={false}
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={handleReminderTimeChange}
+              />
+            )}
+          </PremiumCard>
+        </MotiView>
+
         {/* Smart Features */}
         <MotiView
           from={{ opacity: 0, translateY: 20 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 500, delay: 200 }}
+          transition={{ type: 'timing', duration: 500, delay: 250 }}
         >
           <PremiumCard variant="glass" style={{ marginBottom: scaling.verticalScale(20) }}>
             <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Smart Features</Text>
@@ -391,7 +506,7 @@ export default function NotificationSettingsScreen() {
         <MotiView
           from={{ opacity: 0, translateY: 20 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 500, delay: 300 }}
+          transition={{ type: 'timing', duration: 500, delay: 350 }}
         >
           <PremiumCard variant="glass" style={{ marginBottom: scaling.verticalScale(20) }}>
             <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Quiet Hours</Text>
@@ -474,7 +589,7 @@ export default function NotificationSettingsScreen() {
         <MotiView
           from={{ opacity: 0, translateY: 20 }}
           animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 500, delay: 400 }}
+          transition={{ type: 'timing', duration: 500, delay: 450 }}
         >
           <HapticButton
             title="Save Preferences"
