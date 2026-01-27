@@ -10,28 +10,28 @@ See: .planning/PROJECT.md (updated 2026-01-26)
 ## Current Position
 
 Phase: 1 of 7 (Backend Migration Foundation)
-Plan: 0 of ? in current phase
-Status: Ready to plan
-Last activity: 2026-01-26 — Roadmap created with 7 phases covering 26 requirements
+Plan: 2 of 3 in current phase
+Status: In progress
+Last activity: 2026-01-27 — Completed 01-02-PLAN.md (Profile Update Edge Function)
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [███████░░░] 67%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
-- Average duration: -
-- Total execution time: 0 hours
+- Total plans completed: 1
+- Average duration: 1.2 minutes
+- Total execution time: 0.02 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 01 - Backend Migration Foundation | 1 | 1.2 min | 1.2 min |
 
 **Recent Trend:**
-- Last 5 plans: None yet
-- Trend: Not established
+- Last 5 plans: 01-01 (1.2m)
+- Trend: Just started
 
 *Updated after each plan completion*
 
@@ -42,6 +42,12 @@ Progress: [░░░░░░░░░░] 0%
 Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
 
+| ID | Decision | Phase | Status |
+|----|----------|-------|--------|
+| rls-optimization-pattern | Use (select auth.uid()) wrapper for all user-scoped RLS policies | 01 | Implemented |
+| service-role-bypass | Add service role bypass policy for scheduled_notifications | 01 | Implemented |
+
+**From PROJECT.md:**
 - Value-first onboarding: Users drop off at early signup, need to be hooked first (Status: Pending)
 - Scan → paywall → optional signup: Reduce friction, let users commit action before account (Status: Pending)
 - Supabase-only backend: Cost, simplicity, performance — consolidate infrastructure (Status: Pending)
@@ -59,10 +65,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-01-26
-Stopped at: Roadmap creation complete
+Last session: 2026-01-27
+Stopped at: Completed 01-01-PLAN.md
 Resume file: None
 
 ---
 *State initialized: 2026-01-26*
-*Last updated: 2026-01-26 after roadmap creation*
+*Last updated: 2026-01-27 after completing plan 01-01*
