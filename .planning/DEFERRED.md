@@ -109,8 +109,23 @@ supabase functions list
 
 ---
 
-*Last updated: 2026-01-27 after Phase 4 execution complete*
-- [ ] Visual verification needed (phase 4, iteration 2)
-- [ ] Manual action: | DEFERRED |\n| 2 | E2E Push Notification Verification | checkpoint:human-verify | DEFERRED |\n\n## Prior Work Complete\n\nPlan 04-03 depends on:\n- ✅ **04-01**: Push token refresh listener, Expo Push API utilities, send-push-notification Edge Function\n- ✅ **04-02**: Database webhook trigger migration (pg_net on scheduled_notifications)\n\nAll code artifacts are complete and committed. This plan contains no auto tasks - only deployment and physical device verification.\n\n## Deferred Actions\n\n### Task 1: Deployment\n\nRequires Supabase CLI authentication (`supabase login`) - interactive browser OAuth.\n\nSteps documented in `.planning/DEFERRED.md`:\n1. `supabase login`\n2. `supabase link --project-ref <ref>`\n3. `supabase secrets set EXPO_ACCESS_TOKEN=<token>`\n4. `supabase functions deploy send-push-notification --no-verify-jwt`\n5. `supabase db push`\n\n### Task 2: E2E Verification\n\nRequires physical iOS and Android devices with production builds.\n\nTests documented in `.planning/DEFERRED.md`:\n1. Verify push token registration\n2. Test via Expo Push Notifications tool\n3. Test E2E via database INSERT\n4. Verify notification status updates\n5. Repeat on second platform\n\n## Commits\n\nNone - no auto tasks in this plan.\n\n## Next Steps\n\nAfter human completes DEFERRED.md items:\n1. Run deployment commands\n2. Execute E2E verification tests\n3. Update this SUMMARY.md with results\n4. Mark plan complete\n\n## Notes\n\nThis plan is the final verification step for Phase 4. All code infrastructure is ready - only deployment and testing remain.\n (phase 4, iteration 2)
-- [ ] Visual verification needed (phase 4, iteration 2)
-- [ ] Manual action: | DEFERRED |\n| 2 | E2E Push Notification Verification | checkpoint:human-verify | DEFERRED |\n\n## Prior Work Complete\n\nPlan 04-03 depends on:\n- ✅ **04-01**: Push token refresh listener, Expo Push API utilities, send-push-notification Edge Function\n- ✅ **04-02**: Database webhook trigger migration (pg_net on scheduled_notifications)\n\nAll code artifacts are complete and committed. This plan contains no auto tasks - only deployment and physical device verification.\n\n## Deferred Actions\n\n### Task 1: Deployment\n\nRequires Supabase CLI authentication (`supabase login`) - interactive browser OAuth.\n\nSteps documented in `.planning/DEFERRED.md`:\n1. `supabase login`\n2. `supabase link --project-ref <ref>`\n3. `supabase secrets set EXPO_ACCESS_TOKEN=<token>`\n4. `supabase functions deploy send-push-notification --no-verify-jwt`\n5. `supabase db push`\n\n### Task 2: E2E Verification\n\nRequires physical iOS and Android devices with production builds.\n\nTests documented in `.planning/DEFERRED.md`:\n1. Verify push token registration\n2. Test via Expo Push Notifications tool\n3. Test E2E via database INSERT\n4. Verify notification status updates\n5. Repeat on second platform\n\n## Commits\n\nNone - no auto tasks in this plan.\n\n## Next Steps\n\nAfter human completes DEFERRED.md items:\n1. Run deployment commands\n2. Execute E2E verification tests\n3. Update this SUMMARY.md with results\n4. Mark plan complete\n\n## Notes\n\nThis plan is the final verification step for Phase 4. All code infrastructure is ready - only deployment and testing remain.\n (phase 4, iteration 2)
+## Phase 4 UAT - Skipped Tests (2026-01-27)
+
+### Tests Requiring Human Action
+
+The following UAT tests were skipped in RALPH autonomous mode and require human verification:
+
+| Test | Expected | Why Skipped |
+|------|----------|-------------|
+| 6. Deploy Edge Function and Database Migration | Edge Function deployed, EXPO_ACCESS_TOKEN configured | Requires supabase login (interactive OAuth) |
+| 7. Physical iOS Device Receives Push Notification | iOS device receives notification on INSERT | Requires physical device testing |
+| 8. Physical Android Device Receives Push Notification | Android device receives notification on INSERT | Requires physical device testing |
+| 9. FCM v1 Credentials Verified | eas credentials shows FCM V1 key | Requires EAS CLI authentication |
+| 10. Push Token Refresh on Device Rotation/Reinstall | Token updates on reinstall | Requires physical device testing |
+
+**Code Infrastructure Verified:**
+All 5 code-based tests passed (tests 1-5). The skipped tests are deployment/E2E validation only.
+
+---
+
+*Last updated: 2026-01-27 after Phase 4 UAT complete*
