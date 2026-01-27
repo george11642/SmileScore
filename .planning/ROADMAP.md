@@ -66,10 +66,11 @@ Plans:
   3. Subscription status updates in database when payment succeeds
   4. Failed webhook deliveries are logged for debugging
   5. Webhook testing via Stripe CLI confirms signature validation works
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] TBD during plan-phase
+- [ ] 03-01-PLAN.md — Migrate Stripe webhook to Edge Function with signature verification
+- [ ] 03-02-PLAN.md — Migrate RevenueCat webhook to Edge Function with auth verification
 
 ### Phase 4: Push Notification Infrastructure
 **Goal**: Push notifications actually deliver to user devices
@@ -145,7 +146,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 |-------|----------------|--------|-----------|
 | 1. Backend Migration Foundation | 3/3 | ✓ Complete | 2026-01-27 |
 | 2. Core API Migration | 3/3 | ✓ Complete (gap logged) | 2026-01-27 |
-| 3. Webhook Migration | 0/? | Not started | - |
+| 3. Webhook Migration | 0/2 | Planning complete | - |
 | 4. Push Notification Infrastructure | 0/? | Not started | - |
 | 5. Onboarding & Anonymous Flow | 0/? | Not started | - |
 | 6. Analysis UI & Smart Notifications | 0/? | Not started | - |
@@ -153,4 +154,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 ---
 *Roadmap created: 2026-01-26*
-*Last updated: 2026-01-27 after Phase 2 execution (gap for webhook trigger logged to DEFERRED.md)*
+*Last updated: 2026-01-27 after Phase 3 planning complete (2 plans in 1 wave)*
