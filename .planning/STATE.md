@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-01-26)
 
 **Core value:** Users get hooked on improving their smile through engaging analysis and clear progress tracking — ready to pay before creating an account.
-**Current focus:** Phase 3 - Webhook Migration (next)
+**Current focus:** Phase 4 - Push Notification Infrastructure (next)
 
 ## Current Position
 
-Phase: 2 of 7 (Core API Migration) - COMPLETE
-Plan: 3 of 3 in current phase
-Status: Phase verified (gap logged for webhook trigger - see DEFERRED.md)
-Last activity: 2026-01-27 — Phase 2 execution complete, verification gap logged
+Phase: 3 of 7 (Webhook Migration) - COMPLETE (deployment deferred)
+Plan: 2 of 2 in current phase
+Status: Code complete, deployment requires human authentication (supabase login)
+Last activity: 2026-01-27 — Phase 3 execution complete, deployment deferred to DEFERRED.md
 
-Progress: [████████████████████] 100% (2 of 7 phases complete)
+Progress: [████████████████████████████] 100% (3 of 7 phases complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 6
-- Average duration: 1.8 minutes
-- Total execution time: 0.18 hours
+- Total plans completed: 8
+- Average duration: 2.0 minutes
+- Total execution time: 0.27 hours
 
 **By Phase:**
 
@@ -29,10 +29,11 @@ Progress: [████████████████████] 100% (2
 |-------|-------|-------|----------|
 | 01 - Backend Migration Foundation | 3 | 4.6 min | 1.5 min |
 | 02 - Core API Migration | 3 | 6.1 min | 2.0 min |
+| 03 - Webhook Migration | 2 | 4.4 min | 2.2 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-03 (1.8m), 02-01 (1.0m), 02-02 (2.9m), 02-03 (2.2m)
-- Trend: Consistent execution velocity, Phase 2 complete
+- Last 5 plans: 02-01 (1.0m), 02-02 (2.9m), 02-03 (2.2m), 03-01 (2.1m), 03-02 (2.3m)
+- Trend: Consistent execution velocity, Phase 3 complete (deployment deferred)
 
 *Updated after each plan completion*
 
@@ -61,6 +62,9 @@ Recent decisions affecting current work:
 | score-adjustment-logic | Preserve score adjustment logic (no scores ending in 0 or 5) | 02-02 | Implemented |
 | mobile-edge-function-migration | Mobile app uses Supabase edge functions instead of Vercel API for analysis creation | 02-03 | Implemented |
 | type-safe-edge-wrapper | Use invokeFunction<T> wrapper for type-safe edge function calls | 02-03 | Implemented |
+| stripe-deno-crypto | Use SubtleCryptoProvider for Stripe signature verification in Deno | 03-01 | Implemented |
+| sandbox-auth-exemption | Allow RevenueCat SANDBOX/TEST events without auth | 03-02 | Implemented |
+| webhook-no-verify-jwt | Deploy webhook functions with --no-verify-jwt flag | 03 | Pending (auth gate) |
 
 **From PROJECT.md:**
 - Value-first onboarding: Users drop off at early signup, need to be hooked first (Status: Pending)
@@ -81,7 +85,7 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-01-27
-Stopped at: Phase 2 complete (verification found 1 gap - webhook trigger deferred)
+Stopped at: Phase 3 UAT complete (4/7 tests passed, 3 skipped due to deployment blocker)
 Resume file: None
 
 ## Phase Completion Notes
@@ -95,3 +99,14 @@ Resume file: None
 ---
 *State initialized: 2026-01-26*
 *Last updated: 2026-01-27 after Phase 2 execution complete*
+
+**Phase 3 (Webhook Migration):**
+- Both plans (03-01, 03-02) code complete in single commit 94d49403
+- Code verified: 10/10 artifacts pass automated checks
+- Deployment deferred: Supabase CLI requires `supabase login` (interactive auth)
+- See DEFERRED.md for deployment instructions
+- Human verification needed after deployment (signature validation, E2E flows)
+
+---
+*State initialized: 2026-01-26*
+*Last updated: 2026-01-27 after Phase 3 execution complete (code verified, deployment deferred)*

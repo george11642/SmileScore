@@ -92,4 +92,66 @@ The following UAT tests were skipped as they require physical device testing:
 
 ---
 
-*Last updated: 2026-01-27 during /gsd:verify-work 2*
+## Phase 3 Execution (2026-01-27)
+
+### Webhook Edge Function Deployment
+
+**Type:** Authentication Gate
+**Status:** Pending deployment
+
+**What's Complete:**
+- [x] Stripe webhook Edge Function created (197 lines) - commit 94d49403
+- [x] RevenueCat webhook Edge Function created (347 lines) - commit 94d49403
+
+**What's Pending:**
+- [ ] `supabase login` - CLI authentication required
+- [ ] `supabase functions deploy stripe-webhook --no-verify-jwt`
+- [ ] `supabase functions deploy revenuecat-webhook --no-verify-jwt`
+
+**Environment Variables to Configure (after deployment):**
+1. **Stripe:**
+   - `STRIPE_API_KEY` - Stripe Dashboard -> Developers -> API keys
+   - `STRIPE_WEBHOOK_SIGNING_SECRET` - Stripe Dashboard -> Webhooks -> Endpoint signing secret
+
+2. **RevenueCat:**
+   - `REVENUECAT_WEBHOOK_SECRET` - RevenueCat Dashboard -> Webhooks -> Authorization token
+
+**Dashboard Configuration Required:**
+1. **Stripe:** Add webhook endpoint URL to Stripe Dashboard -> Webhooks
+2. **RevenueCat:** Add webhook endpoint URL to RevenueCat Dashboard -> Webhooks
+
+**Why deferred:** Supabase CLI requires interactive browser authentication (`supabase login`)
+
+---
+
+## Phase 3 UAT (2026-01-27)
+
+### UAT Tests Requiring Deployment
+
+**Type:** checkpoint:human-action
+**Status:** Skipped during autonomous UAT
+
+The following UAT tests were skipped as they require Edge Function deployment:
+
+1. **Test 5: Stripe Webhook Deployed to Supabase**
+   - Requires: `supabase login` + `supabase functions deploy stripe-webhook --no-verify-jwt`
+   - Verify: Function accessible at edge function URL
+
+2. **Test 6: RevenueCat Webhook Deployed to Supabase**
+   - Requires: `supabase login` + `supabase functions deploy revenuecat-webhook --no-verify-jwt`
+   - Verify: Function accessible at edge function URL
+
+3. **Test 7: Stripe CLI Webhook Test**
+   - Requires: Tests 5-6 complete + `stripe trigger checkout.session.completed`
+   - Verify: Webhook returns 200, database updated
+
+**Code-verifiable tests passed:** 4/7 (Tests 1-4 verified programmatically)
+**UAT report:** `.planning/phases/03-webhook-migration/03-UAT.md`
+
+---
+
+*Last updated: 2026-01-27 during Phase 3 UAT*
+- [ ] Manual action: Manual action (phase 3, iteration 2)
+- [ ] Manual action: Manual action (phase 3, iteration 1)
+- [ ] Manual action: Manual action (phase 3, iteration 1)
+- [ ] Manual action: Manual action (phase 3, iteration 2)
