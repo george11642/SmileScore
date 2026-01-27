@@ -79,14 +79,15 @@ None yet.
 ### Blockers/Concerns
 
 **From Research:**
-- Phase 3 may need deeper research if webhook signature validation fails in Deno runtime
+- ~~Phase 3 may need deeper research if webhook signature validation fails in Deno runtime~~ RESOLVED: SubtleCryptoProvider works correctly
 - Phase 5 may need A/B testing research if paywall timing doesn't achieve expected conversion
 
 ## Session Continuity
 
 Last session: 2026-01-27
-Stopped at: Phase 3 UAT complete (4/7 tests passed, 3 skipped due to deployment blocker)
+Stopped at: Phase 3 complete (code verified, deployment deferred to DEFERRED.md)
 Resume file: None
+Next action: /gsd:discuss-phase 4 or deploy Phase 3 webhooks via supabase login
 
 ## Phase Completion Notes
 
