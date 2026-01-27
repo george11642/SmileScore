@@ -5,33 +5,34 @@
 See: .planning/PROJECT.md (updated 2026-01-26)
 
 **Core value:** Users get hooked on improving their smile through engaging analysis and clear progress tracking — ready to pay before creating an account.
-**Current focus:** Phase 1 - Backend Migration Foundation
+**Current focus:** Phase 2 - Core API Migration
 
 ## Current Position
 
-Phase: 1 of 7 (Backend Migration Foundation)
-Plan: 3 of 3 in current phase
-Status: Phase complete
-Last activity: 2026-01-27 — Completed 01-03-PLAN.md (RLS Test Suite)
+Phase: 2 of 7 (Core API Migration)
+Plan: 1 of 3 in current phase
+Status: In progress
+Last activity: 2026-01-27 — Completed 02-01-PLAN.md (Schema Foundation)
 
-Progress: [██████████] 100%
+Progress: [███░░░░░░░] 28%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 3
-- Average duration: 1.5 minutes
-- Total execution time: 0.08 hours
+- Total plans completed: 4
+- Average duration: 1.4 minutes
+- Total execution time: 0.09 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01 - Backend Migration Foundation | 3 | 4.6 min | 1.5 min |
+| 02 - Core API Migration | 1 | 1.0 min | 1.0 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (1.2m), 01-02 (1.6m), 01-03 (1.8m)
-- Trend: Stable velocity
+- Last 5 plans: 01-01 (1.2m), 01-02 (1.6m), 01-03 (1.8m), 02-01 (1.0m)
+- Trend: Efficient execution
 
 *Updated after each plan completion*
 
@@ -52,6 +53,8 @@ Recent decisions affecting current work:
 | pgtap-testing-framework | Use pgTAP for database RLS testing | 01-03 | Implemented |
 | test-auth-simulation | Simulate auth context via request.jwt.claims for RLS tests | 01-03 | Implemented |
 | test-rollback-cleanup | Use ROLLBACK for test cleanup to prevent data pollution | 01-03 | Implemented |
+| multi-photo-jsonb-storage | Use JSONB for photos array to store multi-photo metadata (url, storage_path, angle) | 02-01 | Implemented |
+| migration-idempotency | Use IF NOT EXISTS with DEFAULT NULL for non-breaking schema changes | 02-01 | Implemented |
 
 **From PROJECT.md:**
 - Value-first onboarding: Users drop off at early signup, need to be hooked first (Status: Pending)
@@ -72,9 +75,9 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-01-27
-Stopped at: Completed 01-03-PLAN.md (Phase 01 complete)
+Stopped at: Completed 02-01-PLAN.md (Schema Foundation)
 Resume file: None
 
 ---
 *State initialized: 2026-01-26*
-*Last updated: 2026-01-27 after completing plan 01-03*
+*Last updated: 2026-01-27 after completing plan 02-01*
