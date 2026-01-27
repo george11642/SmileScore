@@ -66,7 +66,30 @@ Either run `/gsd:plan-phase 2 --gaps` to add webhook trigger, or update success 
 
 ---
 
-*Last updated: 2026-01-27 during /gsd:execute-phase 2*
-- [ ] Manual action: Manual action (phase 2, iteration 1)
-- [ ] Manual action: Manual action (phase 2, iteration 1)
-- [ ] Manual action: Manual action (phase 2, iteration 1)
+## Phase 2 UAT (2026-01-27)
+
+### UAT Tests Requiring Human Verification
+
+**Type:** checkpoint:human-verify
+**Status:** Skipped during autonomous UAT
+
+The following UAT tests were skipped as they require physical device testing:
+
+1. **Test 3: Mobile App Photo Upload**
+   - Requires: Physical device with camera, Supabase storage bucket configured
+   - Action: Open camera, capture photo, verify upload to user-photos bucket
+
+2. **Test 4: Immediate Analysis Response**
+   - Requires: Running mobile app with edge function deployed
+   - Action: Capture photo, verify edge function returns in <2 seconds with status='processing'
+
+3. **Test 5: Background Processing Completion**
+   - Requires: OpenAI API key configured in Supabase Dashboard
+   - Action: Verify analysis completes within 60 seconds with valid score
+
+**Code-verifiable tests passed:** 4/7 (Tests 1, 2, 6, 7)
+**UAT report:** `.planning/phases/02-core-api-migration/02-UAT.md`
+
+---
+
+*Last updated: 2026-01-27 during /gsd:verify-work 2*
