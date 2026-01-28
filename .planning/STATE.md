@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-01-26)
 ## Current Position
 
 Phase: 6 of 7 (Analysis UI & Smart Notifications)
-Plan: 1 of 7 in current phase (06-01 complete)
-Status: Category data types and animated components complete
-Last activity: 2026-01-28 — Completed 06-01-PLAN.md (category animated components)
+Plan: 2 of 7 in current phase (06-01, 06-02 complete)
+Status: Full analysis breakdown screen with animated categories complete
+Last activity: 2026-01-28 — Completed 06-02-PLAN.md (AnalysisResultsScreen)
 
-Progress: [██████████████████████████████████░░] 92% (22 of 24 plans complete)
+Progress: [███████████████████████████████████░] 96% (23 of 24 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 22
+- Total plans completed: 23
 - Average duration: 2.2 minutes
-- Total execution time: 0.96 hours
+- Total execution time: 1.01 hours
 
 **By Phase:**
 
@@ -32,11 +32,11 @@ Progress: [███████████████████████
 | 03 - Webhook Migration | 2 | 4.4 min | 2.2 min |
 | 04 - Push Notification Infrastructure | 3 | 6.0 min | 2.0 min |
 | 05 - Onboarding & Anonymous Flow | 6 | 25.3 min | 4.2 min |
-| 06 - Analysis UI & Smart Notifications | 5 | 13.7 min | 2.7 min |
+| 06 - Analysis UI & Smart Notifications | 6 | 16.7 min | 2.8 min |
 
 **Recent Trend:**
-- Last 5 plans: 06-04 (1.5m), 06-00 (3.0m), 06-03 (4.0m), 06-05 (1.2m), 06-01 (4.0m)
-- Trend: Phase 6 steady execution - UI components built
+- Last 5 plans: 06-00 (3.0m), 06-03 (4.0m), 06-05 (1.2m), 06-01 (4.0m), 06-02 (3.0m)
+- Trend: Phase 6 nearing completion - UI integration complete
 
 *Updated after each plan completion*
 
@@ -111,6 +111,8 @@ Recent decisions affecting current work:
 | category-fallback-generation | Extract AI categories primary, generate from overall score fallback for legacy data | 06-01 | Implemented |
 | animated-textinput-pattern | Use AnimatedTextInput with useAnimatedProps for number counters (no React state) | 06-01 | Implemented |
 | staggered-animation-delays | Animation delays based on index * 150ms for sequential reveals | 06-01 | Implemented |
+| navigation-param-flexibility | Support both analysisId (lazy load) and analysis object (direct) via navigation params | 06-02 | Implemented |
+| subscription-gated-button-placement | Show 'View Full Breakdown' only for subscribed users with AI category data | 06-02 | Implemented |
 
 **From PROJECT.md:**
 - Value-first onboarding: Users drop off at early signup, need to be hooked first (Status: Pending)
@@ -131,9 +133,9 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-01-28
-Stopped at: Completed 06-01-PLAN.md (category animated components)
+Stopped at: Completed 06-02-PLAN.md (AnalysisResultsScreen)
 Resume file: None
-Next action: Continue Phase 6 - 2 more plans to complete (06-02, 06-06)
+Next action: Continue Phase 6 - 1 more plan to complete (06-06 final UAT)
 
 ## Phase Completion Notes
 
@@ -147,12 +149,12 @@ Next action: Continue Phase 6 - 2 more plans to complete (06-02, 06-06)
 
 **Phase 6 UAT Status:**
 - 06-00: AI category breakdown (Plan complete)
-- 06-01: Category animated components (Plan complete - just finished)
-- 06-02: Smart notification UI (Pending - next)
+- 06-01: Category animated components (Plan complete)
+- 06-02: AnalysisResultsScreen (Plan complete - just finished)
 - 06-03: Daily care reminder (Plan complete)
 - 06-04: Behavior notification functions (Plan complete)
 - 06-05: Scheduled behavior analysis (Plan complete)
-- 06-06: Full phase UAT (Pending)
+- 06-06: Full phase UAT (Pending - next)
 
 ---
 
@@ -248,7 +250,14 @@ Next action: Continue Phase 6 - 2 more plans to complete (06-02, 06-06)
   - CategoryCard with expandable AI-generated tips
   - CategoryReveal wrapper for staggered entrance animations
   - Handles both AI-generated and legacy data transparently
+- Plan 06-02: AnalysisResultsScreen complete
+  - Commits: d3a6eb65, 03d1ebf7
+  - Full analysis breakdown screen with animated categories
+  - Navigation route added to App.tsx MainStack
+  - "View Full Breakdown" button in AnalysisDetailScreen for subscribed users
+  - Integrates all category components from 06-01
+  - Share and camera actions in screen footer
 
 ---
 *State initialized: 2026-01-26*
-*Last updated: 2026-01-28 after Phase 6 Plan 01 execution complete*
+*Last updated: 2026-01-28 after Phase 6 Plan 02 execution complete*
