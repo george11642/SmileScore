@@ -3,10 +3,12 @@
 import { useState } from 'react';
 import { AdminProtectedRoute } from '@/components/auth/AdminProtectedRoute';
 import { useAuth } from '@/lib/auth/context';
+import { createClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 
 export default function AdminSubscriptionsPage() {
   const { user } = useAuth();
+  const supabase = createClient();
   const [email, setEmail] = useState('');
   const [makeAffiliate, setMakeAffiliate] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -22,33 +24,27 @@ export default function AdminSubscriptionsPage() {
     setReferralLink(null);
 
     try {
-      const response = await fetch('/api/admin/grant-subscription', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      const { data, error } = await supabase.functions.invoke('admin-grant-subscription', {
+        body: {
           email: email.trim(),
           makeAffiliate,
-        }),
+        },
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to grant subscription');
+      if (error) {
+        throw new Error(error.message || 'Failed to grant subscription');
       }
 
       setMessage({
         type: 'success',
         text: `Success! Subscription granted${makeAffiliate ? ' and affiliate created' : ''} for ${email}`,
       });
-      
+
       // Set referral link if provided
       if (data.referralLink) {
         setReferralLink(data.referralLink);
       }
-      
+
       setEmail('');
     } catch (error: any) {
       setMessage({

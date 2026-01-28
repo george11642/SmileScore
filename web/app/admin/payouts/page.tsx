@@ -155,23 +155,18 @@ export default function AdminPayoutsPage() {
     try {
       const payoutAmount = parseFloat(amount);
 
-      // Create payout via API route (handles email sending)
-      const response = await fetch('/api/admin/payouts/create', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      // Create payout via edge function (handles email sending)
+      const { data, error } = await supabase.functions.invoke('admin-create-payout', {
+        body: {
           affiliate_id: selectedAffiliate,
           amount: payoutAmount,
           method,
           notes,
-        }),
+        },
       });
 
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Failed to create payout');
+      if (error) {
+        throw new Error(error.message || 'Failed to create payout');
       }
 
       // Reset form

@@ -76,17 +76,15 @@ export function ReportGenerator() {
     }
 
     try {
-      const response = await fetch('/api/dentist/share-report', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const { data, error } = await supabase.functions.invoke('dentist-share-report', {
+        body: {
           recipientEmail,
           recipientName,
           reportSummary,
-        }),
+        },
       });
 
-      if (!response.ok) throw new Error('Failed to share report');
+      if (error) throw error;
 
       alert('Report summary sent successfully!');
     } catch (error: any) {
