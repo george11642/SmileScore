@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-01-26)
 ## Current Position
 
 Phase: 7 of 7 (Vercel Decommission) - IN PROGRESS
-Plan: 3 of 4 complete (07-03 Remaining Components Rewiring)
-Status: All page components rewired to Supabase queries and edge functions
-Last activity: 2026-01-28 — Completed 07-03-PLAN.md
+Plan: 5 of 6 complete (07-05 Realtime Analysis Updates)
+Status: Real-time subscriptions added, polling eliminated
+Last activity: 2026-01-28 — Completed 07-05-PLAN.md
 
-Progress: [████████████████████████████████████████] 100% (26 of 26 plans complete)
+Progress: [████████████████████████████████████████] 100% (27 of 27 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 26
+- Total plans completed: 27
 - Average duration: 2.4 minutes
-- Total execution time: 1.25 hours
+- Total execution time: 1.27 hours
 
 **By Phase:**
 
@@ -33,11 +33,11 @@ Progress: [███████████████████████
 | 04 - Push Notification Infrastructure | 3 | 6.0 min | 2.0 min |
 | 05 - Onboarding & Anonymous Flow | 6 | 25.3 min | 4.2 min |
 | 06 - Analysis UI & Smart Notifications | 6 | 16.7 min | 2.8 min |
-| 07 - Vercel Decommission | 3 | 13.7 min | 4.6 min |
+| 07 - Vercel Decommission | 5 | 15.3 min | 3.1 min |
 
 **Recent Trend:**
-- Last 5 plans: 06-01 (4.0m), 06-02 (3.0m), 07-01 (3.3m), 07-02 (3.4m), 07-03 (7.0m)
-- Trend: Phase 7 nearing completion - rewiring complete
+- Last 5 plans: 06-02 (3.0m), 07-01 (3.3m), 07-02 (3.4m), 07-03 (7.0m), 07-05 (1.6m)
+- Trend: Phase 7 nearing completion - real-time updates added
 
 *Updated after each plan completion*
 
@@ -109,6 +109,9 @@ Recent decisions affecting current work:
 | admin-edge-verification | Admin edge functions verify is_admin profile field before any privileged operations | 07-03 | Implemented |
 | resend-direct-api-calls | Edge functions call Resend API directly via fetch instead of importing Node.js email utilities | 07-03 | Implemented |
 | push-token-type-detection | Detect token type (WebPushToken[ vs Expo) to route to appropriate push notification method | 07-03 | Implemented |
+| realtime-subscription-pattern | Use Supabase Realtime postgres_changes for live analysis status updates instead of polling | 07-05 | Implemented |
+| channel-cleanup-useeffect | Clean up Realtime channel in useEffect return function to prevent memory leaks | 07-05 | Implemented |
+| typed-realtime-callbacks | Define typed payload interfaces for real-time event handlers for type safety | 07-05 | Implemented |
 | timezone-aware-scheduling | Streak checks run 4x daily to catch users in different timezones before window expires | 06-05 | Implemented |
 | fault-tolerant-batch-checks | Edge Function continues other checks even if one fails for partial success | 06-05 | Implemented |
 | emoji-icons-for-mvp | Use emoji icons for category visual identity, Lottie animations planned for future | 06-01 | Implemented |
@@ -142,9 +145,9 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-01-28
-Stopped at: Completed 07-03-PLAN.md (Remaining Components Rewiring)
+Stopped at: Completed 07-05-PLAN.md (Realtime Analysis Updates)
 Resume file: None
-Next action: Execute 07-04 (Final cleanup and verification)
+Next action: Execute 07-06 (Final cleanup and verification)
 
 ## Phase Completion Notes
 
@@ -285,8 +288,30 @@ Next action: Execute 07-04 (Final cleanup and verification)
   - Web edge function wrapper matching mobile pattern
   - Rewired pricing, subscription, and success pages
   - All /api/stripe/* fetch calls removed
-  - Next: Image upload migration (07-02)
+- Plan 07-02: Image upload edge function complete
+  - Commit: b1e58a01
+  - Created image-upload edge function with storage, validation, multi-upload
+  - Client-side limits pattern for usage checks
+  - Simplified routines-generate edge function
+  - All image upload components rewired
+- Plan 07-03: Remaining components rewiring complete
+  - Commits: 94c2f9e6, 84f07a9c
+  - Admin edge functions (send-notification, send-email) with authorization
+  - Resend API direct integration for email sending
+  - Push token type detection (WebPush vs Expo)
+  - All remaining components fully migrated to Supabase
+- Plan 07-04: API routes cleanup complete
+  - Commit: 23b2ccaa
+  - Deleted all /web/app/api/* route files
+  - Verified all imports resolved
+  - Next.js API routes fully removed
+- Plan 07-05: Realtime subscriptions complete
+  - Commits: 225b666f, 421c9a54
+  - Created real-time subscription utilities (subscribeToAnalysis, subscribeToUserAnalyses)
+  - Analysis detail page with live status updates
+  - Eliminated polling patterns
+  - Proper channel cleanup on unmount
 
 ---
 *State initialized: 2026-01-26*
-*Last updated: 2026-01-28 after 07-01 execution complete (Phase 7 started, 1/4 plans)*
+*Last updated: 2026-01-28 after 07-05 execution complete (Phase 7: 5/6 plans)*
