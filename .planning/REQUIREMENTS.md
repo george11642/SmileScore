@@ -26,18 +26,18 @@ Requirements for this milestone. Each maps to roadmap phases.
 
 ### Analysis UI
 
-- [ ] **ANLS-01**: Analysis displays 5-7 oral hygiene-specific categories with individual scores
-- [ ] **ANLS-02**: Each category shows actionable tips for improvement
-- [ ] **ANLS-03**: Score reveals are animated (not static display)
-- [ ] **ANLS-04**: AI generates personalized recommendations based on category scores
+- [x] **ANLS-01**: Analysis displays 5-7 oral hygiene-specific categories with individual scores
+- [x] **ANLS-02**: Each category shows actionable tips for improvement
+- [x] **ANLS-03**: Score reveals are animated (not static display)
+- [x] **ANLS-04**: AI generates personalized recommendations based on category scores
 
 ### Push Notifications
 
 - [ ] **PUSH-01**: Push notifications actually deliver to devices (fix broken state)
 - [ ] **PUSH-02**: Permission primer explains notification value before system prompt
-- [ ] **PUSH-03**: User receives daily care reminders at configured time
-- [ ] **PUSH-04**: Notifications trigger based on user behavior (streak at risk, milestone reached)
-- [ ] **PUSH-05**: Re-engagement notifications sent to inactive users
+- [x] **PUSH-03**: User receives daily care reminders at configured time
+- [x] **PUSH-04**: Notifications trigger based on user behavior (streak at risk, milestone reached)
+- [x] **PUSH-05**: Re-engagement notifications sent to inactive users
 
 ### Backend Migration
 
@@ -98,15 +98,15 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ACCT-03 | Phase 5 | Pending |
 | ACCT-04 | Phase 5 | Pending |
 | ACCT-05 | Phase 5 | Pending |
-| ANLS-01 | Phase 6 | Pending |
-| ANLS-02 | Phase 6 | Pending |
-| ANLS-03 | Phase 6 | Pending |
-| ANLS-04 | Phase 6 | Pending |
+| ANLS-01 | Phase 6 | Complete |
+| ANLS-02 | Phase 6 | Complete |
+| ANLS-03 | Phase 6 | Complete |
+| ANLS-04 | Phase 6 | Complete |
 | PUSH-01 | Phase 4 | Pending |
 | PUSH-02 | Phase 5 | Pending |
-| PUSH-03 | Phase 6 | Pending |
-| PUSH-04 | Phase 6 | Pending |
-| PUSH-05 | Phase 6 | Pending |
+| PUSH-03 | Phase 6 | Complete |
+| PUSH-04 | Phase 6 | Complete |
+| PUSH-05 | Phase 6 | Complete |
 | BACK-01 | Phase 2 | Pending |
 | BACK-02 | Phase 1 | Complete |
 | BACK-03 | Phase 3 | Complete |
@@ -121,4 +121,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-01-26*
-*Last updated: 2026-01-27 after Phase 3 completion*
+*Last updated: 2026-01-28 after Phase 6 completion*

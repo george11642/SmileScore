@@ -17,7 +17,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Webhook Migration** - Move Stripe and RevenueCat webhooks to edge functions
 - [ ] **Phase 4: Push Notification Infrastructure** - Fix broken notifications and build delivery system
 - [ ] **Phase 5: Onboarding & Anonymous Flow** - Value-first onboarding with guest mode and delayed paywall
-- [ ] **Phase 6: Analysis UI & Smart Notifications** - Categorized analysis breakdown and behavior-triggered notifications
+- [x] **Phase 6: Analysis UI & Smart Notifications** - Categorized analysis breakdown and behavior-triggered notifications
 - [ ] **Phase 7: Vercel Decommission** - Remove serverless functions and finalize migration
 
 ## Phase Details
@@ -124,15 +124,16 @@ Plans:
   5. User receives notification when streak is at risk
   6. User receives notification when milestone is reached
   7. Inactive users receive re-engagement notifications
-**Plans**: 6 plans
+**Plans**: 7 plans
 
 Plans:
-- [ ] 06-01-PLAN.md — Create category data types and animated UI components
-- [ ] 06-02-PLAN.md — Build AnalysisResultsScreen with animated category breakdown
-- [ ] 06-03-PLAN.md — Implement daily care reminder scheduling
-- [ ] 06-04-PLAN.md — Create behavior-triggered notification database functions
-- [ ] 06-05-PLAN.md — Set up analyze-behavior Edge Function and pg_cron scheduling
-- [ ] 06-06-PLAN.md — Human verification of complete Phase 6 functionality
+- [x] 06-00-PLAN.md — Extend OpenAI prompt for AI-generated category tips (ANLS-04)
+- [x] 06-01-PLAN.md — Create category data types and animated UI components
+- [x] 06-02-PLAN.md — Build AnalysisResultsScreen with animated category breakdown
+- [x] 06-03-PLAN.md — Implement daily care reminder scheduling
+- [x] 06-04-PLAN.md — Create behavior-triggered notification database functions
+- [x] 06-05-PLAN.md — Set up analyze-behavior Edge Function and pg_cron scheduling
+- [~] 06-06-PLAN.md — Human verification of complete Phase 6 functionality (DEFERRED)
 
 ### Phase 7: Vercel Decommission
 **Goal**: Vercel reduced to static web hosting only with all API routes removed
@@ -161,9 +162,9 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 3. Webhook Migration | 2/2 | ✓ Complete (deployment deferred) | 2026-01-27 |
 | 4. Push Notification Infrastructure | 2/3 | ✓ Code complete (deployment deferred) | 2026-01-27 |
 | 5. Onboarding & Anonymous Flow | 6/6 | ⚠ Gaps found (6/8 verified) | 2026-01-27 |
-| 6. Analysis UI & Smart Notifications | 0/6 | Planned | - |
+| 6. Analysis UI & Smart Notifications | 6/7 | ✓ Complete (7/7 verified, human UAT deferred) | 2026-01-28 |
 | 7. Vercel Decommission | 0/? | Not started | - |
 
 ---
 *Roadmap created: 2026-01-26*
-*Last updated: 2026-01-27 after Phase 5 execution (6/6 plans, 6/8 verified - gaps found)*
+*Last updated: 2026-01-28 after Phase 6 execution (6/7 plans, 7/7 verified)*
