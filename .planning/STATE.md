@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-01-26)
 ## Current Position
 
 Phase: 7 of 7 (Vercel Decommission) - IN PROGRESS
-Plan: 1 of 4 complete (07-01 Stripe Edge Functions Migration)
-Status: Stripe operations migrated to edge functions
-Last activity: 2026-01-28 — Completed 07-01-PLAN.md
+Plan: 2 of 4 complete (07-02 Dashboard & Analysis Pages Rewiring)
+Status: Dashboard and analysis pages use edge functions and direct queries
+Last activity: 2026-01-28 — Completed 07-02-PLAN.md
 
-Progress: [████████████████████████████████████████] 100% (24 of 24 plans complete)
+Progress: [████████████████████████████████████████] 100% (25 of 25 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 24
-- Average duration: 2.3 minutes
-- Total execution time: 1.07 hours
+- Total plans completed: 25
+- Average duration: 2.4 minutes
+- Total execution time: 1.13 hours
 
 **By Phase:**
 
@@ -33,10 +33,10 @@ Progress: [███████████████████████
 | 04 - Push Notification Infrastructure | 3 | 6.0 min | 2.0 min |
 | 05 - Onboarding & Anonymous Flow | 6 | 25.3 min | 4.2 min |
 | 06 - Analysis UI & Smart Notifications | 6 | 16.7 min | 2.8 min |
-| 07 - Vercel Decommission | 1 | 3.3 min | 3.3 min |
+| 07 - Vercel Decommission | 2 | 6.7 min | 3.4 min |
 
 **Recent Trend:**
-- Last 5 plans: 06-03 (4.0m), 06-05 (1.2m), 06-01 (4.0m), 06-02 (3.0m), 07-01 (3.3m)
+- Last 5 plans: 06-05 (1.2m), 06-01 (4.0m), 06-02 (3.0m), 07-01 (3.3m), 07-02 (3.4m)
 - Trend: Phase 7 started - infrastructure consolidation
 
 *Updated after each plan completion*
@@ -117,6 +117,8 @@ Recent decisions affecting current work:
 | stripe-edge-client-pattern | Use shared Stripe client utility (_shared/stripe.ts) for edge functions | 07-01 | Implemented |
 | web-edge-wrapper | Create web edge function wrapper matching mobile pattern | 07-01 | Implemented |
 | success-verification-supabase | Verify checkout success via Supabase subscription query with polling | 07-01 | Implemented |
+| simplified-routines-generate | Simplified routines-generate edge function without complex merge logic | 07-02 | Implemented |
+| client-side-limits-pattern | Client-side limits.ts accepts SupabaseClient parameter for client component use | 07-02 | Implemented |
 
 **From PROJECT.md:**
 - Value-first onboarding: Users drop off at early signup, need to be hooked first (Status: Pending)
@@ -137,9 +139,9 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-01-28
-Stopped at: Completed 07-01-PLAN.md (Stripe Edge Functions Migration)
+Stopped at: Completed 07-02-PLAN.md (Dashboard & Analysis Pages Rewiring)
 Resume file: None
-Next action: Execute 07-02 (Image Upload Migration)
+Next action: Execute 07-03 (Remaining Routes Migration)
 
 ## Phase Completion Notes
 
