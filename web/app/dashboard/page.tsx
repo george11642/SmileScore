@@ -5,6 +5,7 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { SubscriptionGate } from '@/components/auth/SubscriptionGate';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { checkAnalysisLimit } from '@/lib/analysis/limits';
 import Link from 'next/link';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -110,13 +111,10 @@ export default function DashboardPage() {
 
     setSubscription(subData);
 
-    // Load limit info
+    // Load limit info via direct Supabase query
     try {
-      const limitResponse = await fetch('/api/analyses/limit');
-      if (limitResponse.ok) {
-        const limitData = await limitResponse.json();
-        setLimitInfo(limitData);
-      }
+      const limitData = await checkAnalysisLimit(supabase, user.id);
+      setLimitInfo(limitData);
     } catch (error) {
       console.error('Failed to load limit info:', error);
     }

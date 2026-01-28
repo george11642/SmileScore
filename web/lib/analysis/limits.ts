@@ -1,19 +1,16 @@
-import { createClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 const ANALYSIS_LIMIT = 100; // Effectively unlimited (fair use)
 
 export async function checkAnalysisLimit(
-  userId: string,
-  supabaseClient?: SupabaseClient
+  supabase: SupabaseClient,
+  userId: string
 ): Promise<{
   allowed: boolean;
   remaining: number;
   limit: number;
   tier: string | null;
 }> {
-  const supabase = supabaseClient || await createClient();
-
   // Get user's subscription
   const { data: subscription } = await supabase
     .from('subscriptions')
@@ -68,14 +65,14 @@ export async function checkAnalysisLimit(
 }
 
 export async function enforceAnalysisLimit(
-  userId: string,
-  supabaseClient?: SupabaseClient
+  supabase: SupabaseClient,
+  userId: string
 ): Promise<{
   allowed: boolean;
   shouldLock: boolean;
   message?: string;
 }> {
-  const limitCheck = await checkAnalysisLimit(userId, supabaseClient);
+  const limitCheck = await checkAnalysisLimit(supabase, userId);
 
   // Always allow analysis creation (users can analyze even without subscription)
   // But mark as locked if no subscription or limit reached (for UI blurring)
@@ -87,4 +84,3 @@ export async function enforceAnalysisLimit(
     message: shouldLock ? 'Analysis will be locked (no subscription or limit reached)' : undefined,
   };
 }
-
