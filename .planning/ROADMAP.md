@@ -145,10 +145,15 @@ Plans:
   3. Real-time subscriptions replace polling for analysis completion
   4. Vercel deployment contains only static files (no serverless functions)
   5. Production traffic flows through Supabase infrastructure exclusively
-**Plans**: TBD
+**Plans**: 6 plans
 
 Plans:
-- [ ] TBD during plan-phase
+- [ ] 07-01-PLAN.md -- Create Stripe edge functions and web client wrapper
+- [ ] 07-02-PLAN.md -- Rewire dashboard and analysis pages to direct Supabase queries
+- [ ] 07-03-PLAN.md -- Rewire notification, affiliate, admin, and dentist components
+- [ ] 07-04-PLAN.md -- Delete all API routes and configure static export
+- [ ] 07-05-PLAN.md -- Add Supabase Realtime subscriptions for live updates
+- [ ] 07-06-PLAN.md -- Verify complete decommission (automated + human)
 
 ## Progress
 
@@ -163,8 +168,8 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 4. Push Notification Infrastructure | 2/3 | ✓ Code complete (deployment deferred) | 2026-01-27 |
 | 5. Onboarding & Anonymous Flow | 6/6 | ⚠ Gaps found (6/8 verified) | 2026-01-27 |
 | 6. Analysis UI & Smart Notifications | 6/7 | ✓ Complete (7/7 verified, human UAT deferred) | 2026-01-28 |
-| 7. Vercel Decommission | 0/? | Not started | - |
+| 7. Vercel Decommission | 0/6 | Planned | - |
 
 ---
 *Roadmap created: 2026-01-26*
-*Last updated: 2026-01-28 after Phase 6 execution (6/7 plans, 7/7 verified)*
+*Last updated: 2026-01-28 after Phase 7 planning (6 plans in 3 waves)*
