@@ -46,7 +46,7 @@ Requirements for this milestone. Each maps to roadmap phases.
 - [x] **BACK-03**: Stripe webhook migrated to Supabase edge function
 - [x] **BACK-04**: RevenueCat webhook migrated to Supabase edge function
 - [ ] **BACK-05**: Client apps use direct Supabase queries for reads (RLS-protected)
-- [ ] **BACK-06**: Vercel reduced to static web hosting only (no serverless functions)
+- [x] **BACK-06**: Vercel reduced to static web hosting only (no serverless functions)
 
 ## v2 Requirements
 
@@ -112,7 +112,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BACK-03 | Phase 3 | Complete |
 | BACK-04 | Phase 3 | Complete |
 | BACK-05 | Phase 2 | Pending |
-| BACK-06 | Phase 7 | Pending |
+| BACK-06 | Phase 7 | Complete |
 
 **Coverage:**
 - v1 requirements: 26 total
@@ -121,4 +121,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-01-26*
-*Last updated: 2026-01-28 after Phase 6 completion*
+*Last updated: 2026-01-28 after Phase 7 completion (BACK-06 Complete)*

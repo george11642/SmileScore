@@ -18,7 +18,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 4: Push Notification Infrastructure** - Fix broken notifications and build delivery system
 - [ ] **Phase 5: Onboarding & Anonymous Flow** - Value-first onboarding with guest mode and delayed paywall
 - [x] **Phase 6: Analysis UI & Smart Notifications** - Categorized analysis breakdown and behavior-triggered notifications
-- [ ] **Phase 7: Vercel Decommission** - Remove serverless functions and finalize migration
+- [x] **Phase 7: Vercel Decommission** - Remove serverless functions and finalize migration
 
 ## Phase Details
 
@@ -148,12 +148,12 @@ Plans:
 **Plans**: 6 plans
 
 Plans:
-- [ ] 07-01-PLAN.md -- Create Stripe edge functions and web client wrapper
-- [ ] 07-02-PLAN.md -- Rewire dashboard and analysis pages to direct Supabase queries
-- [ ] 07-03-PLAN.md -- Rewire notification, affiliate, admin, and dentist components
-- [ ] 07-04-PLAN.md -- Delete all API routes and configure static export
-- [ ] 07-05-PLAN.md -- Add Supabase Realtime subscriptions for live updates
-- [ ] 07-06-PLAN.md -- Verify complete decommission (automated + human)
+- [x] 07-01-PLAN.md -- Create Stripe edge functions and web client wrapper
+- [x] 07-02-PLAN.md -- Rewire dashboard and analysis pages to direct Supabase queries
+- [x] 07-03-PLAN.md -- Rewire notification, affiliate, admin, and dentist components
+- [x] 07-04-PLAN.md -- Delete all API routes and configure static export
+- [x] 07-05-PLAN.md -- Add Supabase Realtime subscriptions for live updates
+- [~] 07-06-PLAN.md -- Verify complete decommission (automated + human) (DEFERRED)
 
 ## Progress
 
@@ -168,8 +168,8 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 4. Push Notification Infrastructure | 2/3 | ✓ Code complete (deployment deferred) | 2026-01-27 |
 | 5. Onboarding & Anonymous Flow | 6/6 | ⚠ Gaps found (6/8 verified) | 2026-01-27 |
 | 6. Analysis UI & Smart Notifications | 6/7 | ✓ Complete (7/7 verified, human UAT deferred) | 2026-01-28 |
-| 7. Vercel Decommission | 0/6 | Planned | - |
+| 7. Vercel Decommission | 5/6 | ✓ Complete (5/5 verified, human UAT deferred) | 2026-01-28 |
 
 ---
 *Roadmap created: 2026-01-26*
-*Last updated: 2026-01-28 after Phase 7 planning (6 plans in 3 waves)*
+*Last updated: 2026-01-28 after Phase 7 execution complete (5/5 success criteria verified)*
