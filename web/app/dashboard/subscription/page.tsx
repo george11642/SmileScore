@@ -68,20 +68,14 @@ export default function SubscriptionPage() {
     }
 
     try {
-      // Redirect to Stripe Customer Portal (for web purchases, including Expo web app)
-      const response = await fetch('/api/stripe/create-portal', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+      // Use edge function instead of API route
+      const { invokeFunction } = await import('@/lib/supabase/functions');
+      const baseUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
+
+      const data = await invokeFunction<{ url: string }>('stripe-portal', {
+        returnUrl: `${baseUrl}/dashboard/subscription`,
       });
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || `Failed to create portal session: ${response.status}`);
-      }
-
-      const data = await response.json();
       if (data.url) {
         window.location.href = data.url;
       } else {

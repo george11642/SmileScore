@@ -25,22 +25,40 @@ function SubscriptionSuccessContent() {
       return;
     }
 
-    // Verify the session
+    // Verify the session by checking Supabase subscription
     const verifySession = async () => {
       try {
-        const response = await fetch(`/api/stripe/verify-session?session_id=${sessionId}`);
-        
-        if (!response.ok) {
-          const data = await response.json();
-          throw new Error(data.error || 'Failed to verify session');
+        // Import at runtime to avoid client-side issues
+        const { createClient } = await import('@/lib/supabase/client');
+        const supabase = createClient();
+
+        // Poll for subscription (webhook may take a moment)
+        let attempts = 0;
+        const maxAttempts = 10;
+        const pollInterval = 1000; // 1 second
+
+        while (attempts < maxAttempts) {
+          const { data: subscription, error } = await supabase
+            .from('subscriptions')
+            .select('id, status')
+            .eq('status', 'active')
+            .maybeSingle();
+
+          if (subscription) {
+            setStatus('verified');
+            return;
+          }
+
+          if (error && error.code !== 'PGRST116') {
+            throw error;
+          }
+
+          // Wait before next attempt
+          await new Promise(resolve => setTimeout(resolve, pollInterval));
+          attempts++;
         }
 
-        const data = await response.json();
-        if (data.verified) {
-          setStatus('verified');
-        } else {
-          throw new Error('Session verification failed');
-        }
+        throw new Error('Subscription not found after payment. The webhook may still be processing.');
       } catch (err: any) {
         console.error('Session verification error:', err);
         setError(err.message || 'Failed to verify payment session');

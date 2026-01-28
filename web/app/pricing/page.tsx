@@ -94,23 +94,17 @@ export default function PricingPage() {
         return;
       }
 
-      const response = await fetch('/api/stripe/create-checkout', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          tier: 'pro', // Default tier for single pricing
-          priceId,
-          referralCode: new URLSearchParams(window.location.search).get('ref'),
-        }),
+      // Use edge function instead of API route
+      const { invokeFunction } = await import('@/lib/supabase/functions');
+      const baseUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
+
+      const data = await invokeFunction<{ sessionId: string; url: string }>('stripe-checkout', {
+        tier: 'pro', // Default tier for single pricing
+        priceId,
+        referralCode: new URLSearchParams(window.location.search).get('ref'),
+        successUrl: `${baseUrl}/dashboard/subscription/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancelUrl: `${baseUrl}/pricing?canceled=true`,
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || `Failed to create checkout session: ${response.status}`);
-      }
 
       if (data.url) {
         window.location.href = data.url;
