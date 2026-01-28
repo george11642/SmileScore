@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth/context';
+import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/Button';
 import { Bell, Clock, Moon, Sparkles } from 'lucide-react';
 
@@ -15,6 +16,7 @@ type NotificationPreferences = {
 
 export function NotificationPreferences() {
   const { user } = useAuth();
+  const supabase = createClient();
   const [preferences, setPreferences] = useState<NotificationPreferences>({
     taskReminders: true,
     streakReminders: true,
@@ -38,22 +40,28 @@ export function NotificationPreferences() {
     if (!user) return;
 
     try {
-      const response = await fetch('/api/notifications/preferences');
-      const data = await response.json();
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('notification_preferences, quiet_hours_start, quiet_hours_end, adaptive_timing_enabled')
+        .eq('id', user.id)
+        .single();
 
-      if (data.preferences) {
+      if (error) throw error;
+
+      if (data) {
+        const prefs = data.notification_preferences as any || {};
         setPreferences({
-          taskReminders: data.preferences.taskReminders ?? true,
-          streakReminders: data.preferences.streakReminders ?? true,
-          analysisReminders: data.preferences.analysisReminders ?? true,
-          motivationalMessages: data.preferences.motivationalMessages ?? true,
-          milestoneCelebrations: data.preferences.milestoneCelebrations ?? true,
+          taskReminders: prefs.taskReminders ?? true,
+          streakReminders: prefs.streakReminders ?? true,
+          analysisReminders: prefs.analysisReminders ?? true,
+          motivationalMessages: prefs.motivationalMessages ?? true,
+          milestoneCelebrations: prefs.milestoneCelebrations ?? true,
         });
-      }
 
-      if (data.quietHoursStart) setQuietHoursStart(data.quietHoursStart);
-      if (data.quietHoursEnd) setQuietHoursEnd(data.quietHoursEnd);
-      if (data.adaptiveTimingEnabled !== undefined) setAdaptiveTiming(data.adaptiveTimingEnabled);
+        if (data.quiet_hours_start) setQuietHoursStart(data.quiet_hours_start);
+        if (data.quiet_hours_end) setQuietHoursEnd(data.quiet_hours_end);
+        if (data.adaptive_timing_enabled !== undefined) setAdaptiveTiming(data.adaptive_timing_enabled);
+      }
     } catch (error) {
       console.error('Error loading preferences:', error);
     } finally {
@@ -66,18 +74,17 @@ export function NotificationPreferences() {
     setSaving(true);
 
     try {
-      const response = await fetch('/api/notifications/preferences', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          preferences,
-          quietHoursStart,
-          quietHoursEnd,
-          adaptiveTimingEnabled: adaptiveTiming,
-        }),
-      });
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          notification_preferences: preferences,
+          quiet_hours_start: quietHoursStart || null,
+          quiet_hours_end: quietHoursEnd || null,
+          adaptive_timing_enabled: adaptiveTiming,
+        })
+        .eq('id', user.id);
 
-      if (!response.ok) throw new Error('Failed to save preferences');
+      if (error) throw error;
 
       alert('Preferences saved successfully!');
     } catch (error: any) {

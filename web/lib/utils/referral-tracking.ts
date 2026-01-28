@@ -3,6 +3,8 @@
  * Prevents duplicate tracking when navigating between pages
  */
 
+import { createClient } from '@/lib/supabase/client';
+
 const REFERRAL_TRACKED_KEY = 'smilescore_referral_tracked';
 const REFERRAL_TRACKED_EXPIRY_DAYS = 30;
 
@@ -68,24 +70,48 @@ export async function trackReferralClick(
   }
 
   try {
-    const response = await fetch('/api/affiliates/referral-click', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ referralCode }),
-    });
+    const supabase = createClient();
 
-    if (response.ok) {
-      markReferralAsTracked(referralCode);
-      // Execute success callback if provided
-      if (onSuccess) {
-        onSuccess();
-      }
-      return true;
+    // Find affiliate by referral code
+    const { data: affiliate, error: affiliateError } = await supabase
+      .from('affiliates')
+      .select('id')
+      .eq('referral_code', referralCode)
+      .eq('is_active', true)
+      .single();
+
+    if (affiliateError || !affiliate) {
+      console.error('Invalid referral code:', referralCode);
+      return false;
     }
 
-    return false;
+    // Create referral click record
+    const { error: insertError } = await supabase
+      .from('referrals')
+      .insert({
+        affiliate_id: affiliate.id,
+        click_timestamp: new Date().toISOString(),
+      });
+
+    if (insertError) {
+      console.error('Failed to insert referral click:', insertError);
+      return false;
+    }
+
+    markReferralAsTracked(referralCode);
+
+    // Set cookie for attribution (30 days) - using document.cookie since we're client-side
+    if (typeof document !== 'undefined') {
+      const maxAge = 30 * 24 * 60 * 60; // 30 days in seconds
+      document.cookie = `referral_code=${referralCode}; max-age=${maxAge}; path=/; samesite=lax${process.env.NODE_ENV === 'production' ? '; secure' : ''}`;
+    }
+
+    // Execute success callback if provided
+    if (onSuccess) {
+      onSuccess();
+    }
+
+    return true;
   } catch (error) {
     console.error('Failed to track referral click:', error);
     return false;

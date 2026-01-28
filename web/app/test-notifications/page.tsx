@@ -97,25 +97,21 @@ export default function TestNotificationsPage() {
     setTestResult(null);
 
     try {
-      const response = await fetch('/api/notifications/send', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      const { data, error } = await supabase.functions.invoke('send-notification', {
+        body: {
           userId: user.id,
           title: 'Test Notification',
           body: 'This is a test notification from SmileScore! 🎉',
           data: { type: 'test', timestamp: new Date().toISOString() },
-        }),
+        },
       });
 
-      const result = await response.json();
-
-      if (response.ok) {
+      if (error) {
+        setTestResult({ success: false, message: error.message || 'Failed to send notification' });
+      } else if (data.sent > 0) {
         setTestResult({ success: true, message: 'Test notification sent successfully!' });
       } else {
-        setTestResult({ success: false, message: result.error || 'Failed to send notification' });
+        setTestResult({ success: false, message: data.errors?.[0] || 'Failed to send notification' });
       }
     } catch (error: any) {
       setTestResult({ success: false, message: error.message || 'Error sending notification' });
