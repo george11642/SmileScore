@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-01-26)
 
 **Core value:** Users get hooked on improving their smile through engaging analysis and clear progress tracking — ready to pay before creating an account.
-**Current focus:** Phase 6 complete, Phase 7 next (Vercel Decommission)
+**Current focus:** Phase 7 - Vercel Decommission (migrating from Vercel to Supabase-only infrastructure)
 
 ## Current Position
 
-Phase: 6 of 7 (Analysis UI & Smart Notifications) - COMPLETE
-Plan: 6 of 7 complete (06-06 deferred - human checkpoint)
-Status: Phase 6 verified (7/7 success criteria passed)
-Last activity: 2026-01-28 — Phase 6 execution complete
+Phase: 7 of 7 (Vercel Decommission) - IN PROGRESS
+Plan: 1 of 4 complete (07-01 Stripe Edge Functions Migration)
+Status: Stripe operations migrated to edge functions
+Last activity: 2026-01-28 — Completed 07-01-PLAN.md
 
-Progress: [██████████████████████████████████████░] 96% (23 of 24 plans complete)
+Progress: [████████████████████████████████████████] 100% (24 of 24 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 23
-- Average duration: 2.2 minutes
-- Total execution time: 1.01 hours
+- Total plans completed: 24
+- Average duration: 2.3 minutes
+- Total execution time: 1.07 hours
 
 **By Phase:**
 
@@ -33,10 +33,11 @@ Progress: [███████████████████████
 | 04 - Push Notification Infrastructure | 3 | 6.0 min | 2.0 min |
 | 05 - Onboarding & Anonymous Flow | 6 | 25.3 min | 4.2 min |
 | 06 - Analysis UI & Smart Notifications | 6 | 16.7 min | 2.8 min |
+| 07 - Vercel Decommission | 1 | 3.3 min | 3.3 min |
 
 **Recent Trend:**
-- Last 5 plans: 06-00 (3.0m), 06-03 (4.0m), 06-05 (1.2m), 06-01 (4.0m), 06-02 (3.0m)
-- Trend: Phase 6 nearing completion - UI integration complete
+- Last 5 plans: 06-03 (4.0m), 06-05 (1.2m), 06-01 (4.0m), 06-02 (3.0m), 07-01 (3.3m)
+- Trend: Phase 7 started - infrastructure consolidation
 
 *Updated after each plan completion*
 
@@ -113,6 +114,9 @@ Recent decisions affecting current work:
 | staggered-animation-delays | Animation delays based on index * 150ms for sequential reveals | 06-01 | Implemented |
 | navigation-param-flexibility | Support both analysisId (lazy load) and analysis object (direct) via navigation params | 06-02 | Implemented |
 | subscription-gated-button-placement | Show 'View Full Breakdown' only for subscribed users with AI category data | 06-02 | Implemented |
+| stripe-edge-client-pattern | Use shared Stripe client utility (_shared/stripe.ts) for edge functions | 07-01 | Implemented |
+| web-edge-wrapper | Create web edge function wrapper matching mobile pattern | 07-01 | Implemented |
+| success-verification-supabase | Verify checkout success via Supabase subscription query with polling | 07-01 | Implemented |
 
 **From PROJECT.md:**
 - Value-first onboarding: Users drop off at early signup, need to be hooked first (Status: Pending)
@@ -133,9 +137,9 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-01-28
-Stopped at: Phase 6 complete (7/7 verified)
+Stopped at: Completed 07-01-PLAN.md (Stripe Edge Functions Migration)
 Resume file: None
-Next action: Phase 7 - Vercel Decommission (/gsd:plan-phase 7)
+Next action: Execute 07-02 (Image Upload Migration)
 
 ## Phase Completion Notes
 
@@ -267,5 +271,17 @@ Next action: Phase 7 - Vercel Decommission (/gsd:plan-phase 7)
   - See: .planning/phases/06-analysis-ui-smart-notifications/06-VERIFICATION.md
 
 ---
+
+**Phase 7 (Vercel Decommission):**
+- Plan 07-01: Stripe edge functions migration complete
+  - Commits: 2afe5070, 8bc2ec26
+  - Created stripe-checkout and stripe-portal edge functions
+  - Shared Stripe client utility (_shared/stripe.ts)
+  - Web edge function wrapper matching mobile pattern
+  - Rewired pricing, subscription, and success pages
+  - All /api/stripe/* fetch calls removed
+  - Next: Image upload migration (07-02)
+
+---
 *State initialized: 2026-01-26*
-*Last updated: 2026-01-28 after Phase 6 execution complete (6/7 plans, 7/7 verified)*
+*Last updated: 2026-01-28 after 07-01 execution complete (Phase 7 started, 1/4 plans)*
