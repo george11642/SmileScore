@@ -1441,6 +1441,21 @@ export default function AnalysisDetailScreen({ route, navigation }: any) {
 
         {/* Share Card Section */}
         <View style={styles.shareSection}>
+          {/* View Full Breakdown Button (for subscribed users) */}
+          {hasSubscription && analysis?.categories && analysis.categories.length > 0 && (
+            <Button
+              onPress={() => navigation.navigate('AnalysisResults', { analysis })}
+              variant="primary"
+              size="md"
+              fullWidth
+              style={{ marginBottom: scaling.verticalScale(16) }}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>
+                View Full Breakdown
+              </Text>
+            </Button>
+          )}
+
           <Button
             onPress={() => setShowShareCard(!showShareCard)}
             variant="outline"

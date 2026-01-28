@@ -28,6 +28,7 @@ import HabitsScreen from './screens/HabitsScreen';
 import ProfileScreen from './screens/ProfileScreen';
 import PricingScreen from './screens/PricingScreen';
 import AnalysisDetailScreen from './screens/AnalysisDetailScreen';
+import AnalysisResultsScreen from './screens/AnalysisResultsScreen';
 import CameraScreen from './app/camera/CameraScreen';
 import AchievementsScreen from './screens/AchievementsScreen';
 import DentistScreen from './screens/DentistScreen';
@@ -176,6 +177,11 @@ function MainStack() {
         name="AnalysisDetail"
         component={AnalysisDetailScreen}
         options={{ title: 'Analysis Details' }}
+      />
+      <Stack.Screen
+        name="AnalysisResults"
+        component={AnalysisResultsScreen}
+        options={{ title: 'Full Analysis' }}
       />
       <Stack.Screen
         name="FirstAnalysisCelebration"
