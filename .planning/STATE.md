@@ -9,19 +9,19 @@ See: .planning/PROJECT.md (updated 2026-01-26)
 
 ## Current Position
 
-Phase: 7 of 7 (Vercel Decommission) - IN PROGRESS
-Plan: 5 of 6 complete (07-05 Realtime Analysis Updates)
-Status: Real-time subscriptions added, polling eliminated
-Last activity: 2026-01-28 — Completed 07-05-PLAN.md
+Phase: 7 of 7 (Vercel Decommission) - COMPLETE
+Plan: 4 of 4 complete (07-04 Static Export & Final Cleanup)
+Status: All API routes deleted, static export configured, web app fully static
+Last activity: 2026-01-28 — Completed 07-04-PLAN.md
 
-Progress: [████████████████████████████████████████] 100% (27 of 27 plans complete)
+Progress: [████████████████████████████████████████] 100% (26 of 26 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 27
-- Average duration: 2.4 minutes
-- Total execution time: 1.27 hours
+- Total plans completed: 26
+- Average duration: 2.6 minutes
+- Total execution time: 1.42 hours
 
 **By Phase:**
 
@@ -33,11 +33,11 @@ Progress: [███████████████████████
 | 04 - Push Notification Infrastructure | 3 | 6.0 min | 2.0 min |
 | 05 - Onboarding & Anonymous Flow | 6 | 25.3 min | 4.2 min |
 | 06 - Analysis UI & Smart Notifications | 6 | 16.7 min | 2.8 min |
-| 07 - Vercel Decommission | 5 | 15.3 min | 3.1 min |
+| 07 - Vercel Decommission | 4 | 28.4 min | 7.1 min |
 
 **Recent Trend:**
-- Last 5 plans: 06-02 (3.0m), 07-01 (3.3m), 07-02 (3.4m), 07-03 (7.0m), 07-05 (1.6m)
-- Trend: Phase 7 nearing completion - real-time updates added
+- Last 5 plans: 07-01 (3.3m), 07-02 (3.4m), 07-03 (7.0m), 07-04 (14.0m)
+- Trend: Phase 7 complete - static export configured
 
 *Updated after each plan completion*
 
@@ -125,6 +125,11 @@ Recent decisions affecting current work:
 | success-verification-supabase | Verify checkout success via Supabase subscription query with polling | 07-01 | Implemented |
 | simplified-routines-generate | Simplified routines-generate edge function without complex merge logic | 07-02 | Implemented |
 | client-side-limits-pattern | Client-side limits.ts accepts SupabaseClient parameter for client component use | 07-02 | Implemented |
+| static-export-mode | Use output='export' for fully static site generation | 07-04 | Implemented |
+| remove-server-routes | Delete all server-side routes including OAuth callback | 07-04 | Implemented |
+| client-oauth-handling | Use Supabase client-side session management for OAuth | 07-04 | Implemented |
+| remove-dashboard | Delete legacy web dashboard (replaced by Expo app at /app) | 07-04 | Implemented |
+| query-param-routing | Convert /ref/[code] to /r?code= for static export compatibility | 07-04 | Implemented |
 
 **From PROJECT.md:**
 - Value-first onboarding: Users drop off at early signup, need to be hooked first (Status: Pending)
@@ -145,9 +150,9 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-01-28
-Stopped at: Completed 07-05-PLAN.md (Realtime Analysis Updates)
+Stopped at: Completed 07-04-PLAN.md (Static Export & Final Cleanup)
 Resume file: None
-Next action: Execute 07-06 (Final cleanup and verification)
+Next action: Phase 7 complete - all 4 plans executed successfully
 
 ## Phase Completion Notes
 
@@ -312,6 +317,32 @@ Next action: Execute 07-06 (Final cleanup and verification)
   - Eliminated polling patterns
   - Proper channel cleanup on unmount
 
+**Phase 7 (Vercel Decommission):**
+- Plan 07-01: Stripe edge functions migration complete
+  - Commits: 2afe5070, 8bc2ec26
+  - stripe-checkout and stripe-portal edge functions
+  - Web pricing, subscription, success pages rewired
+- Plan 07-02: Routines edge functions migration complete
+  - Commits: ff55b1d9, 4e0f4eb3
+  - routines-generate and routines-customize edge functions
+  - Client-side limits pattern for subscription checks
+- Plan 07-03: Remaining components rewiring complete
+  - Commits: ac2d4a05, c7e8bba1
+  - Admin edge functions with is_admin verification
+  - Resend API direct calls for email functionality
+  - Push token type detection for web/mobile routing
+- Plan 07-04: Static export & final cleanup complete
+  - Commits: 23b2ccaa, b9d8bcb0, 9a99d281
+  - Deleted all API routes (31 files) and server utilities
+  - Configured next.config.ts with output:'export'
+  - Client-side OAuth handling (no server callback)
+  - Removed legacy dashboard (replaced by Expo at /app)
+  - Converted referral routes to query params (/r?code=)
+  - Build verified: static HTML generated in out/
+- **PHASE COMPLETE:** Web app is now fully static (HTML/JS/CSS only)
+- Verification: 4/4 plans complete, 64 files changed, ~11k lines removed
+- See: .planning/phases/07-vercel-decommission/
+
 ---
 *State initialized: 2026-01-26*
-*Last updated: 2026-01-28 after 07-05 execution complete (Phase 7: 5/6 plans)*
+*Last updated: 2026-01-28 after 07-04 execution complete (Phase 7: COMPLETE - all 4 plans)*
