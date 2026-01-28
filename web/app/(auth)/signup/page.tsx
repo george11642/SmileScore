@@ -7,7 +7,6 @@ import { MedicalDisclaimer } from '@/components/auth/MedicalDisclaimer';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { motion } from 'framer-motion';
-import { sendWelcomeEmailAction } from '@/app/actions/email';
 import Link from 'next/link';
 import { Camera, Sparkles, Shield, ArrowRight, TrendingUp, CheckCircle, Mail } from 'lucide-react';
 
@@ -56,14 +55,6 @@ export default function SignUpPage() {
       });
 
       if (signUpError) throw signUpError;
-
-      // Send welcome email
-      try {
-        await sendWelcomeEmailAction(email, email.split('@')[0]);
-      } catch (emailError) {
-        console.error('Failed to send welcome email:', emailError);
-        // Don't block signup if email fails
-      }
 
       router.push('/auth/verify-email');
     } catch (err: any) {
