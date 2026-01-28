@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-01-26)
 ## Current Position
 
 Phase: 6 of 7 (Analysis UI & Smart Notifications)
-Plan: 5 of 7 in current phase (06-05 complete)
-Status: Automated behavior analysis with pg_cron scheduling complete
-Last activity: 2026-01-28 — Completed 06-05-PLAN.md (scheduled behavior analysis)
+Plan: 1 of 7 in current phase (06-01 complete)
+Status: Category data types and animated components complete
+Last activity: 2026-01-28 — Completed 06-01-PLAN.md (category animated components)
 
-Progress: [██████████████████████████████████░░░░] 88% (21 of 24 plans complete)
+Progress: [██████████████████████████████████░░] 92% (22 of 24 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 21
+- Total plans completed: 22
 - Average duration: 2.2 minutes
-- Total execution time: 0.90 hours
+- Total execution time: 0.96 hours
 
 **By Phase:**
 
@@ -32,11 +32,11 @@ Progress: [███████████████████████
 | 03 - Webhook Migration | 2 | 4.4 min | 2.2 min |
 | 04 - Push Notification Infrastructure | 3 | 6.0 min | 2.0 min |
 | 05 - Onboarding & Anonymous Flow | 6 | 25.3 min | 4.2 min |
-| 06 - Analysis UI & Smart Notifications | 4 | 9.7 min | 2.4 min |
+| 06 - Analysis UI & Smart Notifications | 5 | 13.7 min | 2.7 min |
 
 **Recent Trend:**
-- Last 5 plans: 05-06 (4.4m), 06-04 (1.5m), 06-00 (3.0m), 06-03 (4.0m), 06-05 (1.2m)
-- Trend: Phase 6 accelerating - Automation complete
+- Last 5 plans: 06-04 (1.5m), 06-00 (3.0m), 06-03 (4.0m), 06-05 (1.2m), 06-01 (4.0m)
+- Trend: Phase 6 steady execution - UI components built
 
 *Updated after each plan completion*
 
@@ -107,6 +107,10 @@ Recent decisions affecting current work:
 | direct-cron-function-calls | pg_cron directly invokes database functions instead of HTTP Edge Functions for reliability | 06-05 | Implemented |
 | timezone-aware-scheduling | Streak checks run 4x daily to catch users in different timezones before window expires | 06-05 | Implemented |
 | fault-tolerant-batch-checks | Edge Function continues other checks even if one fails for partial success | 06-05 | Implemented |
+| emoji-icons-for-mvp | Use emoji icons for category visual identity, Lottie animations planned for future | 06-01 | Implemented |
+| category-fallback-generation | Extract AI categories primary, generate from overall score fallback for legacy data | 06-01 | Implemented |
+| animated-textinput-pattern | Use AnimatedTextInput with useAnimatedProps for number counters (no React state) | 06-01 | Implemented |
+| staggered-animation-delays | Animation delays based on index * 150ms for sequential reveals | 06-01 | Implemented |
 
 **From PROJECT.md:**
 - Value-first onboarding: Users drop off at early signup, need to be hooked first (Status: Pending)
@@ -127,9 +131,9 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-01-28
-Stopped at: Completed 06-05-PLAN.md (scheduled behavior analysis)
+Stopped at: Completed 06-01-PLAN.md (category animated components)
 Resume file: None
-Next action: Continue Phase 6 - 2 more plans to complete (06-06, 06-02)
+Next action: Continue Phase 6 - 2 more plans to complete (06-02, 06-06)
 
 ## Phase Completion Notes
 
@@ -143,11 +147,11 @@ Next action: Continue Phase 6 - 2 more plans to complete (06-06, 06-02)
 
 **Phase 6 UAT Status:**
 - 06-00: AI category breakdown (Plan complete)
-- 06-01: Basic category UI (Deferred)
-- 06-02: Smart notification UI (Pending - after 06-05)
+- 06-01: Category animated components (Plan complete - just finished)
+- 06-02: Smart notification UI (Pending - next)
 - 06-03: Daily care reminder (Plan complete)
 - 06-04: Behavior notification functions (Plan complete)
-- 06-05: Scheduled behavior analysis (Plan complete - just finished)
+- 06-05: Scheduled behavior analysis (Plan complete)
 - 06-06: Full phase UAT (Pending)
 
 ---
@@ -237,7 +241,14 @@ Next action: Continue Phase 6 - 2 more plans to complete (06-06, 06-02)
   - Direct function calls for reliability (not HTTP)
   - Fault-tolerant execution continues on partial failures
   - Complete automated pipeline from detection to delivery
+- Plan 06-01: Category animated components complete
+  - Commits: 981cd220, 1f3f33c7, b51e72ae
+  - Category data types and 7 oral hygiene category definitions
+  - AnimatedScore component with shared values and haptic feedback
+  - CategoryCard with expandable AI-generated tips
+  - CategoryReveal wrapper for staggered entrance animations
+  - Handles both AI-generated and legacy data transparently
 
 ---
 *State initialized: 2026-01-26*
-*Last updated: 2026-01-27 after Phase 6 Plan 04 execution complete*
+*Last updated: 2026-01-28 after Phase 6 Plan 01 execution complete*
