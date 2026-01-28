@@ -5,6 +5,7 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { SubscriptionGate } from '@/components/auth/SubscriptionGate';
 import { useAuth } from '@/lib/auth/context';
 import { createClient } from '@/lib/supabase/client';
+import { checkAnalysisLimit } from '@/lib/analysis/limits';
 import { MedicalDisclaimer } from '@/components/auth/MedicalDisclaimer';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -34,12 +35,10 @@ export default function AnalysisPage() {
   }, [user]);
 
   const loadLimitInfo = async () => {
+    if (!user) return;
     try {
-      const response = await fetch('/api/analyses/limit');
-      if (response.ok) {
-        const data = await response.json();
-        setLimitInfo(data);
-      }
+      const data = await checkAnalysisLimit(supabase, user.id);
+      setLimitInfo(data);
     } catch (error) {
       console.error('Failed to load limit info:', error);
     }
@@ -87,37 +86,28 @@ export default function AnalysisPage() {
 
       if (uploadError) throw uploadError;
 
-      // Get public URL
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from('user-photos').getPublicUrl(filePath);
+      // Call analysis-create edge function
+      const { data: analysisData, error: createError } = await supabase.functions.invoke(
+        'analysis-create',
+        {
+          body: {
+            photos_data: [
+              {
+                storage_path: filePath,
+                angle: 'front',
+              },
+            ],
+          },
+        }
+      );
 
-      // Get session to extract access token for authentication
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        throw new Error('Not authenticated. Please log in again.');
+      if (createError) {
+        throw new Error(createError.message || 'Analysis failed');
       }
 
-      // Call analysis API with Bearer token authentication
-      const response = await fetch('/api/analyses/create', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}`,
-        },
-        credentials: 'include', // Backup to ensure cookies are sent if needed
-        body: JSON.stringify({
-          photo_url: publicUrl,
-          photo_storage_path: filePath,
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Analysis failed');
+      if (!analysisData) {
+        throw new Error('No response from analysis service');
       }
-
-      const analysisData = await response.json();
       // Reload limit info after successful analysis
       loadLimitInfo();
       router.push(`/dashboard/analyses/${analysisData.id}`);

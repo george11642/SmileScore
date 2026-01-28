@@ -151,24 +151,25 @@ export default function AnalysisDetailPage() {
     setAddingToRoutines(true);
 
     try {
-      const response = await fetch('/api/routines/from-analysis', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          analysis_id: analysis.id,
-        }),
-      });
+      const { data: result, error: routinesError } = await supabase.functions.invoke(
+        'routines-generate',
+        {
+          body: {
+            analysisId: analysis.id,
+          },
+        }
+      );
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to add routines');
+      if (routinesError) {
+        throw new Error(routinesError.message || 'Failed to add routines');
       }
 
-      const result = await response.json();
+      if (!result || !result.success) {
+        throw new Error('No response from routines service');
+      }
+
       setRoutinesAdded(true);
-      
+
       // Show success and redirect
       setTimeout(() => {
         router.push('/dashboard/routines');
