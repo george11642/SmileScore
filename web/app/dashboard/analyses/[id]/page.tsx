@@ -15,6 +15,7 @@ import { ArrowLeft, Share2, CheckCircle, AlertCircle, Heart, TrendingUp, Lock, S
 import { RoutineSuggestionCard } from '@/components/analyses/RoutineSuggestionCard';
 import { getRoutineSuggestion, type Analysis as AnalysisType } from '@/lib/routines/routineSuggestionEngine';
 import type { RoutineSuggestion } from '@/lib/routines/routineSuggestionEngine';
+import { subscribeToAnalysis, unsubscribe, type AnalysisUpdate } from '@/lib/supabase/realtime';
 
 type Photo = {
   url: string;
@@ -58,6 +59,34 @@ export default function AnalysisDetailPage() {
       loadAnalysis();
     }
   }, [params.id]);
+
+  // Real-time subscription for analysis status updates
+  useEffect(() => {
+    if (!params.id || !analysis) return;
+
+    // Subscribe to analysis updates (e.g., status changing from 'processing' to 'completed')
+    const channel = subscribeToAnalysis(
+      supabase,
+      params.id as string,
+      (update: AnalysisUpdate) => {
+        // Update the analysis state with the new data
+        setAnalysis((prev) => {
+          if (!prev) return null;
+          return { ...prev, ...update };
+        });
+
+        // If status changed to 'completed', trigger routine suggestion reload
+        if (update.status === 'completed') {
+          loadRoutineSuggestion();
+        }
+      }
+    );
+
+    // Cleanup subscription on unmount
+    return () => {
+      unsubscribe(channel);
+    };
+  }, [params.id, analysis?.id]);
 
   useEffect(() => {
     if (analysis) {
