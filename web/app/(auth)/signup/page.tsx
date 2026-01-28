@@ -50,7 +50,8 @@ export default function SignUpPage() {
         email,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          // For static export, redirect to app after email verification
+          emailRedirectTo: `${window.location.origin}/app`,
         },
       });
 
@@ -72,7 +73,8 @@ export default function SignUpPage() {
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=/app`,
+          // For static export, redirect back to client page - Supabase handles session client-side
+          redirectTo: `${window.location.origin}/app`,
         },
       });
 
