@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-01-26)
 ## Current Position
 
 Phase: 6 of 7 (Analysis UI & Smart Notifications)
-Plan: 1 of 7 in current phase (06-00 complete)
-Status: AI category breakdown with tips extended
-Last activity: 2026-01-27 — Completed 06-00-PLAN.md (AI category breakdown)
+Plan: 5 of 7 in current phase (06-05 complete)
+Status: Automated behavior analysis with pg_cron scheduling complete
+Last activity: 2026-01-28 — Completed 06-05-PLAN.md (scheduled behavior analysis)
 
-Progress: [███████████████████████████████░░░░░░░] 79% (19 of 24 plans complete)
+Progress: [██████████████████████████████████░░░░] 88% (21 of 24 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 19
-- Average duration: 2.4 minutes
-- Total execution time: 0.81 hours
+- Total plans completed: 21
+- Average duration: 2.2 minutes
+- Total execution time: 0.90 hours
 
 **By Phase:**
 
@@ -32,11 +32,11 @@ Progress: [███████████████████████
 | 03 - Webhook Migration | 2 | 4.4 min | 2.2 min |
 | 04 - Push Notification Infrastructure | 3 | 6.0 min | 2.0 min |
 | 05 - Onboarding & Anonymous Flow | 6 | 25.3 min | 4.2 min |
-| 06 - Analysis UI & Smart Notifications | 2 | 4.5 min | 2.2 min |
+| 06 - Analysis UI & Smart Notifications | 4 | 9.7 min | 2.4 min |
 
 **Recent Trend:**
-- Last 5 plans: 05-04 (4.9m), 05-05 (4.2m), 05-06 (4.4m), 06-04 (1.5m), 06-00 (3.0m)
-- Trend: Phase 6 in progress - AI categories extended
+- Last 5 plans: 05-06 (4.4m), 06-04 (1.5m), 06-00 (3.0m), 06-03 (4.0m), 06-05 (1.2m)
+- Trend: Phase 6 accelerating - Automation complete
 
 *Updated after each plan completion*
 
@@ -100,6 +100,13 @@ Recent decisions affecting current work:
 | milestone-notification-thresholds | Milestone notifications at 7/14/30/60/90/180/365 day intervals | 06-04 | Implemented |
 | reengagement-window | Re-engagement notifications only for 7-30 day inactive users (not >30 days) | 06-04 | Implemented |
 | dynamic-milestone-taskname | Use dynamic taskName in milestone notifications for specific achievements | 06-04 | Implemented |
+| daily-reminder-os-scheduling | Use Expo DailyTriggerInput for OS-level scheduling (survives app kill/reboot) | 06-03 | Implemented |
+| asyncstorage-then-profile-sync | Persist notification settings in AsyncStorage first, then sync to profile JSONB | 06-03 | Implemented |
+| daily-reminder-default-time | Default daily reminder to 9:00 AM if not set | 06-03 | Implemented |
+| instant-schedule-feedback | Schedule/cancel notifications immediately on toggle/time change for instant user feedback | 06-03 | Implemented |
+| direct-cron-function-calls | pg_cron directly invokes database functions instead of HTTP Edge Functions for reliability | 06-05 | Implemented |
+| timezone-aware-scheduling | Streak checks run 4x daily to catch users in different timezones before window expires | 06-05 | Implemented |
+| fault-tolerant-batch-checks | Edge Function continues other checks even if one fails for partial success | 06-05 | Implemented |
 
 **From PROJECT.md:**
 - Value-first onboarding: Users drop off at early signup, need to be hooked first (Status: Pending)
@@ -119,10 +126,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-01-27
-Stopped at: Completed 06-00-PLAN.md (AI category breakdown)
+Last session: 2026-01-28
+Stopped at: Completed 06-05-PLAN.md (scheduled behavior analysis)
 Resume file: None
-Next action: Continue Phase 6 - 6 more plans to complete
+Next action: Continue Phase 6 - 2 more plans to complete (06-06, 06-02)
 
 ## Phase Completion Notes
 
@@ -131,6 +138,17 @@ Next action: Continue Phase 6 - 6 more plans to complete
 - 4/5 success criteria verified
 - Gap: "Analysis completion triggers database webhook for notifications" - logged to DEFERRED.md
 - Gap decision: Webhook trigger is input for Phase 4 (Push Notification Infrastructure), continue to Phase 3
+
+---
+
+**Phase 6 UAT Status:**
+- 06-00: AI category breakdown (Plan complete)
+- 06-01: Basic category UI (Deferred)
+- 06-02: Smart notification UI (Pending - after 06-05)
+- 06-03: Daily care reminder (Plan complete)
+- 06-04: Behavior notification functions (Plan complete)
+- 06-05: Scheduled behavior analysis (Plan complete - just finished)
+- 06-06: Full phase UAT (Pending)
 
 ---
 
@@ -212,6 +230,13 @@ Next action: Continue Phase 6 - 6 more plans to complete
   - Automatic streak tracking with triggers
   - Enhanced notification content for engagement
   - Ready for scheduled job runner (next plan)
+- Plan 06-05: Scheduled behavior analysis complete
+  - Commits: 1e26144b, 643aeccf
+  - analyze-behavior Edge Function orchestrates all behavior checks
+  - pg_cron schedules with different frequencies (4x/1x/1x daily)
+  - Direct function calls for reliability (not HTTP)
+  - Fault-tolerant execution continues on partial failures
+  - Complete automated pipeline from detection to delivery
 
 ---
 *State initialized: 2026-01-26*
